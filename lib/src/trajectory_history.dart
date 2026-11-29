@@ -35,14 +35,13 @@ import 'package:is_airlock_api/is_airlock_api.dart'
         readOutcomeOfProposedAction;
 import 'package:is_docking_station_api/is_docking_station_api.dart'
     show
-        AddressInExternalSystem,
         DecisionEntryKind,
         EventAdmittedToMission,
         MessageSaid,
         StartsTrajectory,
         decodeDecision;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
-    show ReplyEndpoint;
+    show AddressInExternalSystem, ReplyEndpoint;
 import 'package:checked_json/checked_json.dart' show JsonObject;
 import 'package:is_flight_rules/is_flight_rules.dart' show FlightRules;
 import 'package:is_logbook_client/is_logbook_client.dart'

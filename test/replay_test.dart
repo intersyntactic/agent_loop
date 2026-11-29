@@ -6,7 +6,7 @@ import 'dart:typed_data';
 import 'package:agent_loop/agent_loop.dart';
 import 'package:is_airlock_api/is_airlock_api.dart'
     show ProposedForAnIntent, ProposedForTheModelCall, ProposedForTheReply;
-import 'package:is_docking_station_api/is_docking_station_api.dart'
+import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show AddressInExternalSystem;
 import 'package:is_model_vocabulary/is_model_vocabulary.dart'
     show
