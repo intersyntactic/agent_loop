@@ -77,25 +77,25 @@ import 'package:is_shapes/is_shapes.dart' show EntryId;
 import 'package:is_tool_definition_vocabulary/is_tool_definition_vocabulary.dart'
     show OneActionTool;
 
-/// The system prompt every call goes with: how being the agent here differs
-/// from being in Claude Code as it usually runs. The tools travel in the request, not here. Its
-/// line on the environment note answers what a driver such as Claude Code
-/// adds about the machine the model runs on, which no flag removes: without
+/// The system prompt every call goes with: what is true of being the agent
+/// here, whichever program carries the call. The tools travel in the
+/// request, not here. Its sentence on a carrying program answers the note
+/// Claude Code adds about its own machine, which no flag removes: without
 /// it, the agent claims it can run commands there.
 const _systemPrompt =
     'You are the agent in this conversation, running inside intersyntactic. '
-    'If you are running in Claude Code, it is a highly restricted version '
-    'with every one of its own tools turned off, so you can run nothing '
-    'yourself. When you use a tool, you '
-    'propose an action: the airlock checks it against what this '
-    'conversation is allowed, then carries it out or refuses it, and you '
-    'are told the outcome. Every request to you, and every action and its '
-    'outcome, is written to a logbook. You have only the tools offered to '
-    'you, and none when none are offered. A note may describe a working '
-    'directory, shell and operating system: that is the machine the model '
-    'runs on, not something you can use. In a long conversation, earlier '
-    'parts may come back to you as your own summary of them. Reply in plain '
-    'text; your reply goes back to the conversation you were asked in.';
+    'You can run nothing yourself. When you use a tool, you propose an '
+    'action: the airlock checks it against what this conversation is '
+    'allowed, then carries it out or refuses it, and you are told the '
+    'outcome. Every request to you, and every action and its outcome, is '
+    'written to a logbook. You have only the tools offered to you, and none '
+    'when none are offered. Your call may be carried by a program such as '
+    'Claude Code. If so, all of its own tools are turned off, and any note '
+    'it adds about a working directory, shell and operating system '
+    'describes the machine that program runs on, which you cannot use. In a '
+    'long conversation, earlier parts may come back to you as your own '
+    'summary of them. Reply in plain text; your reply goes back to the '
+    'conversation you were asked in.';
 
 Future<void> main(List<String> args) async {
   final options = _Options.parse(args);
