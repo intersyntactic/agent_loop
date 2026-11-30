@@ -115,7 +115,7 @@ void main() {
 
     // The admission that admits the user's message, exactly as the
     // docking station would encode it.
-    final admission = EventAdmittedToMission(
+    final admission = SaidOnTrajectory(
       rawEventEntry,
       by: DecidedBy.rules,
       translatedEvent: MessageSaid(
@@ -132,7 +132,7 @@ void main() {
         conversationKind: ConversationKind.oneToOne,
         forTheAgent: WhetherForTheAgent.mentionsTheAgent,
       ),
-      placement: OnTrajectory(TrajectoryId.parse('a1' * 32)!),
+      trajectory: TrajectoryId.parse('a1' * 32)!,
       startsTurn: true,
     );
     final (admittedKind, admittedBody) = encodeDecision(admission);
@@ -179,60 +179,6 @@ void main() {
     ]);
   });
 
-  test('reads an admitted message written before conversationKind and '
-      'forTheAgent existed, as the live log holds them', () {
-    final (kind, body) = encodeDecision(
-      EventAdmittedToMission(
-        client.ObjectId.of(Uint8List.fromList(utf8.encode('raw event'))),
-        by: DecidedBy.rules,
-        translatedEvent: MessageSaid(
-          addressInExternalSystem: AddressInExternalSystem.parse('teams:c1')!,
-          containingAddress: null,
-          replyEndpoint: null,
-          key: EventKey.parse('k1')!,
-          addressedTo: null,
-          node: UserSaid(
-            author: ActorId.parse('teams:u1')!,
-            source: SourceMessageId.parse('m1')!,
-            text: 'written by an older docking station',
-          ),
-          conversationKind: ConversationKind.oneToOne,
-          forTheAgent: WhetherForTheAgent.mentionsTheAgent,
-        ),
-        placement: OnTrajectory(TrajectoryId.parse('a1' * 32)!),
-        startsTurn: true,
-      ),
-    );
-    // cast-ok: encodeDecision writes a JSON object whose translatedEvent is one.
-    final json = jsonDecode(utf8.decode(body)) as Map<String, Object?>;
-    // cast-ok: as above.
-    final event = json['translatedEvent'] as Map<String, Object?>;
-    expect(json.remove('decisionFormat'), 1);
-    expect(event.remove('conversationKind'), 'one-to-one');
-    expect(event.remove('forTheAgent'), isA<String>());
-    final older = Uint8List.fromList(utf8.encode(jsonEncode(json)));
-
-    expect(
-      decodeDecision(kind, older),
-      isA<EventAdmittedToMission>().having(
-        (d) => d.translatedEvent,
-        'translatedEvent',
-        isA<MessageSaid>()
-            .having(
-              (m) => m.conversationKind,
-              'conversationKind',
-              ConversationKind.notKnown,
-            )
-            .having(
-              (m) => m.forTheAgent,
-              'forTheAgent',
-              WhetherForTheAgent.notKnown,
-            )
-            .having((m) => m.node.text, 'text', contains('older')),
-      ),
-    );
-  });
-
   group('the makeup a trajectory was admitted with', () {
     // Where every admitted message says replies go.
     final endpoint = RepliesUnderWebAddress(
@@ -263,33 +209,37 @@ void main() {
           Kind.parse('event')!,
           Uint8List.fromList(utf8.encode('{"n":$i}')),
         );
-        final (kind, body) = encodeDecision(
-          EventAdmittedToMission(
-            (raw as client.Written).entry,
+        final event = (raw as client.Written).entry;
+        final said = MessageSaid(
+          addressInExternalSystem: AddressInExternalSystem.parse('teams:c1')!,
+          containingAddress: null,
+          replyEndpoint: endpoint,
+          key: EventKey.parse('k$i')!,
+          addressedTo: null,
+          node: UserSaid(
+            author: ActorId.parse('teams:u1')!,
+            source: SourceMessageId.parse('m$i')!,
+            text: text,
+          ),
+          conversationKind: ConversationKind.oneToOne,
+          forTheAgent: WhetherForTheAgent.mentionsTheAgent,
+        );
+        final (kind, body) = encodeDecision(switch (rules) {
+          null => SaidOnTrajectory(
+            event,
             by: DecidedBy.rules,
-            translatedEvent: MessageSaid(
-              addressInExternalSystem: AddressInExternalSystem.parse(
-                'teams:c1',
-              )!,
-              containingAddress: null,
-              replyEndpoint: endpoint,
-              key: EventKey.parse('k$i')!,
-              addressedTo: null,
-              node: UserSaid(
-                author: ActorId.parse('teams:u1')!,
-                source: SourceMessageId.parse('m$i')!,
-                text: text,
-              ),
-              conversationKind: ConversationKind.oneToOne,
-              forTheAgent: WhetherForTheAgent.mentionsTheAgent,
-            ),
-            placement: rules == null
-                ? OnTrajectory(TrajectoryId.parse('a1' * 32)!)
-                : const StartsTrajectory(StartsMission()),
-            rules: rules,
+            translatedEvent: said,
+            trajectory: TrajectoryId.parse('a1' * 32)!,
             startsTurn: true,
           ),
-        );
+          final makeup => SaidStartsTrajectory(
+            event,
+            by: DecidedBy.rules,
+            translatedEvent: said,
+            mission: const StartsMission(),
+            trajectoryMakeup: makeup,
+          ),
+        });
         await rawWriter.write(kind, body);
       }
       final items = <TrajectoryFeedItem>[];

@@ -35,10 +35,10 @@ import 'package:is_airlock_api/is_airlock_api.dart'
         readOutcomeOfProposedAction;
 import 'package:is_docking_station_api/is_docking_station_api.dart'
     show
-        DecisionEntryKind,
-        EventAdmittedToMission,
+        DockingStationEntryKind,
         MessageSaid,
-        StartsTrajectory,
+        MessageSaidAdmitted,
+        SaidStartsTrajectory,
         decodeDecision;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show AddressInExternalSystem, ReplyEndpoint;
@@ -286,7 +286,7 @@ Stream<TrajectoryFeedItem> followTrajectoryHistory(
   final summariesAsked = <int, ObjectId>{};
   final kinds = {
     _summaryAskedKind,
-    DecisionEntryKind.eventAdmittedToMission,
+    DockingStationEntryKind.eventAdmittedToMission,
     _proposedKind,
     _outcomeKind,
   };
@@ -370,15 +370,13 @@ Stream<TrajectoryFeedItem> followTrajectoryHistory(
       return [SummaryAsked(hash: entry.id, asked: asked)];
     }
     final decision = decodeDecision(entry.kind, entry.body);
-    if (decision is! EventAdmittedToMission) return const [];
     return [
-      if (decision case EventAdmittedToMission(
-        placement: StartsTrajectory(),
-        rules: final makeup?,
+      if (decision case SaidStartsTrajectory(
+        :final trajectoryMakeup,
         :final replyEndpoint,
       ))
-        _startedWith(entry.id, makeup, replyEndpoint),
-      if (decision case EventAdmittedToMission(
+        _startedWith(entry.id, trajectoryMakeup, replyEndpoint),
+      if (decision case MessageSaidAdmitted(
         translatedEvent: MessageSaid(
           :final node,
           :final addressInExternalSystem,
@@ -389,7 +387,7 @@ Stream<TrajectoryFeedItem> followTrajectoryHistory(
           hash: entry.id,
           author: node.author,
           text: node.text,
-          startsTurn: startsTurn ?? false,
+          startsTurn: startsTurn,
           address: addressInExternalSystem,
         ),
     ];
