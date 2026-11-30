@@ -192,8 +192,8 @@ Future<Never> _run(_Options options) async {
     final makeup = admitted.makeup;
     if (makeup == null) {
       stderr.writeln(
-        'agent_loop: ERROR not answering ${after.hex}: no tools to offer, '
-        'since ${admitted.why}',
+        'agent_loop: ERROR not answering ${after.hex}: no readable '
+        'admission, since ${admitted.why}',
       );
       return;
     }
