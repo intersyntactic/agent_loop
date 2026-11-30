@@ -78,13 +78,15 @@ import 'package:is_tool_definition_vocabulary/is_tool_definition_vocabulary.dart
     show OneActionTool;
 
 /// The system prompt every call goes with: how being the agent here differs
-/// from being Claude Code. The tools travel in the request, not here. Its
+/// from being in Claude Code as it usually runs. The tools travel in the request, not here. Its
 /// line on the environment note answers what a driver such as Claude Code
 /// adds about the machine the model runs on, which no flag removes: without
 /// it, the agent claims it can run commands there.
 const _systemPrompt =
-    'You are the agent in this conversation, running inside intersyntactic, '
-    'not Claude Code. You can run nothing yourself. When you use a tool, you '
+    'You are the agent in this conversation, running inside intersyntactic. '
+    'If you are running in Claude Code, it is a highly restricted version '
+    'with every one of its own tools turned off, so you can run nothing '
+    'yourself. When you use a tool, you '
     'propose an action: the airlock checks it against what this '
     'conversation is allowed, then carries it out or refuses it, and you '
     'are told the outcome. Every request to you, and every action and its '
