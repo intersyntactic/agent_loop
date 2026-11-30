@@ -689,19 +689,38 @@ const _cutOffNote = '(This reply was cut off before it finished.)';
   return (model: null, why: 'no admission started it under rules');
 }
 
-/// The turn [step] belongs to, counted from 0: how many messages that
-/// start a turn came before [step]'s model call, less one. Null when no
-/// such message came first, or [step] has no model call in [history].
-int? turnOf(List<TrajectoryEvent> history, int step) {
+/// Where the model call at place [step] sits in the conversation, both
+/// counted from 0: its turn, how many messages that start a turn came
+/// before it less one, and its step within that turn, how many model
+/// calls this loop proposed since the latest of them. Null when no such
+/// message came first, or [step] has no model call in [history].
+({int turn, int step})? turnAndStepOf(List<TrajectoryEvent> history, int step) {
   final call = history.indexWhere(
     (e) => e is ActionProposed && e.place == ProposedForTheModelCall.at(step),
   );
   if (call < 0) return null;
-  final started = history
-      .take(call)
-      .where((e) => e is SaidByUser && e.startsTurn)
-      .length;
-  return started == 0 ? null : started - 1;
+  var started = 0;
+  var calls = 0;
+  for (final event in history.take(call)) {
+    switch (event) {
+      case SaidByUser(startsTurn: true):
+        started++;
+        calls = 0;
+      case ActionProposed(asksTheModel: true):
+        calls++;
+      case SaidByUser() ||
+          SaidByAgent() ||
+          ModelCallRefused() ||
+          FetchEnded() ||
+          SummaryByAgent() ||
+          SummaryAsked() ||
+          ActionProposed() ||
+          TrajectoryStarted() ||
+          TrajectoryRulesUnreadable():
+        continue;
+    }
+  }
+  return started == 0 ? null : (turn: started - 1, step: calls);
 }
 
 /// The message a loop started on [history] still owes an answer: the

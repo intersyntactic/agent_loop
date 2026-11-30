@@ -390,29 +390,37 @@ void main() {
     });
   });
 
-  group('turnOf', () {
+  group('turnAndStepOf', () {
     final history = [
       _user('u1'),
       _proposed('p0', 0),
       _agent('a0', 'p0', calls: _callsListDocuments),
-      _proposed('p1', 1),
-      _agent('a1', 'p1'),
       _user('aside', startsTurn: false),
-      _user('u2'),
+      _proposed('p1', 1),
+      _agent('a1', 'p1', calls: _callsListDocuments),
       _proposed('p2', 2),
+      _agent('a2', 'p2'),
+      _user('u2'),
+      _proposed('p3', 3),
     ];
 
-    test('counts the messages that start a turn before the step\'s model '
-        'call, from 0', () {
+    test('counts turns by the messages that start one, and steps by the '
+        'model calls since the latest, both from 0', () {
       expect(
-        [turnOf(history, 0), turnOf(history, 1), turnOf(history, 2)],
-        [0, 0, 1],
+        [for (var step = 0; step < 4; step++) turnAndStepOf(history, step)],
+        [
+          (turn: 0, step: 0),
+          (turn: 0, step: 1),
+          (turn: 0, step: 2),
+          (turn: 1, step: 0),
+        ],
       );
     });
 
-    test('is null for a step with no model call, or none before it', () {
-      expect(turnOf(history, 3), isNull);
-      expect(turnOf([_proposed('p0', 0)], 0), isNull);
+    test('is null for a place with no model call, or no message before '
+        'it', () {
+      expect(turnAndStepOf(history, 4), isNull);
+      expect(turnAndStepOf([_proposed('p0', 0)], 0), isNull);
     });
   });
 

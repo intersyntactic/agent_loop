@@ -98,8 +98,7 @@ void main() {
         replyEndpoint: _endpoint,
         signIn: _signIn,
         trajectory: _trajectory,
-        turn: 2,
-        step: 6,
+        turnAndStep: (turn: 2, step: 6),
       );
 
       expect(args.stdin, 'hello');
@@ -131,27 +130,25 @@ void main() {
         replyEndpoint: _endpoint,
         signIn: _signIn,
         trajectory: _trajectory,
-        turn: 0,
-        step: 1,
+        turnAndStep: (turn: 0, step: 1),
       );
 
       expect(args.args, isNot(contains('--context-tokens')));
       expect(args.args, isNot(contains('--context-window')));
     });
 
-    test('an unknown turn sends --step alone, never --turn alone', () {
+    test('an unknown turn and step sends neither flag', () {
       final args = drawingArgs(
         text: 'hello',
         usage: null,
         replyEndpoint: _endpoint,
         signIn: _signIn,
         trajectory: _trajectory,
-        turn: null,
-        step: 1,
+        turnAndStep: null,
       );
 
       expect(args.args, isNot(contains('--turn')));
-      expect(args.args, containsAllInOrder(['--step', '1']));
+      expect(args.args, isNot(contains('--step')));
     });
   });
 
@@ -198,8 +195,7 @@ void main() {
           replyEndpoint: _endpoint,
           signIn: _signIn,
           trajectory: _trajectory,
-          turn: 0,
-          step: 4,
+          turnAndStep: (turn: 0, step: 3),
         ),
         ProposesAtNextPlace.forTheReply(link, step: 4),
       );
@@ -232,8 +228,7 @@ void main() {
           replyEndpoint: _endpoint,
           signIn: _signIn,
           trajectory: _trajectory,
-          turn: 0,
-          step: 4,
+          turnAndStep: (turn: 0, step: 3),
         ),
         ProposesAtNextPlace.forTheReply(link, step: 4),
       );
@@ -261,8 +256,7 @@ void main() {
           replyEndpoint: _endpoint,
           signIn: _signIn,
           trajectory: _trajectory,
-          turn: 0,
-          step: 1,
+          turnAndStep: (turn: 0, step: 1),
         ),
         ProposesAtNextPlace.forTheReply(link, step: 1),
       );
@@ -291,8 +285,7 @@ void main() {
           replyEndpoint: _endpoint,
           signIn: _signIn,
           trajectory: _trajectory,
-          turn: 0,
-          step: 2,
+          turnAndStep: (turn: 0, step: 2),
         ),
         ProposesAtNextPlace.forTheReply(link, step: 2),
       );
