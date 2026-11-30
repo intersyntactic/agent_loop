@@ -184,8 +184,7 @@ Future<Never> _run(_Options options) async {
         replyEndpoint: address,
         signIn: signIn,
         trajectory: started.trajectory,
-        turn: turnOf(history, step),
-        step: step,
+        turnAndStep: turnAndStepOf(history, step),
       ),
       ProposesAtNextPlace.forTheReply(link, step: step),
     );
