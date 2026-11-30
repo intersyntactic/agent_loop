@@ -22,11 +22,7 @@ import 'loop_sender_table.dart';
 String _proposal(int step) => jsonEncode({
   'place': ProposedForTheModelCall.at(step).toJson(),
   'program': 'model',
-  'input': {
-    'signIn': 'anthropic-api',
-    'model': 'claude-opus-5-5',
-    'request': 'ab' * 32,
-  },
+  'input': {'request': 'ab' * 32},
 });
 
 void main() {

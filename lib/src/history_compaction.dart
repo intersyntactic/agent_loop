@@ -115,7 +115,7 @@ bool _isSummaryCall(TrajectoryEvent event) => switch (event) {
   FetchEnded() ||
   ActionProposed() ||
   TrajectoryStarted() ||
-  TrajectoryRulesUnreadable() => false,
+  TrajectoryMakeupUnreadable() => false,
 };
 
 /// The latest reply in [history]'s [requestWindow] when it left less than

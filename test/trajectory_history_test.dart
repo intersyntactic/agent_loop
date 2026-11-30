@@ -18,8 +18,6 @@ import 'package:is_airlock_api/is_airlock_api.dart'
         Program,
         outcomeOfProposedActionKind,
         outcomeOfProposedActionToJson;
-import 'package:is_model_vocabulary/is_model_vocabulary.dart'
-    show ModelAndSignIn, ModelName, ModelSignInName;
 import 'package:is_outcome_vocabulary/is_outcome_vocabulary.dart'
     show Outcome, NothingRan, Ran, StoppedPartway, encodeOutcome;
 import 'package:is_web_request_vocabulary/is_web_request_vocabulary.dart'
@@ -41,7 +39,7 @@ import 'package:is_model_vocabulary/is_model_vocabulary.dart'
 import 'package:checked_json/checked_json.dart' show JsonObject;
 import 'package:is_docking_station_api/is_docking_station_api.dart';
 import 'package:is_flight_rules/is_flight_rules.dart'
-    show FlightRules, ProgramsNetwork, WhatMayLeaveThisMachine;
+    show ProgramsNetwork, TrajectoryMakeup;
 import 'package:is_logbook/is_logbook.dart';
 import 'package:is_logbook/service.dart';
 import 'package:is_logbook_client/is_logbook_client.dart' show LogbookReader;
@@ -235,18 +233,7 @@ void main() {
     );
   });
 
-  group('the model a trajectory started under', () {
-    final claude = ModelAndSignIn(
-      signIn: ModelSignInName.parse('nick-claude-team')!,
-      model: ModelName.parse('claude-opus-5-5')!,
-    );
-    WhatMayLeaveThisMachine allowing(String signIn) => WhatMayLeaveThisMachine(
-      modelSignInsCallsMayGoOutAs: [ModelSignInName.parse(signIn)!],
-      fetchesMayReach: const [],
-      webRequestsMayReach: const [],
-      programsNetwork: ProgramsNetwork.values.first,
-    );
-
+  group('the makeup a trajectory was admitted with', () {
     // Where every admitted message says replies go.
     final endpoint = RepliesUnderWebAddress(
       AddressPrefix.of(
@@ -315,59 +302,58 @@ void main() {
       return items.whereType<TrajectoryEvent>().toList();
     }
 
-    test('comes from the rules on the admission that started it; a '
-        'follow-up carries none', () async {
-      final rules = FlightRules.of(
-        whatMayLeaveThisMachine: allowing('nick-claude-team'),
-        startingModel: claude,
+    test('comes from the admission that started it; a follow-up carries '
+        'none', () async {
+      final makeup = TrajectoryMakeup.of(
+        programsNetwork: ProgramsNetwork.values.first,
         programsItMayRun: const [],
         programsItNeeds: const [],
         givenTools: const [],
-      )!.toJson();
-      final found = await admit([('first', rules), ('follow-up', null)]);
+      )!;
+      final found = await admit([
+        ('first', makeup.toJson()),
+        ('follow-up', null),
+      ]);
 
       expect(
         [for (final e in found) e.runtimeType],
         [TrajectoryStarted, SaidByUser, SaidByUser],
       );
-      expect(startingModel(found).model, claude);
+      expect(admittedMakeup(found).makeup?.toJson(), makeup.toJson());
       // The start carries where replies go, and the trajectory's own id.
       final started = found.first as TrajectoryStarted;
       expect(started.replyEndpoint, endpoint);
       expect(started.trajectory.hex, started.hash.hex);
-      // The rules are not part of the conversation.
+      // The makeup is not part of the conversation.
       expect(_turnsOf(found), [
         {'kind': 'user', 'text': 'first'},
         {'kind': 'user', 'text': 'follow-up'},
       ]);
     });
 
-    test('rules whose starting sign-in they do not allow give no model, '
-        'and say why', () async {
-      final notAllowed = JsonObject.of({
-        'whatMayLeaveThisMachine': allowing('cam-chatgpt').toJson(),
-        'startingModel': {
-          'signIn': 'nick-claude-team',
-          'model': 'claude-opus-5-5',
-        },
+    test('a makeup needing a program it may not run gives none, and says '
+        'why', () async {
+      final broken = JsonObject.of({
+        'programsNetwork': ProgramsNetwork.values.first.name,
         'programsItMayRun': <Object?>[],
-        'programsItNeeds': <Object?>[],
+        'programsItNeeds': <Object?>['teams-reply-drawing'],
+        'givenTools': <Object?>[],
       });
-      final found = await admit([('first', notAllowed)]);
+      final found = await admit([('first', broken)]);
 
-      expect(found.first, isA<TrajectoryRulesUnreadable>());
-      final starting = startingModel(found);
-      expect(starting.model, isNull);
-      expect(starting.why, contains('startingModel.signIn'));
+      expect(found.first, isA<TrajectoryMakeupUnreadable>());
+      final admitted = admittedMakeup(found);
+      expect(admitted.makeup, isNull);
+      expect(admitted.why, contains('programsItNeeds'));
     });
 
     test(
-      'a trajectory whose start the loop never saw gives no model',
+      'a trajectory whose start the loop never saw gives no makeup',
       () async {
         final found = await admit([('follow-up', null)]);
 
-        expect(startingModel(found).model, isNull);
-        expect(startingModel(found).why, contains('no admission'));
+        expect(admittedMakeup(found).makeup, isNull);
+        expect(admittedMakeup(found).why, contains('no admission'));
       },
     );
   });
@@ -402,11 +388,7 @@ void main() {
       Outcome<ModelReply> outcome,
     ) async {
       final asked = Program.askTheModel.runOrFail<ModelReply>(
-        ModelCallNamingRequestEntry(
-          signIn: ModelSignInName.parse('anthropic-api')!,
-          model: ModelName.parse('claude-opus-5-5')!,
-          request: EntryId.parse('ab' * 32)!,
-        ),
+        ModelCallNamingRequestEntry(request: EntryId.parse('ab' * 32)!),
         then: (ModelReply reply) => Done(reply),
       );
       final before = chain.tip;
@@ -485,7 +467,7 @@ void main() {
             FetchEnded() ||
             SaidByUser() ||
             TrajectoryStarted() ||
-            TrajectoryRulesUnreadable() => '${e.runtimeType}',
+            TrajectoryMakeupUnreadable() => '${e.runtimeType}',
           },
       ],
       [
@@ -631,7 +613,7 @@ void main() {
             SummaryAsked() ||
             SaidByUser() ||
             TrajectoryStarted() ||
-            TrajectoryRulesUnreadable() => '${e.runtimeType}',
+            TrajectoryMakeupUnreadable() => '${e.runtimeType}',
           },
       ],
       [

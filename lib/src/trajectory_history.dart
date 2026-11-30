@@ -43,7 +43,7 @@ import 'package:is_docking_station_api/is_docking_station_api.dart'
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show AddressInExternalSystem, ReplyEndpoint;
 import 'package:checked_json/checked_json.dart' show JsonObject;
-import 'package:is_flight_rules/is_flight_rules.dart' show FlightRules;
+import 'package:is_flight_rules/is_flight_rules.dart' show TrajectoryMakeup;
 import 'package:is_logbook_client/is_logbook_client.dart'
     show CaughtUp, Entry, Kind, LogbookReader, ObjectId;
 import 'package:is_model_vocabulary/is_model_vocabulary.dart'
@@ -57,8 +57,6 @@ import 'package:is_model_vocabulary/is_model_vocabulary.dart'
         ToolFailed,
         ToolRan,
         ToolRefused;
-import 'package:is_model_vocabulary/is_model_vocabulary.dart'
-    show ModelAndSignIn, ModelReply;
 import 'package:is_outcome_vocabulary/is_outcome_vocabulary.dart'
     show NothingRan, Outcome, Ran, StoppedPartway, decodeOutcome;
 import 'package:is_web_request_vocabulary/is_web_request_vocabulary.dart'
@@ -217,33 +215,34 @@ final class ActionProposed extends TrajectoryEvent {
   bool get asksTheModel => program == ProposedProgram.askTheModel;
 }
 
-/// The admission that started this trajectory, and the [rules] it started
-/// under: [FlightRules.startingModel] is the model and sign-in its loop's
-/// calls go out as.
+/// The admission that started this trajectory, and the [makeup] it was
+/// admitted with: the tools its model is given. What its calls go out as
+/// is the airlock's to decide at each call, from the live rules.
 final class TrajectoryStarted extends TrajectoryEvent {
   const TrajectoryStarted({
     required super.hash,
-    required this.rules,
+    required this.makeup,
     required this.replyEndpoint,
   });
 
-  final FlightRules rules;
+  final TrajectoryMakeup makeup;
 
   /// The trajectory's id: the hash of the admission that started it, never
   /// the loop's own chain root, which is its loop user's assignment.
   TrajectoryId get trajectory => TrajectoryId.parse(hash.hex)!;
 
   /// Where replies to the event that started the trajectory go, as the
-  /// admission recorded it beside [rules]: the one value the airlock's
+  /// admission recorded it beside [makeup]: the one value the airlock's
   /// reply grants are decided against. Null when the module that
   /// translated the event can't name one, and the loop then sends no reply.
   final ReplyEndpoint? replyEndpoint;
 }
 
-/// The admission that started this trajectory carried rules that do not
-/// read as [FlightRules], because [why]: the loop has no model to call.
-final class TrajectoryRulesUnreadable extends TrajectoryEvent {
-  const TrajectoryRulesUnreadable({required super.hash, required this.why});
+/// The admission that started this trajectory carried a makeup that does
+/// not read as [TrajectoryMakeup], because [why]: the loop answers nothing,
+/// since it can't say which tools its model is given.
+final class TrajectoryMakeupUnreadable extends TrajectoryEvent {
+  const TrajectoryMakeupUnreadable({required super.hash, required this.why});
 
   final String why;
 }
@@ -375,10 +374,10 @@ Stream<TrajectoryFeedItem> followTrajectoryHistory(
     return [
       if (decision case EventAdmittedToMission(
         placement: StartsTrajectory(),
-        rules: final rules?,
+        rules: final makeup?,
         :final replyEndpoint,
       ))
-        _startedUnder(entry.id, rules, replyEndpoint),
+        _startedWith(entry.id, makeup, replyEndpoint),
       if (decision case EventAdmittedToMission(
         translatedEvent: MessageSaid(
           :final node,
@@ -397,22 +396,22 @@ Stream<TrajectoryFeedItem> followTrajectoryHistory(
   });
 }
 
-/// The admission [hash] started this trajectory under [rules], with replies
-/// going to [replyEndpoint]: the rules read once, strictly, as
-/// [FlightRules].
-TrajectoryEvent _startedUnder(
+/// The admission [hash] started this trajectory with [makeup], with replies
+/// going to [replyEndpoint]: the makeup read once, strictly, as
+/// [TrajectoryMakeup].
+TrajectoryEvent _startedWith(
   ObjectId hash,
-  JsonObject rules,
+  JsonObject makeup,
   ReplyEndpoint? replyEndpoint,
 ) {
   try {
     return TrajectoryStarted(
       hash: hash,
-      rules: FlightRules.fromJson(rules),
+      makeup: TrajectoryMakeup.fromJson(makeup),
       replyEndpoint: replyEndpoint,
     );
   } on FormatException catch (e) {
-    return TrajectoryRulesUnreadable(hash: hash, why: e.message);
+    return TrajectoryMakeupUnreadable(hash: hash, why: e.message);
   }
 }
 
@@ -548,7 +547,7 @@ List<ModelTurn> trajectoryInput(
         FetchEnded() ||
         SummaryAsked() ||
         TrajectoryStarted() ||
-        TrajectoryRulesUnreadable() => const [],
+        TrajectoryMakeupUnreadable() => const [],
       },
   ];
 }
@@ -578,7 +577,7 @@ Set<ObjectId> _fetchesSentInAnEarlierTurn(List<TrajectoryEvent> history) {
           SummaryAsked() ||
           ActionProposed() ||
           TrajectoryStarted() ||
-          TrajectoryRulesUnreadable():
+          TrajectoryMakeupUnreadable():
         continue;
     }
   }
@@ -664,18 +663,18 @@ FetchEnded? _fetchEnd(List<TrajectoryEvent> history, ActionProposed fetch) =>
 /// that reply stopped short rather than reading it as finished.
 const _cutOffNote = '(This reply was cut off before it finished.)';
 
-/// The model and sign-in [history]'s trajectory started under: from the
-/// admission that started it, or why there is none. A loop asks the model
-/// nothing without one.
-({ModelAndSignIn? model, String? why}) startingModel(
+/// The makeup [history]'s trajectory was admitted with, from the admission
+/// that started it, or why there is none. A loop asks the model nothing
+/// without one.
+({TrajectoryMakeup? makeup, String? why}) admittedMakeup(
   List<TrajectoryEvent> history,
 ) {
   for (final event in history) {
     switch (event) {
-      case TrajectoryStarted(:final rules):
-        return (model: rules.startingModel, why: null);
-      case TrajectoryRulesUnreadable(:final why):
-        return (model: null, why: 'its rules do not read: $why');
+      case TrajectoryStarted(:final makeup):
+        return (makeup: makeup, why: null);
+      case TrajectoryMakeupUnreadable(:final why):
+        return (makeup: null, why: 'its makeup does not read: $why');
       case SaidByUser() ||
           SaidByAgent() ||
           ModelCallRefused() ||
@@ -686,7 +685,7 @@ const _cutOffNote = '(This reply was cut off before it finished.)';
         continue;
     }
   }
-  return (model: null, why: 'no admission started it under rules');
+  return (makeup: null, why: 'no admission started it');
 }
 
 /// Where the model call at place [step] sits in the conversation, both
@@ -716,7 +715,7 @@ const _cutOffNote = '(This reply was cut off before it finished.)';
           SummaryAsked() ||
           ActionProposed() ||
           TrajectoryStarted() ||
-          TrajectoryRulesUnreadable():
+          TrajectoryMakeupUnreadable():
         continue;
     }
   }
@@ -743,7 +742,7 @@ SaidByUser? unansweredTurn(List<TrajectoryEvent> history) {
           SummaryAsked() ||
           ActionProposed() ||
           TrajectoryStarted() ||
-          TrajectoryRulesUnreadable():
+          TrajectoryMakeupUnreadable():
         continue;
     }
   }
