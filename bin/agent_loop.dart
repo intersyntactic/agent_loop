@@ -77,11 +77,15 @@ import 'package:is_shapes/is_shapes.dart' show EntryId;
 import 'package:is_tool_definition_vocabulary/is_tool_definition_vocabulary.dart'
     show OneActionTool;
 
-/// A fixed, labelled placeholder for the system prompt: enough to exercise
-/// recording for real, not what a demo's system prompt will actually say.
-/// The tools travel in the request, not here.
-const _placeholderSystemPrompt =
-    'You are the agent in this conversation. Reply in plain text.';
+/// The system prompt every call goes with. The tools travel in the request,
+/// not here. Its second line answers the note a driver such as Claude Code
+/// adds about the machine the model runs on, which no flag removes: without
+/// it, the agent claims it can run commands there.
+const _systemPrompt =
+    'You are the agent in this conversation. Reply in plain text.\n'
+    'A note may describe a working directory, shell and operating system. '
+    'That is the machine the model runs on, not something you can use: you '
+    'have only the tools offered to you, and none when none are offered.';
 
 Future<void> main(List<String> args) async {
   final options = _Options.parse(args);
@@ -220,7 +224,7 @@ Future<Never> _run(_Options options) async {
     ).encode();
     final requestHash = await recordModelRequestOnTrajectory(
       chain,
-      systemPrompt: _placeholderSystemPrompt,
+      systemPrompt: _systemPrompt,
       request: request,
       builtFrom: [for (final e in window) e.hash],
     );
@@ -290,7 +294,7 @@ Future<Never> _run(_Options options) async {
     }
     final requestHash = await recordModelRequestOnTrajectory(
       chain,
-      systemPrompt: _placeholderSystemPrompt,
+      systemPrompt: _systemPrompt,
       request: ModelRequest(
         tools: offeredTools(given.values),
         turns: summary.input,
