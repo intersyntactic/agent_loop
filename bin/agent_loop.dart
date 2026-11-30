@@ -94,8 +94,8 @@ const _systemPrompt =
     'it adds about a working directory, shell and operating system '
     'describes the machine that program runs on, which you cannot use. In a '
     'long conversation, earlier parts may come back to you as your own '
-    'summary of them. Reply in plain text; your reply goes back to the '
-    'conversation you were asked in.';
+    'summary of them. Your reply goes back to the conversation you were '
+    'asked in.';
 
 Future<void> main(List<String> args) async {
   final options = _Options.parse(args);
