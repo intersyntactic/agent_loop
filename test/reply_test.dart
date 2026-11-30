@@ -9,6 +9,7 @@ import 'package:is_airlock_api/is_airlock_api.dart'
         ActionProposedByAgentLoop,
         Done,
         Failed,
+        PlaceInTrajectory,
         ProposedForTheReply,
         RepliesToOwnConversation,
         ReplyToOwnConversation,
@@ -46,9 +47,13 @@ final class _FakeLink implements ProposesActionsThroughTheLogbook {
   final proposals = <ActionProposedByAgentLoop>[];
 
   @override
-  Future<EntryId> writeProposal(String body) async {
+  Future<EntryId> writeProposal(
+    String body, {
+    required PlaceInTrajectory at,
+  }) async {
     switch (ActionProposedByAgentLoop.read(body)) {
       case final ActionProposedByAgentLoop proposal:
+        expect(at, proposal.place);
         proposals.add(proposal);
       case final other:
         throw StateError('not a proposal: $other');

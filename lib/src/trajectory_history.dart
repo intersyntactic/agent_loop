@@ -15,6 +15,7 @@ library;
 
 import 'dart:async';
 import 'dart:convert' show utf8;
+import 'dart:io' show stderr;
 
 import 'package:is_airlock_api/is_airlock_api.dart'
     show
@@ -370,6 +371,15 @@ Stream<TrajectoryFeedItem> followTrajectoryHistory(
       return [SummaryAsked(hash: entry.id, asked: asked)];
     }
     final decision = decodeDecision(entry.kind, entry.body);
+    if (decision == null) {
+      // Only admissions reach here, so this one is in a format the loop
+      // can't read, and the message it admits goes unanswered.
+      stderr.writeln(
+        'agent_loop: ERROR admission ${entry.id.hex} does not read; '
+        'its message is not answered',
+      );
+      return const [];
+    }
     return [
       if (decision case SaidStartsTrajectory(
         :final trajectoryMakeup,

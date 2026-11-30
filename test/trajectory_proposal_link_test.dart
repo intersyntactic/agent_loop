@@ -69,7 +69,10 @@ void main() {
         .subscribe(kinds: {proposedKind})
         .firstWhere((item) => item is Entry);
     final body = _proposal(1);
-    final id = await link.writeProposal(body);
+    final id = await link.writeProposal(
+      body,
+      at: ProposedForTheModelCall.at(1),
+    );
     final entry = await writtenEntry as Entry;
 
     expect(id, EntryId.parse(entry.id.hex));
@@ -102,7 +105,10 @@ void main() {
       returned: returned.stream,
     );
 
-    final id = await link.writeProposal(_proposal(2));
+    final id = await link.writeProposal(
+      _proposal(2),
+      at: ProposedForTheModelCall.at(2),
+    );
     returned.add((
       proposed: id,
       resultEntry: EntryId.of(utf8.encode('early-result-entry')),
@@ -128,12 +134,18 @@ void main() {
       returned: returned.stream,
     );
 
-    final first = await link.writeProposal(_proposal(3));
+    final first = await link.writeProposal(
+      _proposal(3),
+      at: ProposedForTheModelCall.at(3),
+    );
     final awaited = link.outcomeNaming(first);
     returned.addError(const ReadUnreachable('socket: gone'));
 
     await expectLater(awaited, throwsA(isA<ReadUnreachable>()));
-    final second = await link.writeProposal(_proposal(4));
+    final second = await link.writeProposal(
+      _proposal(4),
+      at: ProposedForTheModelCall.at(4),
+    );
     await expectLater(
       link.outcomeNaming(second),
       throwsA(isA<ReadUnreachable>()),
@@ -153,7 +165,10 @@ void main() {
     await returned.close();
 
     await expectLater(link.ended, throwsA(isA<FeedEnded>()));
-    final id = await link.writeProposal(_proposal(5));
+    final id = await link.writeProposal(
+      _proposal(5),
+      at: ProposedForTheModelCall.at(5),
+    );
     await expectLater(link.outcomeNaming(id), throwsA(isA<FeedEnded>()));
   });
 }

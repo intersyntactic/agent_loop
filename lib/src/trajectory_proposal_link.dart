@@ -13,10 +13,10 @@ library;
 
 import 'dart:async';
 import 'dart:convert' show utf8;
-import 'dart:io' show stderr, stdout;
+import 'dart:io' show stdout;
 
 import 'package:is_airlock_api/is_airlock_api.dart'
-    show ActionProposedByAgentLoop, PlaceInTrajectory, Rejected;
+    show ActionProposedByAgentLoop, PlaceInTrajectory;
 import 'package:is_shapes/is_shapes.dart' show EntryId;
 
 import 'kind_the_loop_writes.dart';
@@ -101,21 +101,16 @@ final class TrajectoryProposalLink implements ProposesActionsThroughTheLogbook {
       _resultEntries.remove(place);
 
   @override
-  Future<EntryId> writeProposal(String body) async {
+  Future<EntryId> writeProposal(
+    String body, {
+    required PlaceInTrajectory at,
+  }) async {
     final written = await chain.appendEntry(
       KindTheLoopWrites.actionProposed,
       utf8.encode(body),
     );
     final id = EntryId.parse(written.hex)!;
-    switch (ActionProposedByAgentLoop.read(body)) {
-      case ActionProposedByAgentLoop(:final place):
-        _placeOf[id] = place;
-      case Rejected(:final why):
-        // The airlock will refuse it too; this says why before it does.
-        stderr.writeln(
-          'agent_loop: ERROR proposal ${id.hex} does not read as one: $why',
-        );
-    }
+    _placeOf[id] = at;
     stdout.writeln(
       'agent_loop: proposal ${id.hex} appended, awaiting its result',
     );

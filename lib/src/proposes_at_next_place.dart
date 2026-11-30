@@ -17,10 +17,11 @@ import 'package:is_shapes/is_shapes.dart' show EntryId;
 
 /// Writes proposals to the logbook and reads back the airlock's answers.
 abstract interface class ProposesActionsThroughTheLogbook {
-  /// Writes [body] as an [ActionProposedByAgentLoop] logbook entry on the
-  /// loop's trajectory's chain, and gives the id the logbook gave it: the
-  /// hash of the whole entry as the logbook keeps it, never of [body] alone.
-  Future<EntryId> writeProposal(String body);
+  /// Writes [body], the proposal at [at], as an [ActionProposedByAgentLoop]
+  /// logbook entry on the loop's trajectory's chain, and gives the id the
+  /// logbook gave it: the hash of the whole entry as the logbook keeps it,
+  /// never of [body] alone.
+  Future<EntryId> writeProposal(String body, {required PlaceInTrajectory at});
 
   /// The body of the `outcomeOfProposedActionKind` logbook entry that names
   /// [proposed], once the airlock has kept it.
@@ -79,6 +80,7 @@ final class ProposesAtNextPlace implements ProposesActions {
         ));
     final proposed = await _link.writeProposal(
       program.proposal(input, at: place),
+      at: place,
     );
     return switch (readOutcomeOfProposedAction(
       await _link.outcomeNaming(proposed),
