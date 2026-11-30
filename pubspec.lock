@@ -206,10 +206,10 @@ packages:
     dependency: "direct main"
     description:
       name: is_flight_rules
-      sha256: ac1918f8926fecfb0d0f73089b2c058e8b7b859c1f5014cdc93ada9cbbcd30a6
+      sha256: "331287125033cfd5f5482ff9ce72ef231b608df78085a58b829ffb3a6cf1727b"
       url: "https://pub.dev"
     source: hosted
-    version: "0.14.0"
+    version: "0.15.0"
   is_logbook:
     dependency: "direct dev"
     description:
