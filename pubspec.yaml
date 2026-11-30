@@ -35,10 +35,3 @@ dev_dependencies:
   is_relative_path_vocabulary: ^0.1.0
   lints: ^6.1.0
   test: ^1.33.0
-
-# Until is_airlock_api 0.28.0 is on pub.dev.
-dependency_overrides:
-  is_airlock_api:
-    git:
-      url: https://github.com/intersyntactic/airlock_api.git
-      ref: live-rules

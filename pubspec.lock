@@ -156,11 +156,10 @@ packages:
   is_airlock_api:
     dependency: "direct main"
     description:
-      path: "."
-      ref: live-rules
-      resolved-ref: b5b6d6d6252b0ce37e6ec8698db706d017e298d9
-      url: "https://github.com/intersyntactic/airlock_api.git"
-    source: git
+      name: is_airlock_api
+      sha256: b4a8c23df70fd99bf11e2ad4c359fd140ab8ef45103ffe4e23ebf097b426935a
+      url: "https://pub.dev"
+    source: hosted
     version: "0.28.0"
   is_annotation_shapes:
     dependency: transitive
