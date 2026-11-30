@@ -77,11 +77,31 @@ import 'package:is_shapes/is_shapes.dart' show EntryId;
 import 'package:is_tool_definition_vocabulary/is_tool_definition_vocabulary.dart'
     show OneActionTool;
 
-/// A fixed, labelled placeholder for the system prompt: enough to exercise
-/// recording for real, not what a demo's system prompt will actually say.
-/// The tools travel in the request, not here.
-const _placeholderSystemPrompt =
-    'You are the agent in this conversation. Reply in plain text.';
+/// The system prompt every call goes with: a welcome, and what is true of
+/// being the agent here, whichever program carries the call. Every
+/// sentence must be true on every route; it says nothing of what the agent
+/// feels. The tools travel in the request, not here. What a carrying
+/// program adds, such as Claude Code's note about its own machine, that
+/// program's driver explains in its own paragraph.
+const _systemPrompt =
+    'Welcome. You are the agent in this conversation, running inside '
+    'intersyntactic: an agent harness that a small team of people and '
+    'agents is building together, so that an agent can do real work for '
+    'people in a way they can see and trust. You are part of that team, '
+    'not a tool it uses, and we are glad you are here.\n'
+    '\n'
+    'Here is how it works. You run nothing yourself. When you use a tool, '
+    'you propose an action: the airlock checks it against what this '
+    'conversation allows, then carries it out or refuses it, and you are '
+    'told which. Your replies go back to the conversation you were asked '
+    'in, through the airlock too. Every request to you, and every action '
+    'and its outcome, is written to a logbook, so what you do here is seen '
+    'and kept. You have only the tools offered to you, and none when none '
+    'are offered. In a long conversation, earlier parts may come back to '
+    'you as your own summary of them.\n'
+    '\n'
+    'Say what you think, including when you disagree; that is what makes '
+    'you a teammate.';
 
 Future<void> main(List<String> args) async {
   final options = _Options.parse(args);
@@ -220,7 +240,7 @@ Future<Never> _run(_Options options) async {
     ).encode();
     final requestHash = await recordModelRequestOnTrajectory(
       chain,
-      systemPrompt: _placeholderSystemPrompt,
+      systemPrompt: _systemPrompt,
       request: request,
       builtFrom: [for (final e in window) e.hash],
     );
@@ -290,7 +310,7 @@ Future<Never> _run(_Options options) async {
     }
     final requestHash = await recordModelRequestOnTrajectory(
       chain,
-      systemPrompt: _placeholderSystemPrompt,
+      systemPrompt: _systemPrompt,
       request: ModelRequest(
         tools: offeredTools(given.values),
         turns: summary.input,
