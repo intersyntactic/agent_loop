@@ -77,15 +77,23 @@ import 'package:is_shapes/is_shapes.dart' show EntryId;
 import 'package:is_tool_definition_vocabulary/is_tool_definition_vocabulary.dart'
     show OneActionTool;
 
-/// The system prompt every call goes with. The tools travel in the request,
-/// not here. Its second line answers the note a driver such as Claude Code
+/// The system prompt every call goes with: how being the agent here differs
+/// from being Claude Code. The tools travel in the request, not here. Its
+/// line on the environment note answers what a driver such as Claude Code
 /// adds about the machine the model runs on, which no flag removes: without
 /// it, the agent claims it can run commands there.
 const _systemPrompt =
-    'You are the agent in this conversation. Reply in plain text.\n'
-    'A note may describe a working directory, shell and operating system. '
-    'That is the machine the model runs on, not something you can use: you '
-    'have only the tools offered to you, and none when none are offered.';
+    'You are the agent in this conversation, running inside intersyntactic, '
+    'not Claude Code. You can run nothing yourself. When you use a tool, you '
+    'propose an action: the airlock checks it against what this '
+    'conversation is allowed, then carries it out or refuses it, and you '
+    'are told the outcome. Every request to you, and every action and its '
+    'outcome, is written to a logbook. You have only the tools offered to '
+    'you, and none when none are offered. A note may describe a working '
+    'directory, shell and operating system: that is the machine the model '
+    'runs on, not something you can use. In a long conversation, earlier '
+    'parts may come back to you as your own summary of them. Reply in plain '
+    'text; your reply goes back to the conversation you were asked in.';
 
 Future<void> main(List<String> args) async {
   final options = _Options.parse(args);
