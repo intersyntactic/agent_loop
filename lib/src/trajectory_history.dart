@@ -15,7 +15,6 @@ library;
 
 import 'dart:async';
 import 'dart:convert' show utf8;
-import 'dart:io' show stderr;
 
 import 'package:is_airlock_api/is_airlock_api.dart'
     show
@@ -363,12 +362,12 @@ Stream<TrajectoryFeedItem> followTrajectoryHistory(
     final decision = decodeDecision(entry.kind, entry.body);
     if (decision == null) {
       // Only admissions reach here, so this one is in a format the loop
-      // can't read: whatever it admits, the loop never sees.
-      stderr.writeln(
-        'agent_loop: ERROR admission ${entry.id.hex} does not read, so the '
-        'loop ignores it',
+      // can't read. A follower stops on one, as is_docking_station_api
+      // says, rather than answer on a history missing it.
+      throw FormatException(
+        'admission ${entry.id.hex} does not read as a docking station '
+        'decision',
       );
-      return const [];
     }
     return [
       if (decision case SaidStartsTrajectory(:final trajectoryMakeup))
@@ -506,8 +505,7 @@ List<ModelTurn> trajectoryInput(
         ActionProposed(asksTheModel: true, :final hash, :final place) => [
           if (replies[hash] case final reply?)
             ...switch (reply) {
-              FinishedReply(:final text) => [AgentSaid(text)],
-              CutOffReply(:final text) => [AgentSaid('$text\n\n$_cutOffNote')],
+              FinishedReply() || CutOffReply() => [AgentSaid(shownText(reply))],
               ProposedToolCalls(
                 :final text,
                 :final calls,
@@ -648,9 +646,16 @@ FetchEnded? _fetchEnd(List<TrajectoryEvent> history, ActionProposed fetch) =>
         .where((e) => e.proposed == fetch.hash)
         .firstOrNull;
 
-/// Follows a cut-off reply's text in the model's own history, so it knows
-/// that reply stopped short rather than reading it as finished.
+/// Follows a cut-off reply's text, so neither the model nor the person
+/// reads that reply as finished.
 const _cutOffNote = '(This reply was cut off before it finished.)';
+
+/// What [reply] says, as both the person and the model's own history show
+/// it: a cut-off reply's text is followed by [_cutOffNote].
+String shownText(ModelReply reply) => switch (reply) {
+  CutOffReply(:final text) => '$text\n\n$_cutOffNote',
+  FinishedReply(:final text) || ProposedToolCalls(:final text) => text,
+};
 
 /// The makeup [history]'s trajectory was admitted with, from the admission
 /// that started it, or why there is none. A loop asks the model nothing

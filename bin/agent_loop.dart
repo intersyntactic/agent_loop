@@ -220,7 +220,7 @@ Future<Never> _run(_Options options) async {
         if (value is ProposedToolCalls) return;
         await sayBack(
           step,
-          value.text,
+          shownText(value),
           'answer to ${after.hex}',
           usage: value.usage,
         );

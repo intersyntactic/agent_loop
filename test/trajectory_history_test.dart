@@ -305,6 +305,38 @@ void main() {
         expect(admittedMakeup(found).why, contains('no admission'));
       },
     );
+
+    test('an admission the loop cannot read stops the feed, rather than '
+        'answering on a history missing it', () async {
+      final rootResult = await rawWriter.write(
+        Kind.usersAssignedToTrajectory,
+        Uint8List.fromList(
+          '{"trajectory":"$trajectoryUnderTest",'
+                  '"mission":"${client.ObjectId.of(Uint8List.fromList('m'.codeUnits)).hex}",'
+                  '"loopUser":"$uid","suit":"1002"}'
+              .codeUnits,
+        ),
+      );
+      final root = (rootResult as client.Written).entry;
+      await rawWriter.write(
+        DockingStationEntryKind.eventAdmittedToMission,
+        Uint8List.fromList(utf8.encode('{"decisionFormat":1}')),
+      );
+
+      await expectLater(
+        followTrajectoryHistory(reader, chainRoot: root),
+        emitsThrough(emitsError(isA<FormatException>())),
+      );
+    });
+  });
+
+  test('a cut-off reply is shown with its note, to the person as to the '
+      'model', () {
+    expect(
+      shownText(const CutOffReply(text: 'half a')),
+      allOf(startsWith('half a'), contains('cut off before it finished')),
+    );
+    expect(shownText(const FinishedReply(text: 'whole')), 'whole');
   });
 
   test('a model call the airlock ran comes back as the agent\'s reply; a '
