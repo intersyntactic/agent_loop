@@ -270,9 +270,8 @@ void main() {
         [TrajectoryStarted, SaidByUser, SaidByUser],
       );
       expect(admittedMakeup(found).makeup?.toJson(), makeup.toJson());
-      // The start carries where replies go, and the trajectory's own id.
+      // The start's own id is the trajectory's.
       final started = found.first as TrajectoryStarted;
-      expect(started.replyEndpoint, endpoint);
       expect(started.trajectory.hex, started.hash.hex);
       // The makeup is not part of the conversation.
       expect(_turnsOf(found), [

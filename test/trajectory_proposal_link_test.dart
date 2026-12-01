@@ -8,7 +8,7 @@ import 'dart:io';
 
 import 'package:agent_loop/agent_loop.dart';
 import 'package:is_airlock_api/is_airlock_api.dart'
-    show ProposedForTheModelCall;
+    show ModelCallNamingRequestEntry, Program, ProposedForTheModelCall;
 import 'package:is_logbook/is_logbook.dart';
 import 'package:is_logbook/service.dart';
 import 'package:is_logbook_client/is_logbook_client.dart'
@@ -19,11 +19,15 @@ import 'package:test/test.dart';
 
 import 'loop_sender_table.dart';
 
-String _proposal(int step) => jsonEncode({
-  'place': ProposedForTheModelCall.at(step).toJson(),
-  'program': 'model',
-  'input': {'request': 'ab' * 32},
-});
+final _call = ModelCallNamingRequestEntry(request: EntryId.parse('ab' * 32)!);
+
+/// Writes the model call at [step] through [link].
+Future<EntryId> _propose(TrajectoryProposalLink link, int step) =>
+    link.writeProposal(
+      Program.askTheModel,
+      _call,
+      at: ProposedForTheModelCall.at(step),
+    );
 
 void main() {
   late Directory tmp;
@@ -68,16 +72,16 @@ void main() {
     final writtenEntry = LogbookReader('${tmp.path}/logbook.read.sock')
         .subscribe(kinds: {proposedKind})
         .firstWhere((item) => item is Entry);
-    final body = _proposal(1);
-    final id = await link.writeProposal(
-      body,
-      at: ProposedForTheModelCall.at(1),
-    );
+    final id = await _propose(link, 1);
     final entry = await writtenEntry as Entry;
 
     expect(id, EntryId.parse(entry.id.hex));
     expect(entry.previous, root);
-    expect(utf8.decode(entry.body), body);
+    // The body is built from the same place the link records.
+    expect(
+      utf8.decode(entry.body),
+      Program.askTheModel.proposal(_call, at: ProposedForTheModelCall.at(1)),
+    );
 
     final outcome = link.outcomeNaming(id);
     // A result for some other proposal is passed over.
@@ -105,10 +109,7 @@ void main() {
       returned: returned.stream,
     );
 
-    final id = await link.writeProposal(
-      _proposal(2),
-      at: ProposedForTheModelCall.at(2),
-    );
+    final id = await _propose(link, 2);
     returned.add((
       proposed: id,
       resultEntry: EntryId.of(utf8.encode('early-result-entry')),
@@ -134,18 +135,12 @@ void main() {
       returned: returned.stream,
     );
 
-    final first = await link.writeProposal(
-      _proposal(3),
-      at: ProposedForTheModelCall.at(3),
-    );
+    final first = await _propose(link, 3);
     final awaited = link.outcomeNaming(first);
     returned.addError(const ReadUnreachable('socket: gone'));
 
     await expectLater(awaited, throwsA(isA<ReadUnreachable>()));
-    final second = await link.writeProposal(
-      _proposal(4),
-      at: ProposedForTheModelCall.at(4),
-    );
+    final second = await _propose(link, 4);
     await expectLater(
       link.outcomeNaming(second),
       throwsA(isA<ReadUnreachable>()),
@@ -165,10 +160,7 @@ void main() {
     await returned.close();
 
     await expectLater(link.ended, throwsA(isA<FeedEnded>()));
-    final id = await link.writeProposal(
-      _proposal(5),
-      at: ProposedForTheModelCall.at(5),
-    );
+    final id = await _propose(link, 5);
     await expectLater(link.outcomeNaming(id), throwsA(isA<FeedEnded>()));
   });
 }

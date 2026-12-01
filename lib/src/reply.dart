@@ -13,16 +13,15 @@ import 'package:is_model_vocabulary/is_model_vocabulary.dart' show ModelUsage;
 
 /// The action of a reply saying [text], such as the model's answer or why
 /// its call was refused, footered as [replyFooter] says [turnAndStep] and
-/// [usage]. Done with how many messages were posted; [Failed] when the
-/// airlock refuses it or it doesn't post; null when [text] is blank, since
-/// a reply always says something.
-Action<int>? replyAction({
+/// [usage]. Blank [text] is said as [emptyReplyNotice], so a turn never
+/// ends in silence. Done with how many messages were posted; [Failed] when
+/// the airlock refuses it or it doesn't post.
+Action<int> replyAction({
   required String text,
   required ModelUsage? usage,
   required ({int turn, int step})? turnAndStep,
 }) {
-  final said = ReplyText.parse(text);
-  if (said == null) return null;
+  final said = ReplyText.parse(text) ?? emptyReplyNotice;
   final footer = replyFooter(turnAndStep: turnAndStep, usage: usage);
   return Program.replyToOwnConversation.runOrFail(
     ReplyContent(
@@ -32,6 +31,11 @@ Action<int>? replyAction({
     then: (List<PostedMessage> posted) => Done(posted.length),
   );
 }
+
+/// What a reply says when the model's answer was blank.
+final emptyReplyNotice = ReplyText.parse(
+  '(The model gave an empty answer.)',
+)!; // A fixed text that isn't blank, so it always parses.
 
 /// A reply's footer: the turn and the step within it, both counted from 1,
 /// as `3.7`, then how full the model's context is, joined by ` · `; null

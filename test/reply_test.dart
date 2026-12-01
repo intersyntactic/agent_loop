@@ -10,6 +10,7 @@ import 'package:is_airlock_api/is_airlock_api.dart'
         Done,
         Failed,
         PlaceInTrajectory,
+        Program,
         ProposedForTheReply,
         RepliesToOwnConversation,
         ReplyToOwnConversation,
@@ -47,13 +48,13 @@ final class _FakeLink implements ProposesActionsThroughTheLogbook {
   final proposals = <ActionProposedByAgentLoop>[];
 
   @override
-  Future<EntryId> writeProposal(
-    String body, {
+  Future<EntryId> writeProposal<I, O>(
+    Program<I, O> program,
+    I input, {
     required PlaceInTrajectory at,
   }) async {
-    switch (ActionProposedByAgentLoop.read(body)) {
+    switch (ActionProposedByAgentLoop.read(program.proposal(input, at: at))) {
       case final ActionProposedByAgentLoop proposal:
-        expect(at, proposal.place);
         proposals.add(proposal);
       case final other:
         throw StateError('not a proposal: $other');
@@ -117,7 +118,7 @@ void main() {
       final link = _FakeLink([(_) => _posted(2)]);
 
       final result = await runToEnd(
-        replyAction(text: 'hi', usage: null, turnAndStep: (turn: 0, step: 3))!,
+        replyAction(text: 'hi', usage: null, turnAndStep: (turn: 0, step: 3)),
         ProposesAtNextPlace.forTheReply(link, step: 4),
       );
 
@@ -147,7 +148,7 @@ void main() {
       ]);
 
       final result = await runToEnd(
-        replyAction(text: 'hi', usage: null, turnAndStep: null)!,
+        replyAction(text: 'hi', usage: null, turnAndStep: null),
         ProposesAtNextPlace.forTheReply(link, step: 2),
       );
 
@@ -157,8 +158,23 @@ void main() {
       );
     });
 
-    test('blank text is no reply', () {
-      expect(replyAction(text: ' \n', usage: null, turnAndStep: null), isNull);
+    test('blank text is said as the empty-answer notice, so a turn never '
+        'ends in silence', () async {
+      final link = _FakeLink([(_) => _posted(1)]);
+
+      await runToEnd(
+        replyAction(text: ' \n', usage: null, turnAndStep: null),
+        ProposesAtNextPlace.forTheReply(link, step: 0),
+      );
+
+      expect(
+        link.proposals.single.reach,
+        isA<RepliesToOwnConversation>().having(
+          (r) => r.content.text,
+          'text',
+          emptyReplyNotice,
+        ),
+      );
     });
   });
 }

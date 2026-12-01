@@ -146,28 +146,20 @@ Future<Never> _run(_Options options) async {
       admittedMakeup(history).makeup?.givenTools ?? const {};
 
   // Says [text] back to whoever started the trajectory, as [step]'s reply,
-  // footered with [usage] when the model call reported it. A refused reply
-  // is only logged: there is no other way back.
+  // footered with [usage] when the model call reported it. Whether it may
+  // go, and where, is the airlock's to decide, and its refusal is kept in
+  // the logbook; the loop also logs it, since there is no other way back.
   Future<void> sayBack(
     int step,
     String text,
     String what, {
     ModelUsage? usage,
   }) async {
-    final started = history.whereType<TrajectoryStarted>().firstOrNull;
-    if (started?.replyEndpoint == null) {
-      stderr.writeln('agent_loop: $what not sent: no reply endpoint');
-      return;
-    }
     final reply = replyAction(
       text: text,
       usage: usage,
       turnAndStep: turnAndStepOf(history, step),
     );
-    if (reply == null) {
-      stderr.writeln('agent_loop: $what not sent: its text is blank');
-      return;
-    }
     stdout.writeln('agent_loop: proposing the $what at step $step');
     final sent = await runToEnd(
       reply,

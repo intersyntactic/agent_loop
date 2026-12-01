@@ -42,7 +42,7 @@ import 'package:is_docking_station_api/is_docking_station_api.dart'
         SaidStartsTrajectory,
         decodeDecision;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
-    show AddressInExternalSystem, ReplyEndpoint;
+    show AddressInExternalSystem;
 import 'package:checked_json/checked_json.dart' show JsonObject;
 import 'package:is_flight_rules/is_flight_rules.dart' show TrajectoryMakeup;
 import 'package:is_logbook_client/is_logbook_client.dart'
@@ -220,23 +220,13 @@ final class ActionProposed extends TrajectoryEvent {
 /// admitted with: the tools its model is given. What its calls go out as
 /// is the airlock's to decide at each call, from the live rules.
 final class TrajectoryStarted extends TrajectoryEvent {
-  const TrajectoryStarted({
-    required super.hash,
-    required this.makeup,
-    required this.replyEndpoint,
-  });
+  const TrajectoryStarted({required super.hash, required this.makeup});
 
   final TrajectoryMakeup makeup;
 
   /// The trajectory's id: the hash of the admission that started it, never
   /// the loop's own chain root, which is its loop user's assignment.
   TrajectoryId get trajectory => TrajectoryId.parse(hash.hex)!;
-
-  /// Where replies to the event that started the trajectory go, as the
-  /// admission recorded it beside [makeup]: the one value the airlock's
-  /// reply grants are decided against. Null when the module that
-  /// translated the event can't name one, and the loop then sends no reply.
-  final ReplyEndpoint? replyEndpoint;
 }
 
 /// The admission that started this trajectory carried a makeup that does
@@ -373,19 +363,16 @@ Stream<TrajectoryFeedItem> followTrajectoryHistory(
     final decision = decodeDecision(entry.kind, entry.body);
     if (decision == null) {
       // Only admissions reach here, so this one is in a format the loop
-      // can't read, and the message it admits goes unanswered.
+      // can't read: whatever it admits, the loop never sees.
       stderr.writeln(
-        'agent_loop: ERROR admission ${entry.id.hex} does not read; '
-        'its message is not answered',
+        'agent_loop: ERROR admission ${entry.id.hex} does not read, so the '
+        'loop ignores it',
       );
       return const [];
     }
     return [
-      if (decision case SaidStartsTrajectory(
-        :final trajectoryMakeup,
-        :final replyEndpoint,
-      ))
-        _startedWith(entry.id, trajectoryMakeup, replyEndpoint),
+      if (decision case SaidStartsTrajectory(:final trajectoryMakeup))
+        _startedWith(entry.id, trajectoryMakeup),
       if (decision case MessageSaidAdmitted(
         translatedEvent: MessageSaid(
           :final node,
@@ -404,19 +391,13 @@ Stream<TrajectoryFeedItem> followTrajectoryHistory(
   });
 }
 
-/// The admission [hash] started this trajectory with [makeup], with replies
-/// going to [replyEndpoint]: the makeup read once, strictly, as
-/// [TrajectoryMakeup].
-TrajectoryEvent _startedWith(
-  ObjectId hash,
-  JsonObject makeup,
-  ReplyEndpoint? replyEndpoint,
-) {
+/// The admission [hash] started this trajectory with [makeup], read once,
+/// strictly, as [TrajectoryMakeup].
+TrajectoryEvent _startedWith(ObjectId hash, JsonObject makeup) {
   try {
     return TrajectoryStarted(
       hash: hash,
       makeup: TrajectoryMakeup.fromJson(makeup),
-      replyEndpoint: replyEndpoint,
     );
   } on FormatException catch (e) {
     return TrajectoryMakeupUnreadable(hash: hash, why: e.message);
