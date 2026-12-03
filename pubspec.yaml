@@ -36,10 +36,3 @@ dev_dependencies:
   is_relative_path_vocabulary: ^0.1.0
   lints: ^6.1.0
   test: ^1.33.0
-
-# TEMPORARY until is_logbook_client 0.7.0 is on pub.dev; removed before the PR.
-dependency_overrides:
-  is_logbook_client:
-    git:
-      url: https://github.com/intersyntactic/logbook_client
-      ref: main
