@@ -68,7 +68,7 @@ void main() {
   late String uid;
   // Never checked, only well-formed: the service never reads this field
   // back as anything but an opaque hex string.
-  final trajectoryUnderTest = client.ObjectId.of(
+  final trajectoryUnderTest = ObjectId.of(
     Uint8List.fromList('trajectory-under-test'.codeUnits),
   ).hex;
 
@@ -104,7 +104,7 @@ void main() {
       Kind.usersAssignedToTrajectory,
       Uint8List.fromList(
         '{"trajectory":"$trajectoryUnderTest",'
-                '"mission":"${client.ObjectId.of(Uint8List.fromList('m'.codeUnits)).hex}",'
+                '"mission":"${ObjectId.of(Uint8List.fromList('m'.codeUnits)).hex}",'
                 '"loopUser":"$uid","suit":"1002"}'
             .codeUnits,
       ),
@@ -206,7 +206,7 @@ void main() {
         Kind.usersAssignedToTrajectory,
         Uint8List.fromList(
           '{"trajectory":"$trajectoryUnderTest",'
-                  '"mission":"${client.ObjectId.of(Uint8List.fromList('m'.codeUnits)).hex}",'
+                  '"mission":"${ObjectId.of(Uint8List.fromList('m'.codeUnits)).hex}",'
                   '"loopUser":"$uid","suit":"1002"}'
               .codeUnits,
         ),
@@ -320,7 +320,7 @@ void main() {
         Kind.usersAssignedToTrajectory,
         Uint8List.fromList(
           '{"trajectory":"$trajectoryUnderTest",'
-                  '"mission":"${client.ObjectId.of(Uint8List.fromList('m'.codeUnits)).hex}",'
+                  '"mission":"${ObjectId.of(Uint8List.fromList('m'.codeUnits)).hex}",'
                   '"loopUser":"$uid","suit":"1002"}'
               .codeUnits,
         ),
@@ -343,14 +343,14 @@ void main() {
         Kind.usersAssignedToTrajectory,
         Uint8List.fromList(
           '{"trajectory":"$trajectoryUnderTest",'
-                  '"mission":"${client.ObjectId.of(Uint8List.fromList('m'.codeUnits)).hex}",'
+                  '"mission":"${ObjectId.of(Uint8List.fromList('m'.codeUnits)).hex}",'
                   '"loopUser":"$uid","suit":"1002"}'
               .codeUnits,
         ),
       );
       final root = (rootResult as client.Written).entry;
       final trajectory = TrajectoryId.parse('a1' * 32)!;
-      Future<client.ObjectId> rawEvent(int n) async => ((await rawWriter.write(
+      Future<ObjectId> rawEvent(int n) async => ((await rawWriter.write(
         Kind.parse('event')!,
         Uint8List.fromList(utf8.encode('{"n":$n}')),
       )) as client.Written).entry;
@@ -438,7 +438,7 @@ void main() {
       Kind.usersAssignedToTrajectory,
       Uint8List.fromList(
         '{"trajectory":"$trajectoryUnderTest",'
-                '"mission":"${client.ObjectId.of(Uint8List.fromList('m'.codeUnits)).hex}",'
+                '"mission":"${ObjectId.of(Uint8List.fromList('m'.codeUnits)).hex}",'
                 '"loopUser":"$uid","suit":"1002"}'
             .codeUnits,
       ),
@@ -457,10 +457,7 @@ void main() {
       returned: returned.stream,
     );
     final outcomeKind = Kind.parse(outcomeOfProposedActionKind)!;
-    Future<client.ObjectId> answer(
-      int step,
-      Outcome<ModelReply> outcome,
-    ) async {
+    Future<ObjectId> answer(int step, Outcome<ModelReply> outcome) async {
       final asked = Program.askTheModel.runOrFail<ModelReply>(
         ModelCallNamingRequestEntry(request: EntryId.parse('ab' * 32)!),
         then: (ModelReply reply) => Done(reply),
@@ -592,7 +589,7 @@ void main() {
       Kind.usersAssignedToTrajectory,
       Uint8List.fromList(
         '{"trajectory":"$trajectoryUnderTest",'
-                '"mission":"${client.ObjectId.of(Uint8List.fromList('m'.codeUnits)).hex}",'
+                '"mission":"${ObjectId.of(Uint8List.fromList('m'.codeUnits)).hex}",'
                 '"loopUser":"$uid","suit":"1002"}'
             .codeUnits,
       ),
@@ -726,7 +723,7 @@ List<Map<String, Object?>> _turnsOf(List<TrajectoryEvent> found) => [
 ];
 
 /// The body of [id]'s entry, read from [reader]'s backlog.
-Future<String> _entryBody(LogbookReader reader, client.ObjectId id) async {
+Future<String> _entryBody(LogbookReader reader, ObjectId id) async {
   await for (final item in reader.subscribe(
     kinds: {Kind.parse(ActionProposedByAgentLoop.kind)!},
   )) {
