@@ -199,7 +199,7 @@ void main() {
     // Writes the loop user's assignment, then an admission of each [text],
     // starting a new trajectory and mission under [rules] when they are
     // given, and returns the assignment: the loop's chain root.
-    Future<client.ObjectId> writeAdmissions(
+    Future<ObjectId> writeAdmissions(
       List<(String text, JsonObject? rules)> messages,
     ) async {
       final rootResult = await rawWriter.write(
