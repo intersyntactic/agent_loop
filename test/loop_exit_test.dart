@@ -3,7 +3,13 @@
 import 'package:agent_loop/agent_loop.dart';
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_logbook_client/is_logbook_client.dart'
-    show ReadBroken, ReadRefused, ReadUnreachable;
+    show
+        ReadBroken,
+        ReadFailed,
+        ReadRefused,
+        ReadUnreachable,
+        ReadUnreadableEntry,
+        Unreadable;
 import 'package:test/test.dart';
 
 void main() {
@@ -25,6 +31,14 @@ void main() {
     ),
     'a read that does not check': (
       const ReadBroken('bad frame'),
+      LoopExit.software,
+    ),
+    'a read the service accepted but failed at': (
+      const ReadFailed('the read could not be recorded'),
+      LoopExit.unavailable,
+    ),
+    'an entry the logbook holds but cannot read': (
+      ReadUnreadableEntry(tip, Unreadable.corrupt),
       LoopExit.software,
     ),
     'a write of unknown fate': (

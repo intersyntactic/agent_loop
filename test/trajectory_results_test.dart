@@ -9,6 +9,7 @@ import 'dart:typed_data';
 import 'package:agent_loop/agent_loop.dart';
 import 'package:is_logbook/is_logbook.dart';
 import 'package:is_logbook/service.dart';
+import 'package:is_logbook_format/is_logbook_format.dart' show Kind;
 import 'package:is_logbook_client/is_logbook_client.dart' as client;
 import 'package:is_shapes/testing.dart' show fixtureEntryId;
 import 'package:test/test.dart';
@@ -24,7 +25,11 @@ void main() {
     tmp = Directory.systemTemp.createTempSync('agent_loop_results_test_');
     final uid = Process.runSync('id', ['-u']).stdout.toString().trim();
     final senderTable = SenderTable.parse(
-      Uint8List.fromList('$uid outcome-of-proposed-action\n'.codeUnits),
+      Uint8List.fromList(
+        '$uid outcome-of-proposed-action\n'
+                'reads: $uid outcome-of-proposed-action\n'
+            .codeUnits,
+      ),
     );
     service = await LogbookService.start(
       Logbook.open(Directory('${tmp.path}/logbook'))!,

@@ -1,19 +1,25 @@
 // The sender table a test logbook runs with, built from KindTheLoopWrites
-// so a test can never grant the loop a kind the live table doesn't.
+// and kindsTheLoopReads so a test can never grant the loop a kind the live
+// table doesn't.
 import 'dart:typed_data';
 
-import 'package:agent_loop/agent_loop.dart' show KindTheLoopWrites;
+import 'package:agent_loop/agent_loop.dart'
+    show KindTheLoopWrites, kindsTheLoopReads;
 import 'package:is_logbook/service.dart' show SenderTable;
 
 /// [uid] may write every kind the loop writes, as the live table grants
 /// `loop-N`, plus [standIns]: the kinds the test writes in place of the
 /// programs that write them live, such as an assignment or an outcome.
+/// It may read every kind the loop reads, plus [readsAlso]: kinds a test
+/// reads back to check what the loop wrote.
 SenderTable loopSenderTable(
   String uid, {
   List<String> standIns = const [],
+  List<String> readsAlso = const [],
 }) => SenderTable.parse(
   Uint8List.fromList(
-    '$uid ${[for (final k in KindTheLoopWrites.values) k.wireName, ...standIns].join(' ')}\n'
+    ('$uid ${[for (final k in KindTheLoopWrites.values) k.wireName, ...standIns].join(' ')}\n'
+            'reads: $uid ${[for (final k in kindsTheLoopReads) k.name, ...readsAlso].join(' ')}\n')
         .codeUnits,
   ),
 );
