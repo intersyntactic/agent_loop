@@ -28,6 +28,7 @@ import 'package:is_model_vocabulary/is_model_vocabulary.dart' show ModelUsage;
 import 'package:is_outcome_vocabulary/is_outcome_vocabulary.dart'
     show NothingRan, Ran, encodeOutcome;
 import 'package:is_shapes/is_shapes.dart' show EntryId;
+import 'package:is_shapes/testing.dart' show fixtureEntryId;
 import 'package:is_web_address_vocabulary/is_web_address_vocabulary.dart'
     show AddressPrefix, Origin, PathPrefix;
 import 'package:test/test.dart';
@@ -59,7 +60,7 @@ final class _FakeLink implements ProposesActionsThroughTheLogbook {
       case final other:
         throw StateError('not a proposal: $other');
     }
-    return EntryId.of(utf8.encode('proposal ${proposals.length}'));
+    return fixtureEntryId('proposal ${proposals.length}');
   }
 
   @override

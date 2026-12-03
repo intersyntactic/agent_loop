@@ -9,9 +9,6 @@ import 'dart:convert' show jsonEncode, utf8;
 import 'package:is_airlock_api/is_airlock_api.dart'
     show ModelRequestFromPieces, ModelRequestPiece, TextFromPieces;
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
-import 'package:is_logbook_client/is_logbook_client.dart'
-    as logbook_client
-    show ObjectId;
 import 'package:is_shapes/is_shapes.dart' show EntryId;
 
 import 'kind_the_loop_writes.dart';
@@ -22,11 +19,11 @@ import 'trajectory_chain.dart';
 /// each as a [TextFromPieces] and [builtFrom], the history entries they
 /// were rendered from. All land on [chain]'s own tip, in order. Returns the request
 /// entry's id.
-Future<logbook_client.ObjectId> recordModelRequestOnTrajectory(
+Future<ObjectId> recordModelRequestOnTrajectory(
   TrajectoryChain chain, {
   required String systemPrompt,
   required String request,
-  required List<logbook_client.ObjectId> builtFrom,
+  required List<ObjectId> builtFrom,
 }) async {
   final recordedSystemPrompt = await _recordText(chain, systemPrompt);
   final recordedRequest = await _recordText(chain, request);

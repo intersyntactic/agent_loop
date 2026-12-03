@@ -1,4 +1,4 @@
-import 'dart:convert' show jsonEncode, utf8;
+import 'dart:convert' show jsonEncode;
 
 import 'package:agent_loop/agent_loop.dart';
 import 'package:is_airlock_api/is_airlock_api.dart'
@@ -18,6 +18,7 @@ import 'package:is_outcome_vocabulary/is_outcome_vocabulary.dart' show Ran;
 import 'package:is_relative_path_vocabulary/is_relative_path_vocabulary.dart'
     show RelativePath;
 import 'package:is_shapes/is_shapes.dart' show EntryId;
+import 'package:is_shapes/testing.dart' show fixtureEntryId;
 import 'package:test/test.dart';
 
 /// Records the place of each proposal it is handed, and answers each with
@@ -44,7 +45,7 @@ final class _FakeLink implements ProposesActionsThroughTheLogbook {
     final ActionProposedByAgentLoop(:place) =
         ActionProposedByAgentLoop.read(body) as ActionProposedByAgentLoop; // cast-ok: a test proposal that is not one should fail the test here
     places.add(place);
-    final id = EntryId.of(utf8.encode('${places.length}:$body'));
+    final id = fixtureEntryId('${places.length}:$body');
     _bodies[id] = body;
     return id;
   }
@@ -83,7 +84,7 @@ void main() {
   });
 
   test('an outcome that names another proposal ends the call', () async {
-    final other = EntryId.of(utf8.encode('another proposal'));
+    final other = fixtureEntryId('another proposal');
     final link = _FakeLink();
     final ran = link.answer;
     link.answer = (body, proposed) =>
