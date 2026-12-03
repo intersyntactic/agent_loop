@@ -188,10 +188,10 @@ void main() {
       ),
     );
 
-    // Writes an admission of [text], starting a new trajectory and mission
-    // under [rules] when they are given, and returns everything the feed
-    // then hands on.
-    Future<List<TrajectoryEvent>> admit(
+    // Writes the loop user's assignment, then an admission of each [text],
+    // starting a new trajectory and mission under [rules] when they are
+    // given, and returns the assignment: the loop's chain root.
+    Future<client.ObjectId> writeAdmissions(
       List<(String text, JsonObject? rules)> messages,
     ) async {
       final rootResult = await rawWriter.write(
@@ -242,10 +242,18 @@ void main() {
         });
         await rawWriter.write(kind, body);
       }
+      return root;
+    }
+
+    // Writes [messages] as [writeAdmissions] does, and returns everything
+    // the feed then hands on.
+    Future<List<TrajectoryEvent>> admit(
+      List<(String text, JsonObject? rules)> messages,
+    ) async {
       final items = <TrajectoryFeedItem>[];
       final sub = followTrajectoryHistory(
         reader,
-        chainRoot: root,
+        chainRoot: await writeAdmissions(messages),
       ).listen(items.add);
       await Future<void>.delayed(const Duration(milliseconds: 200));
       await sub.cancel();
@@ -280,20 +288,33 @@ void main() {
       ]);
     });
 
-    test('a makeup needing a program it may not run gives none, and says '
-        'why', () async {
+    test('a makeup needing a program it may not run stops the feed, as an '
+        'admission that does not decode does, and says why', () async {
       final broken = JsonObject.of({
         'programsNetwork': ProgramsNetwork.values.first.name,
         'programsItMayRun': <Object?>[],
         'programsItNeeds': <Object?>['teams-reply-drawing'],
         'givenTools': <Object?>[],
       });
-      final found = await admit([('first', broken)]);
 
-      expect(found.first, isA<TrajectoryMakeupUnreadable>());
-      final admitted = admittedMakeup(found);
-      expect(admitted.makeup, isNull);
-      expect(admitted.why, contains('programsItNeeds'));
+      await expectLater(
+        followTrajectoryHistory(
+          reader,
+          chainRoot: await writeAdmissions([('first', broken)]),
+        ),
+        emitsThrough(
+          emitsError(
+            isA<FormatException>().having(
+              (e) => e.message,
+              'message',
+              allOf(
+                contains('makeup that does not read'),
+                contains('programsItNeeds'),
+              ),
+            ),
+          ),
+        ),
+      );
     });
 
     test(
@@ -447,8 +468,7 @@ void main() {
                   'up to ${upTo == ranHash ? 'ran' : '?'}',
             FetchEnded() ||
             SaidByUser() ||
-            TrajectoryStarted() ||
-            TrajectoryMakeupUnreadable() => '${e.runtimeType}',
+            TrajectoryStarted() => '${e.runtimeType}',
           },
       ],
       [
@@ -593,8 +613,7 @@ void main() {
             SummaryByAgent() ||
             SummaryAsked() ||
             SaidByUser() ||
-            TrajectoryStarted() ||
-            TrajectoryMakeupUnreadable() => '${e.runtimeType}',
+            TrajectoryStarted() => '${e.runtimeType}',
           },
       ],
       [

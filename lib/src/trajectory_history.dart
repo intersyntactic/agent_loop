@@ -228,15 +228,6 @@ final class TrajectoryStarted extends TrajectoryEvent {
   TrajectoryId get trajectory => TrajectoryId.parse(hash.hex)!;
 }
 
-/// The admission that started this trajectory carried a makeup that does
-/// not read as [TrajectoryMakeup], because [why]: the loop answers nothing,
-/// since it can't say which tools its model is given.
-final class TrajectoryMakeupUnreadable extends TrajectoryEvent {
-  const TrajectoryMakeupUnreadable({required super.hash, required this.why});
-
-  final String why;
-}
-
 final _proposedKind = KindTheLoopWrites.actionProposed.kind;
 final _summaryAskedKind = KindTheLoopWrites.historySummaryAsked.kind;
 final _outcomeKind = Kind.parse(outcomeOfProposedActionKind)!;
@@ -391,15 +382,20 @@ Stream<TrajectoryFeedItem> followTrajectoryHistory(
 }
 
 /// The admission [hash] started this trajectory with [makeup], read once,
-/// strictly, as [TrajectoryMakeup].
-TrajectoryEvent _startedWith(ObjectId hash, JsonObject makeup) {
+/// strictly, as [TrajectoryMakeup]. One that doesn't read stops the feed,
+/// as an admission that doesn't decode does: the loop can't say which
+/// tools its model is given.
+TrajectoryStarted _startedWith(ObjectId hash, JsonObject makeup) {
   try {
     return TrajectoryStarted(
       hash: hash,
       makeup: TrajectoryMakeup.fromJson(makeup),
     );
   } on FormatException catch (e) {
-    return TrajectoryMakeupUnreadable(hash: hash, why: e.message);
+    throw FormatException(
+      'admission ${hash.hex} started the trajectory with a makeup that '
+      'does not read: ${e.message}',
+    );
   }
 }
 
@@ -533,8 +529,7 @@ List<ModelTurn> trajectoryInput(
         ModelCallRefused() ||
         FetchEnded() ||
         SummaryAsked() ||
-        TrajectoryStarted() ||
-        TrajectoryMakeupUnreadable() => const [],
+        TrajectoryStarted() => const [],
       },
   ];
 }
@@ -563,8 +558,7 @@ Set<ObjectId> _fetchesSentInAnEarlierTurn(List<TrajectoryEvent> history) {
           SummaryByAgent() ||
           SummaryAsked() ||
           ActionProposed() ||
-          TrajectoryStarted() ||
-          TrajectoryMakeupUnreadable():
+          TrajectoryStarted():
         continue;
     }
   }
@@ -667,8 +661,6 @@ String shownText(ModelReply reply) => switch (reply) {
     switch (event) {
       case TrajectoryStarted(:final makeup):
         return (makeup: makeup, why: null);
-      case TrajectoryMakeupUnreadable(:final why):
-        return (makeup: null, why: 'its makeup does not read: $why');
       case SaidByUser() ||
           SaidByAgent() ||
           ModelCallRefused() ||
@@ -708,8 +700,7 @@ String shownText(ModelReply reply) => switch (reply) {
           SummaryByAgent() ||
           SummaryAsked() ||
           ActionProposed() ||
-          TrajectoryStarted() ||
-          TrajectoryMakeupUnreadable():
+          TrajectoryStarted():
         continue;
     }
   }
@@ -735,8 +726,7 @@ SaidByUser? unansweredTurn(List<TrajectoryEvent> history) {
           SummaryByAgent() ||
           SummaryAsked() ||
           ActionProposed() ||
-          TrajectoryStarted() ||
-          TrajectoryMakeupUnreadable():
+          TrajectoryStarted():
         continue;
     }
   }
