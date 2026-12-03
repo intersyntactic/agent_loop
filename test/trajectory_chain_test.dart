@@ -24,7 +24,7 @@ void main() {
   late String uid;
   // Never checked, only well-formed: the service never reads this field
   // back as anything but an opaque hex string.
-  final trajectoryUnderTest = ObjectId.of(
+  final trajectoryUnderTest = client.ObjectId.of(
     Uint8List.fromList('trajectory-under-test'.codeUnits),
   ).hex;
 
@@ -46,7 +46,7 @@ void main() {
     tmp.deleteSync(recursive: true);
   });
 
-  Future<ObjectId> assign({
+  Future<client.ObjectId> assign({
     required String trajectory,
     required String mission,
     required String loopUser,
@@ -66,13 +66,13 @@ void main() {
     return (result as client.Written).entry;
   }
 
-  Future<ObjectId> note(TrajectoryChain chain, String text) =>
+  Future<client.ObjectId> note(TrajectoryChain chain, String text) =>
       chain.appendEntry(_noteKind, utf8.encode(text));
 
   // Every note on the chain descending from [root], in logbook order.
-  Future<List<ObjectId>> chainFrom(ObjectId root) async {
-    final onChain = <ObjectId>{root};
-    final found = <ObjectId>[];
+  Future<List<client.ObjectId>> chainFrom(client.ObjectId root) async {
+    final onChain = <client.ObjectId>{root};
+    final found = <client.ObjectId>[];
     await for (final item in reader.subscribe(kinds: {_noteKind.kind})) {
       switch (item) {
         case Entry(:final id, :final previous?) when onChain.contains(previous):
@@ -90,7 +90,8 @@ void main() {
   test('finds the latest assignment naming this loop user', () async {
     final root = await assign(
       trajectory: trajectoryUnderTest,
-      mission: ObjectId.of(Uint8List.fromList('mission-a'.codeUnits)).hex,
+      mission: client.ObjectId.of(Uint8List.fromList('mission-a'.codeUnits))
+          .hex,
       loopUser: '1001',
       suit: '1002',
     );
@@ -101,7 +102,8 @@ void main() {
   test('refuses when no assignment names this loop user', () async {
     await assign(
       trajectory: trajectoryUnderTest,
-      mission: ObjectId.of(Uint8List.fromList('mission-b'.codeUnits)).hex,
+      mission: client.ObjectId.of(Uint8List.fromList('mission-b'.codeUnits))
+          .hex,
       loopUser: '1001',
       suit: '1002',
     );
@@ -116,7 +118,8 @@ void main() {
       'a chain that was not resumed is still refused', () async {
     final root = await assign(
       trajectory: trajectoryUnderTest,
-      mission: ObjectId.of(Uint8List.fromList('mission-d'.codeUnits)).hex,
+      mission: client.ObjectId.of(Uint8List.fromList('mission-d'.codeUnits))
+          .hex,
       loopUser: uid,
       suit: '1002',
     );
@@ -154,7 +157,8 @@ void main() {
     // says so before it checks the tip.
     final root = await assign(
       trajectory: trajectoryUnderTest,
-      mission: ObjectId.of(Uint8List.fromList('mission-f'.codeUnits)).hex,
+      mission: client.ObjectId.of(Uint8List.fromList('mission-f'.codeUnits))
+          .hex,
       loopUser: uid,
       suit: '1002',
     );
@@ -180,7 +184,8 @@ void main() {
     () async {
       final root = await assign(
         trajectory: trajectoryUnderTest,
-        mission: ObjectId.of(Uint8List.fromList('mission-g'.codeUnits)).hex,
+        mission: client.ObjectId.of(Uint8List.fromList('mission-g'.codeUnits))
+            .hex,
         loopUser: uid,
         suit: '1002',
       );
@@ -203,7 +208,8 @@ void main() {
       'newly added', () async {
     final root = await assign(
       trajectory: trajectoryUnderTest,
-      mission: ObjectId.of(Uint8List.fromList('mission-e'.codeUnits)).hex,
+      mission: client.ObjectId.of(Uint8List.fromList('mission-e'.codeUnits))
+          .hex,
       loopUser: uid,
       suit: '1002',
     );

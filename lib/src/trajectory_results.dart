@@ -12,8 +12,7 @@ import 'dart:convert' show utf8;
 import 'package:is_airlock_api/is_airlock_api.dart'
     show outcomeOfProposedActionKind, readOutcomeOfProposedAction;
 import 'package:is_logbook_client/is_logbook_client.dart'
-    show Entry, LogbookReader;
-import 'package:is_logbook_format/is_logbook_format.dart' show Kind;
+    show Entry, Kind, LogbookReader;
 import 'package:is_shapes/is_shapes.dart' show EntryId;
 
 import 'trajectory_proposal_link.dart';
@@ -22,17 +21,23 @@ final _resultKind = Kind.parse(outcomeOfProposedActionKind)!;
 
 /// Every [outcomeOfProposedActionKind] entry [reader] is fed: the proposal
 /// it names, read through [readOutcomeOfProposedAction], its whole body as
-/// text, and the entry's own id, as the [EntryId] a later proposal's
-/// `drawnFrom` names; an entry whose body is
+/// text, and the entry's own id (a logbook [ObjectId], read back as the
+/// [EntryId] a later proposal's `drawnFrom` names, the same hex round trip
+/// [recordModelRequestOnTrajectory]'s callers use); an entry whose body is
 /// not JSON, or does not decode as one, is skipped rather than thrown,
 /// since the airlock writes nothing else under this kind.
-Stream<ReturnedResult> followResults(
-  LogbookReader reader,
-) => reader.subscribe(kinds: {_resultKind}).expand((item) {
-  if (item is! Entry) return const [];
-  final body = utf8.decode(item.body, allowMalformed: true);
-  final decoded = readOutcomeOfProposedAction(body);
-  return decoded == null
-      ? const []
-      : [(proposed: decoded.proposed, resultEntry: item.entryId, body: body)];
-});
+Stream<ReturnedResult> followResults(LogbookReader reader) =>
+    reader.subscribe(kinds: {_resultKind}).expand((item) {
+      if (item is! Entry) return const [];
+      final body = utf8.decode(item.body, allowMalformed: true);
+      final decoded = readOutcomeOfProposedAction(body);
+      return decoded == null
+          ? const []
+          : [
+              (
+                proposed: decoded.proposed,
+                resultEntry: EntryId.parse(item.id.hex)!,
+                body: body,
+              ),
+            ];
+    });

@@ -61,8 +61,8 @@ import 'package:is_airlock_api/is_airlock_api.dart'
         ProposedForTheModelCall,
         ProposedForTheReply,
         Result;
-import 'package:is_content_id/is_content_id.dart' show ObjectId;
-import 'package:is_logbook_client/is_logbook_client.dart' show LogbookReader;
+import 'package:is_logbook_client/is_logbook_client.dart'
+    show LogbookReader, ObjectId;
 import 'package:is_shapes/is_shapes.dart' show EntryId;
 import 'package:is_tool_definition_vocabulary/is_tool_definition_vocabulary.dart'
     show OneActionTool;

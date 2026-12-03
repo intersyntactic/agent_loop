@@ -33,7 +33,7 @@ Future<EntryId> _propose(TrajectoryProposalLink link, int step) =>
 void main() {
   late Directory tmp;
   late LogbookService service;
-  late ObjectId root;
+  late client.ObjectId root;
   // Stands in for the assignment a chain starts from; nothing here reads it.
   final rootKind = Kind.parse('test-root')!;
   final proposedKind = Kind.parse('action-proposed-by-agent-loop')!;
@@ -76,7 +76,7 @@ void main() {
     final id = await _propose(link, 1);
     final entry = await writtenEntry as Entry;
 
-    expect(id, entry.entryId);
+    expect(id, EntryId.parse(entry.id.hex));
     expect(entry.previous, root);
     // The body is built from the same place the link records.
     expect(

@@ -221,12 +221,12 @@ packages:
     dependency: "direct main"
     description:
       name: is_logbook_client
-      sha256: "3ac4c34bb4e142cf1bf2ed393c812fc856d26b6af539997efceee9578b0cc606"
+      sha256: cea61c8dee96b7b00b72378793aa8f5376727b3d4875185e09e0350ab0409259
       url: "https://pub.dev"
     source: hosted
-    version: "0.6.0"
+    version: "0.5.0"
   is_logbook_format:
-    dependency: "direct main"
+    dependency: transitive
     description:
       name: is_logbook_format
       sha256: "5ec58c64f526653f1447d3cde7266d2d0b5d083fccaf0362f0de8effab611747"

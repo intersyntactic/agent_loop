@@ -44,10 +44,8 @@ import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show AddressInExternalSystem;
 import 'package:checked_json/checked_json.dart' show JsonObject;
 import 'package:is_flight_rules/is_flight_rules.dart' show TrajectoryMakeup;
-import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_logbook_client/is_logbook_client.dart'
-    show CaughtUp, Entry, LogbookReader;
-import 'package:is_logbook_format/is_logbook_format.dart' show Kind;
+    show CaughtUp, Entry, Kind, LogbookReader, ObjectId;
 import 'package:is_model_vocabulary/is_model_vocabulary.dart'
     show
         CalledToolName,
@@ -287,7 +285,7 @@ Stream<TrajectoryFeedItem> followTrajectoryHistory(
       onChain.add(entry.id);
       if (ActionProposedByAgentLoop.read(_text(entry.body))
           case ActionProposedByAgentLoop(:final place, :final program)) {
-        final id = entry.entryId;
+        final id = EntryId.parse(entry.id.hex)!;
         final upTo = place is ProposedForTheModelCall
             ? summariesAsked[place.step]
             : null;

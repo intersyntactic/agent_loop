@@ -9,7 +9,7 @@ import 'package:is_airlock_api/is_airlock_api.dart'
     show ProposedForTheModelCall, ProposedForTheReply;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show AddressInExternalSystem;
-import 'package:is_content_id/is_content_id.dart' show ObjectId;
+import 'package:is_logbook_client/is_logbook_client.dart' show ObjectId;
 import 'package:is_model_vocabulary/is_model_vocabulary.dart'
     show
         AgentCalledTools,

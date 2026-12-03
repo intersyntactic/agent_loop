@@ -17,7 +17,7 @@ import 'dart:convert' show jsonEncode, utf8;
 import 'package:checked_json/checked_json.dart' show JsonObject;
 import 'package:is_airlock_api/is_airlock_api.dart'
     show ProposedForTheModelCall;
-import 'package:is_content_id/is_content_id.dart' show ObjectId;
+import 'package:is_logbook_client/is_logbook_client.dart' show ObjectId;
 import 'package:is_model_vocabulary/is_model_vocabulary.dart'
     show FinishedReply, ModelTurn, ToolName, UserSaid;
 import 'package:is_tool_definition_vocabulary/is_tool_definition_vocabulary.dart'
