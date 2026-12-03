@@ -1,10 +1,10 @@
 name: agent_loop
 description: >-
   Each trajectory's own agent loop: it writes conversation turns straight
-  to the logbook (RULINGS), and replies through the airlock with the
-  requests a program it is given draws its reply as, knowing no external
+  to the logbook (RULINGS), and replies through the airlock, which chooses
+  the sign-in, model and reply endpoint, so the loop knows no external
   system.
-version: 0.16.2
+version: 0.17.0
 repository: https://github.com/intersyntactic/agent_loop
 publish_to: none
 
