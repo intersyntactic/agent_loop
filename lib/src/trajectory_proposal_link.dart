@@ -16,7 +16,7 @@ import 'dart:convert' show utf8;
 import 'dart:io' show stdout;
 
 import 'package:is_airlock_api/is_airlock_api.dart'
-    show ActionProposedByAgentLoop, PlaceInTrajectory;
+    show ActionProposedByAgentLoop, PlaceInTrajectory, Program;
 import 'package:is_shapes/is_shapes.dart' show EntryId;
 
 import 'kind_the_loop_writes.dart';
@@ -101,17 +101,17 @@ final class TrajectoryProposalLink implements ProposesActionsThroughTheLogbook {
       _resultEntries.remove(place);
 
   @override
-  Future<EntryId> writeProposal(String body) async {
+  Future<EntryId> writeProposal<I, O>(
+    Program<I, O> program,
+    I input, {
+    required PlaceInTrajectory at,
+  }) async {
     final written = await chain.appendEntry(
       KindTheLoopWrites.actionProposed,
-      utf8.encode(body),
+      utf8.encode(program.proposal(input, at: at)),
     );
     final id = EntryId.parse(written.hex)!;
-    if (ActionProposedByAgentLoop.read(body) case ActionProposedByAgentLoop(
-      :final place,
-    )) {
-      _placeOf[id] = place;
-    }
+    _placeOf[id] = at;
     stdout.writeln(
       'agent_loop: proposal ${id.hex} appended, awaiting its result',
     );

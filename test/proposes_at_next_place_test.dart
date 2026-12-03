@@ -35,7 +35,12 @@ final class _FakeLink implements ProposesActionsThroughTheLogbook {
   final _bodies = <EntryId, String>{};
 
   @override
-  Future<EntryId> writeProposal(String body) async {
+  Future<EntryId> writeProposal<I, O>(
+    Program<I, O> program,
+    I input, {
+    required PlaceInTrajectory at,
+  }) async {
+    final body = program.proposal(input, at: at);
     final ActionProposedByAgentLoop(:place) =
         ActionProposedByAgentLoop.read(body) as ActionProposedByAgentLoop; // cast-ok: a test proposal that is not one should fail the test here
     places.add(place);

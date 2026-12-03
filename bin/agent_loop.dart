@@ -1,8 +1,8 @@
 /// The loop's entry point: run as `agent-loop@<loop-user>`, one per
 /// trajectory, with no arguments beyond the two logbook sockets — the loop
 /// itself gets no sign-in and no network of its own; the airlock makes the
-/// model call, under the model and sign-in the trajectory started under
-/// (its starting admission's rules, [startingModel]). It finds
+/// model call, choosing its sign-in, model and effort from the live rules
+/// and the person's choice, so a call names only its request. It finds
 /// its own assignment in the logbook rather than being told its trajectory
 /// (infra's polkit can start only named template units, so loop_launcher
 /// can pass no per-trajectory argument), follows its trajectory's history
@@ -15,21 +15,16 @@
 /// through [ProposesAtNextPlace.forTheReply] at the same step. A
 /// restarted loop's next step follows the latest place in its history.
 ///
-/// A reply is two actions ([replyActions]): run the program named by
-/// `--reply-drawing`, such as teams_module's `teams-reply-drawing`, which
-/// draws the reply as its surface's requests, then send exactly those. They
-/// go to the reply endpoint the trajectory's starting admission recorded,
-/// as the sign-in
-/// its rules' reply grant goes as ([WhatMayLeaveThisMachine.signInForReply]),
-/// so the loop knows no external system, and the airlock decides where each
-/// request goes. Without a drawing, an endpoint or a sign-in, nothing is
-/// sent and the loop says why.
+/// A reply is one action ([replyAction]): its text and footer, which the
+/// airlock posts to the reply endpoint the trajectory's starting admission
+/// recorded, as the sign-in the live rules grant, drawn by that surface's
+/// writer. So the loop knows no external system and holds no sign-in.
 ///
 /// When the model call is refused, the step's reply says why, so its sender
 /// decides what to do. A refused reply is only logged: the way back to the
 /// person is what failed.
 ///
-/// The model is offered the tools the trajectory's rules give it, inside
+/// The model is offered the tools the trajectory was admitted with, inside
 /// the request ([offeredTools]). A reply that calls tools ends its step
 /// with each call's action, one at a time, each call at its own intent
 /// ([toolAction]); the next step asks the model again with every call's
@@ -45,8 +40,6 @@ library;
 import 'dart:io';
 
 import 'package:agent_loop/agent_loop.dart';
-import 'package:is_program_request_vocabulary/is_program_request_vocabulary.dart'
-    show ProgramName;
 import 'package:is_model_vocabulary/is_model_vocabulary.dart'
     show
         CutOffReply,
@@ -60,7 +53,6 @@ import 'package:is_airlock_api/is_airlock_api.dart'
     show
         Action,
         Done,
-        Executable,
         Failed,
         ModelCallNamingRequestEntry,
         PlaceInTrajectory,
@@ -69,8 +61,6 @@ import 'package:is_airlock_api/is_airlock_api.dart'
         ProposedForTheModelCall,
         ProposedForTheReply,
         Result;
-import 'package:is_flight_rules/is_flight_rules.dart'
-    show WhatMayLeaveThisMachine;
 import 'package:is_logbook_client/is_logbook_client.dart'
     show LogbookReader, ObjectId;
 import 'package:is_shapes/is_shapes.dart' show EntryId;
@@ -108,7 +98,7 @@ Future<void> main(List<String> args) async {
   if (options == null) {
     stderr.writeln(
       'usage: agent_loop --logbook-read <socket> --logbook-write <socket> '
-      '[--reply-drawing <program>] [--compact-margin <tokens>]',
+      '[--compact-margin <tokens>]',
     );
     exitCode = LoopExit.usage.code;
     return;
@@ -132,8 +122,7 @@ Future<Never> _run(_Options options) async {
   final loopUser = Process.runSync('id', ['-un']).stdout.toString().trim();
   stdout.writeln(
     'agent_loop: ready loopUser=$loopUser '
-    'read=${options.logbookRead} write=${options.logbookWrite} '
-    'replyDrawing=${options.replyDrawing?.name ?? 'none'}',
+    'read=${options.logbookRead} write=${options.logbookWrite}',
   );
 
   final reader = LogbookReader(options.logbookRead);
@@ -154,64 +143,32 @@ Future<Never> _run(_Options options) async {
   PlaceInTrajectory? latestOwn;
 
   Map<ToolName, OneActionTool> tools() =>
-      history.whereType<TrajectoryStarted>().firstOrNull?.rules.givenTools ??
-      const {};
+      admittedMakeup(history).makeup?.givenTools ?? const {};
 
   // Says [text] back to whoever started the trajectory, as [step]'s reply,
-  // footered with [usage] when the model call reported it. A refused reply
-  // is only logged: there is no other way back.
+  // footered with [usage] when the model call reported it. Whether it may
+  // go, and where, is the airlock's to decide, and its refusal is kept in
+  // the logbook; the loop also logs it, since there is no other way back.
   Future<void> sayBack(
     int step,
     String text,
     String what, {
     ModelUsage? usage,
   }) async {
-    final drawing = options.replyDrawing;
-    final started = history.whereType<TrajectoryStarted>().firstOrNull;
-    final endpoint = started?.replyEndpoint;
-    if (drawing == null || started == null || endpoint == null) {
-      stderr.writeln(
-        'agent_loop: $what not sent: '
-        '${drawing == null ? 'no --reply-drawing' : 'no reply endpoint'}',
-      );
-      return;
-    }
-    final address = replyAddressFor(endpoint);
-    if (address == null) {
-      stderr.writeln(
-        'agent_loop: $what not sent: this trajectory replies with pinned '
-        "body fields, which the loop can't send yet",
-      );
-      return;
-    }
-    final signIn = started.rules.whatMayLeaveThisMachine.signInForReply(
-      replyEndpoint: endpoint,
-      leasedNow: const {},
-      pooled: const {},
+    final reply = replyAction(
+      text: text,
+      usage: usage,
+      turnAndStep: turnAndStepOf(history, step),
     );
-    if (signIn == null) {
-      stderr.writeln(
-        "agent_loop: $what not sent: the rules' reply grants go as no one",
-      );
-      return;
-    }
     stdout.writeln('agent_loop: proposing the $what at step $step');
     final sent = await runToEnd(
-      replyActions(
-        drawing: drawing,
-        text: text,
-        usage: usage,
-        replyEndpoint: address,
-        signIn: signIn,
-        trajectory: started.trajectory,
-        turnAndStep: turnAndStepOf(history, step),
-      ),
+      reply,
       ProposesAtNextPlace.forTheReply(link, step: step),
     );
     latestOwn = ProposedForTheReply.at(step, 0);
     switch (sent) {
       case Done(:final value):
-        stdout.writeln('agent_loop: $what sent, in $value request(s)');
+        stdout.writeln('agent_loop: $what sent, in $value message(s)');
       case Failed(:final why):
         stderr.writeln('agent_loop: $what refused: $why');
       case Action():
@@ -223,16 +180,16 @@ Future<Never> _run(_Options options) async {
   // tool call's result. A reply that calls a tool is said to no one: the
   // history then owes its tool's action.
   Future<void> askTheModel(ObjectId after) async {
-    final starting = startingModel(history);
-    final model = starting.model;
-    if (model == null) {
+    final admitted = admittedMakeup(history);
+    final makeup = admitted.makeup;
+    if (makeup == null) {
       stderr.writeln(
-        'agent_loop: ERROR not answering ${after.hex}: no model to '
-        'call, since ${starting.why}',
+        'agent_loop: ERROR not answering ${after.hex}: no readable '
+        'admission, since ${admitted.why}',
       );
       return;
     }
-    final given = tools();
+    final given = makeup.givenTools;
     final window = requestWindow(history);
     final request = ModelRequest(
       tools: offeredTools(given.values),
@@ -249,11 +206,7 @@ Future<Never> _run(_Options options) async {
     final step = nextStep++;
     latestOwn = ProposedForTheModelCall.at(step);
     final asked = Program.askTheModel.runOrFail<ModelReply>(
-      ModelCallNamingRequestEntry(
-        signIn: model.signIn,
-        model: model.model,
-        request: EntryId.parse(requestHash.hex)!,
-      ),
+      ModelCallNamingRequestEntry(request: EntryId.parse(requestHash.hex)!),
       then: (ModelReply reply) => Done(reply),
     );
     final Result<ModelReply> outcome = await asked.next(
@@ -267,7 +220,7 @@ Future<Never> _run(_Options options) async {
         if (value is ProposedToolCalls) return;
         await sayBack(
           step,
-          value.text,
+          shownText(value),
           'answer to ${after.hex}',
           usage: value.usage,
         );
@@ -289,13 +242,13 @@ Future<Never> _run(_Options options) async {
   // puts in place of what it covers; a refused, cut-off or tool-calling one
   // leaves the window whole.
   Future<void> summarize(ObjectId upTo, int? markedStep) async {
-    final model = startingModel(history).model;
-    final given = tools();
+    final makeup = admittedMakeup(history).makeup;
+    final given = makeup?.givenTools ?? const <ToolName, OneActionTool>{};
     final summary = summaryRequest(history, upTo, tools: given);
-    if (model == null || summary == null) {
+    if (makeup == null || summary == null) {
       stderr.writeln(
         'agent_loop: not summarizing up to ${upTo.hex}: '
-        '${model == null ? 'no model to call' : 'it is not in the window'}',
+        '${makeup == null ? 'no admitted makeup' : 'it is not in the window'}',
       );
       return;
     }
@@ -322,11 +275,7 @@ Future<Never> _run(_Options options) async {
       'model-request ${requestHash.hex}',
     );
     final asked = Program.askTheModel.runOrFail<ModelReply>(
-      ModelCallNamingRequestEntry(
-        signIn: model.signIn,
-        model: model.model,
-        request: EntryId.parse(requestHash.hex)!,
-      ),
+      ModelCallNamingRequestEntry(request: EntryId.parse(requestHash.hex)!),
       then: (ModelReply reply) => Done(reply),
     );
     switch (await asked.next(
@@ -418,7 +367,6 @@ final class _Options {
   const _Options({
     required this.logbookRead,
     required this.logbookWrite,
-    required this.replyDrawing,
     required this.compactMargin,
   });
 
@@ -428,16 +376,11 @@ final class _Options {
   /// See [_defaultCompactMargin].
   final int compactMargin;
 
-  /// The program that draws a reply as its surface's requests, run through
-  /// the airlock's program driver; null sends no replies.
-  final Executable? replyDrawing;
-
   /// Reads `--logbook-read`, `--logbook-write` and, optionally,
-  /// `--reply-drawing` and `--compact-margin`.
+  /// `--compact-margin`.
   static _Options? parse(List<String> args) {
     String? logbookRead;
     String? logbookWrite;
-    ProgramName? replyDrawing;
     var compactMargin = _defaultCompactMargin;
     for (var i = 0; i < args.length; i++) {
       switch (args[i]) {
@@ -449,9 +392,6 @@ final class _Options {
           logbookRead = args[++i];
         case '--logbook-write' when i + 1 < args.length:
           logbookWrite = args[++i];
-        case '--reply-drawing' when i + 1 < args.length:
-          replyDrawing = ProgramName.parse(args[++i]);
-          if (replyDrawing == null) return null;
         default:
           return null;
       }
@@ -460,9 +400,6 @@ final class _Options {
         ? _Options(
             logbookRead: logbookRead,
             logbookWrite: logbookWrite,
-            replyDrawing: replyDrawing == null
-                ? null
-                : Executable(replyDrawing),
             compactMargin: compactMargin,
           )
         : null;

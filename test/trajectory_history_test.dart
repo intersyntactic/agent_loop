@@ -18,8 +18,6 @@ import 'package:is_airlock_api/is_airlock_api.dart'
         Program,
         outcomeOfProposedActionKind,
         outcomeOfProposedActionToJson;
-import 'package:is_model_vocabulary/is_model_vocabulary.dart'
-    show ModelAndSignIn, ModelName, ModelSignInName;
 import 'package:is_outcome_vocabulary/is_outcome_vocabulary.dart'
     show Outcome, NothingRan, Ran, StoppedPartway, encodeOutcome;
 import 'package:is_web_request_vocabulary/is_web_request_vocabulary.dart'
@@ -41,7 +39,7 @@ import 'package:is_model_vocabulary/is_model_vocabulary.dart'
 import 'package:checked_json/checked_json.dart' show JsonObject;
 import 'package:is_docking_station_api/is_docking_station_api.dart';
 import 'package:is_flight_rules/is_flight_rules.dart'
-    show FlightRules, ProgramsNetwork, WhatMayLeaveThisMachine;
+    show ProgramsNetwork, TrajectoryMakeup;
 import 'package:is_logbook/is_logbook.dart';
 import 'package:is_logbook/service.dart';
 import 'package:is_logbook_client/is_logbook_client.dart' show LogbookReader;
@@ -117,7 +115,7 @@ void main() {
 
     // The admission that admits the user's message, exactly as the
     // docking station would encode it.
-    final admission = EventAdmittedToMission(
+    final admission = SaidOnTrajectory(
       rawEventEntry,
       by: DecidedBy.rules,
       translatedEvent: MessageSaid(
@@ -134,7 +132,7 @@ void main() {
         conversationKind: ConversationKind.oneToOne,
         forTheAgent: WhetherForTheAgent.mentionsTheAgent,
       ),
-      placement: OnTrajectory(TrajectoryId.parse('a1' * 32)!),
+      trajectory: TrajectoryId.parse('a1' * 32)!,
       startsTurn: true,
     );
     final (admittedKind, admittedBody) = encodeDecision(admission);
@@ -181,72 +179,7 @@ void main() {
     ]);
   });
 
-  test('reads an admitted message written before conversationKind and '
-      'forTheAgent existed, as the live log holds them', () {
-    final (kind, body) = encodeDecision(
-      EventAdmittedToMission(
-        client.ObjectId.of(Uint8List.fromList(utf8.encode('raw event'))),
-        by: DecidedBy.rules,
-        translatedEvent: MessageSaid(
-          addressInExternalSystem: AddressInExternalSystem.parse('teams:c1')!,
-          containingAddress: null,
-          replyEndpoint: null,
-          key: EventKey.parse('k1')!,
-          addressedTo: null,
-          node: UserSaid(
-            author: ActorId.parse('teams:u1')!,
-            source: SourceMessageId.parse('m1')!,
-            text: 'written by an older docking station',
-          ),
-          conversationKind: ConversationKind.oneToOne,
-          forTheAgent: WhetherForTheAgent.mentionsTheAgent,
-        ),
-        placement: OnTrajectory(TrajectoryId.parse('a1' * 32)!),
-        startsTurn: true,
-      ),
-    );
-    // cast-ok: encodeDecision writes a JSON object whose translatedEvent is one.
-    final json = jsonDecode(utf8.decode(body)) as Map<String, Object?>;
-    // cast-ok: as above.
-    final event = json['translatedEvent'] as Map<String, Object?>;
-    expect(json.remove('decisionFormat'), 1);
-    expect(event.remove('conversationKind'), 'one-to-one');
-    expect(event.remove('forTheAgent'), isA<String>());
-    final older = Uint8List.fromList(utf8.encode(jsonEncode(json)));
-
-    expect(
-      decodeDecision(kind, older),
-      isA<EventAdmittedToMission>().having(
-        (d) => d.translatedEvent,
-        'translatedEvent',
-        isA<MessageSaid>()
-            .having(
-              (m) => m.conversationKind,
-              'conversationKind',
-              ConversationKind.notKnown,
-            )
-            .having(
-              (m) => m.forTheAgent,
-              'forTheAgent',
-              WhetherForTheAgent.notKnown,
-            )
-            .having((m) => m.node.text, 'text', contains('older')),
-      ),
-    );
-  });
-
-  group('the model a trajectory started under', () {
-    final claude = ModelAndSignIn(
-      signIn: ModelSignInName.parse('nick-claude-team')!,
-      model: ModelName.parse('claude-opus-5-5')!,
-    );
-    WhatMayLeaveThisMachine allowing(String signIn) => WhatMayLeaveThisMachine(
-      modelSignInsCallsMayGoOutAs: [ModelSignInName.parse(signIn)!],
-      fetchesMayReach: const [],
-      webRequestsMayReach: const [],
-      programsNetwork: ProgramsNetwork.values.first,
-    );
-
+  group('the makeup a trajectory was admitted with', () {
     // Where every admitted message says replies go.
     final endpoint = RepliesUnderWebAddress(
       AddressPrefix.of(
@@ -276,33 +209,37 @@ void main() {
           Kind.parse('event')!,
           Uint8List.fromList(utf8.encode('{"n":$i}')),
         );
-        final (kind, body) = encodeDecision(
-          EventAdmittedToMission(
-            (raw as client.Written).entry,
+        final event = (raw as client.Written).entry;
+        final said = MessageSaid(
+          addressInExternalSystem: AddressInExternalSystem.parse('teams:c1')!,
+          containingAddress: null,
+          replyEndpoint: endpoint,
+          key: EventKey.parse('k$i')!,
+          addressedTo: null,
+          node: UserSaid(
+            author: ActorId.parse('teams:u1')!,
+            source: SourceMessageId.parse('m$i')!,
+            text: text,
+          ),
+          conversationKind: ConversationKind.oneToOne,
+          forTheAgent: WhetherForTheAgent.mentionsTheAgent,
+        );
+        final (kind, body) = encodeDecision(switch (rules) {
+          null => SaidOnTrajectory(
+            event,
             by: DecidedBy.rules,
-            translatedEvent: MessageSaid(
-              addressInExternalSystem: AddressInExternalSystem.parse(
-                'teams:c1',
-              )!,
-              containingAddress: null,
-              replyEndpoint: endpoint,
-              key: EventKey.parse('k$i')!,
-              addressedTo: null,
-              node: UserSaid(
-                author: ActorId.parse('teams:u1')!,
-                source: SourceMessageId.parse('m$i')!,
-                text: text,
-              ),
-              conversationKind: ConversationKind.oneToOne,
-              forTheAgent: WhetherForTheAgent.mentionsTheAgent,
-            ),
-            placement: rules == null
-                ? OnTrajectory(TrajectoryId.parse('a1' * 32)!)
-                : const StartsTrajectory(StartsMission()),
-            rules: rules,
+            translatedEvent: said,
+            trajectory: TrajectoryId.parse('a1' * 32)!,
             startsTurn: true,
           ),
-        );
+          final makeup => SaidStartsTrajectory(
+            event,
+            by: DecidedBy.rules,
+            translatedEvent: said,
+            mission: const StartsMission(),
+            trajectoryMakeup: makeup,
+          ),
+        });
         await rawWriter.write(kind, body);
       }
       final items = <TrajectoryFeedItem>[];
@@ -315,61 +252,91 @@ void main() {
       return items.whereType<TrajectoryEvent>().toList();
     }
 
-    test('comes from the rules on the admission that started it; a '
-        'follow-up carries none', () async {
-      final rules = FlightRules.of(
-        whatMayLeaveThisMachine: allowing('nick-claude-team'),
-        startingModel: claude,
+    test('comes from the admission that started it; a follow-up carries '
+        'none', () async {
+      final makeup = TrajectoryMakeup.of(
+        programsNetwork: ProgramsNetwork.values.first,
         programsItMayRun: const [],
         programsItNeeds: const [],
         givenTools: const [],
-      )!.toJson();
-      final found = await admit([('first', rules), ('follow-up', null)]);
+      )!;
+      final found = await admit([
+        ('first', makeup.toJson()),
+        ('follow-up', null),
+      ]);
 
       expect(
         [for (final e in found) e.runtimeType],
         [TrajectoryStarted, SaidByUser, SaidByUser],
       );
-      expect(startingModel(found).model, claude);
-      // The start carries where replies go, and the trajectory's own id.
+      expect(admittedMakeup(found).makeup?.toJson(), makeup.toJson());
+      // The start's own id is the trajectory's.
       final started = found.first as TrajectoryStarted;
-      expect(started.replyEndpoint, endpoint);
       expect(started.trajectory.hex, started.hash.hex);
-      // The rules are not part of the conversation.
+      // The makeup is not part of the conversation.
       expect(_turnsOf(found), [
         {'kind': 'user', 'text': 'first'},
         {'kind': 'user', 'text': 'follow-up'},
       ]);
     });
 
-    test('rules whose starting sign-in they do not allow give no model, '
-        'and say why', () async {
-      final notAllowed = JsonObject.of({
-        'whatMayLeaveThisMachine': allowing('cam-chatgpt').toJson(),
-        'startingModel': {
-          'signIn': 'nick-claude-team',
-          'model': 'claude-opus-5-5',
-        },
+    test('a makeup needing a program it may not run gives none, and says '
+        'why', () async {
+      final broken = JsonObject.of({
+        'programsNetwork': ProgramsNetwork.values.first.name,
         'programsItMayRun': <Object?>[],
-        'programsItNeeds': <Object?>[],
+        'programsItNeeds': <Object?>['teams-reply-drawing'],
+        'givenTools': <Object?>[],
       });
-      final found = await admit([('first', notAllowed)]);
+      final found = await admit([('first', broken)]);
 
-      expect(found.first, isA<TrajectoryRulesUnreadable>());
-      final starting = startingModel(found);
-      expect(starting.model, isNull);
-      expect(starting.why, contains('startingModel.signIn'));
+      expect(found.first, isA<TrajectoryMakeupUnreadable>());
+      final admitted = admittedMakeup(found);
+      expect(admitted.makeup, isNull);
+      expect(admitted.why, contains('programsItNeeds'));
     });
 
     test(
-      'a trajectory whose start the loop never saw gives no model',
+      'a trajectory whose start the loop never saw gives no makeup',
       () async {
         final found = await admit([('follow-up', null)]);
 
-        expect(startingModel(found).model, isNull);
-        expect(startingModel(found).why, contains('no admission'));
+        expect(admittedMakeup(found).makeup, isNull);
+        expect(admittedMakeup(found).why, contains('no admission'));
       },
     );
+
+    test('an admission the loop cannot read stops the feed, rather than '
+        'answering on a history missing it', () async {
+      final rootResult = await rawWriter.write(
+        Kind.usersAssignedToTrajectory,
+        Uint8List.fromList(
+          '{"trajectory":"$trajectoryUnderTest",'
+                  '"mission":"${client.ObjectId.of(Uint8List.fromList('m'.codeUnits)).hex}",'
+                  '"loopUser":"$uid","suit":"1002"}'
+              .codeUnits,
+        ),
+      );
+      final root = (rootResult as client.Written).entry;
+      await rawWriter.write(
+        DockingStationEntryKind.eventAdmittedToMission,
+        Uint8List.fromList(utf8.encode('{"decisionFormat":1}')),
+      );
+
+      await expectLater(
+        followTrajectoryHistory(reader, chainRoot: root),
+        emitsThrough(emitsError(isA<FormatException>())),
+      );
+    });
+  });
+
+  test('a cut-off reply is shown with its note, to the person as to the '
+      'model', () {
+    expect(
+      shownText(const CutOffReply(text: 'half a')),
+      allOf(startsWith('half a'), contains('cut off before it finished')),
+    );
+    expect(shownText(const FinishedReply(text: 'whole')), 'whole');
   });
 
   test('a model call the airlock ran comes back as the agent\'s reply; a '
@@ -402,11 +369,7 @@ void main() {
       Outcome<ModelReply> outcome,
     ) async {
       final asked = Program.askTheModel.runOrFail<ModelReply>(
-        ModelCallNamingRequestEntry(
-          signIn: ModelSignInName.parse('anthropic-api')!,
-          model: ModelName.parse('claude-opus-5-5')!,
-          request: EntryId.parse('ab' * 32)!,
-        ),
+        ModelCallNamingRequestEntry(request: EntryId.parse('ab' * 32)!),
         then: (ModelReply reply) => Done(reply),
       );
       final before = chain.tip;
@@ -485,7 +448,7 @@ void main() {
             FetchEnded() ||
             SaidByUser() ||
             TrajectoryStarted() ||
-            TrajectoryRulesUnreadable() => '${e.runtimeType}',
+            TrajectoryMakeupUnreadable() => '${e.runtimeType}',
           },
       ],
       [
@@ -631,7 +594,7 @@ void main() {
             SummaryAsked() ||
             SaidByUser() ||
             TrajectoryStarted() ||
-            TrajectoryRulesUnreadable() => '${e.runtimeType}',
+            TrajectoryMakeupUnreadable() => '${e.runtimeType}',
           },
       ],
       [
