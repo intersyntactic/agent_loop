@@ -35,7 +35,15 @@ import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
         SourceMessageId,
         UserSaid;
 import 'package:is_model_vocabulary/is_model_vocabulary.dart'
-    show ToolFailed, ToolName, ToolRan, ToolRefused;
+    show
+        Effort,
+        ModelAndSignIn,
+        ModelName,
+        ModelSignInName,
+        ToolFailed,
+        ToolName,
+        ToolRan,
+        ToolRefused;
 import 'package:checked_json/checked_json.dart' show JsonObject;
 import 'package:is_docking_station_api/is_docking_station_api.dart';
 import 'package:is_flight_rules/is_flight_rules.dart'
@@ -327,6 +335,91 @@ void main() {
         followTrajectoryHistory(reader, chainRoot: root),
         emitsThrough(emitsError(isA<FormatException>())),
       );
+    });
+
+    test('a person choosing call settings on the trajectory stops nothing '
+        'and starts no turn', () async {
+      final rootResult = await rawWriter.write(
+        Kind.usersAssignedToTrajectory,
+        Uint8List.fromList(
+          '{"trajectory":"$trajectoryUnderTest",'
+                  '"mission":"${client.ObjectId.of(Uint8List.fromList('m'.codeUnits)).hex}",'
+                  '"loopUser":"$uid","suit":"1002"}'
+              .codeUnits,
+        ),
+      );
+      final root = (rootResult as client.Written).entry;
+      final trajectory = TrajectoryId.parse('a1' * 32)!;
+      Future<client.ObjectId> rawEvent(int n) async => ((await rawWriter.write(
+        Kind.parse('event')!,
+        Uint8List.fromList(utf8.encode('{"n":$n}')),
+      )) as client.Written).entry;
+
+      final asked = await rawEvent(0);
+      final (saidKind, saidBody) = encodeDecision(
+        SaidOnTrajectory(
+          asked,
+          by: DecidedBy.rules,
+          translatedEvent: MessageSaid(
+            addressInExternalSystem: AddressInExternalSystem.parse('teams:c1')!,
+            containingAddress: null,
+            replyEndpoint: endpoint,
+            key: EventKey.parse('k0')!,
+            addressedTo: null,
+            node: UserSaid(
+              author: ActorId.parse('teams:u1')!,
+              source: SourceMessageId.parse('m0')!,
+              text: 'are you there',
+            ),
+            conversationKind: ConversationKind.oneToOne,
+            forTheAgent: WhetherForTheAgent.mentionsTheAgent,
+          ),
+          trajectory: trajectory,
+          startsTurn: true,
+        ),
+      );
+      final askedAdmission =
+          (await rawWriter.write(saidKind, saidBody) as client.Written).entry;
+
+      final chose = await rawEvent(1);
+      final (choiceKind, choiceBody) = encodeDecision(
+        EventAboutEarlierMessageOnTrajectory(
+          chose,
+          by: DecidedBy.rules,
+          translatedEvent: PersonChoseCallSettings(
+            addressInExternalSystem: AddressInExternalSystem.parse('teams:c1')!,
+            containingAddress: null,
+            addressedTo: null,
+            replyEndpoint: endpoint,
+            from: ActorId.parse('teams:u1')!,
+            key: EventKey.parse('k1')!,
+            on: SourceMessageId.parse('m0')!,
+            settings: ModelAndSignIn(
+              signIn: ModelSignInName.parse('enspyr-test')!,
+              model: ModelName.parse('claude-opus-5-5')!,
+            ),
+            effort: Effort.high,
+            how: const ChosenInDialog(),
+          ),
+          trajectory: trajectory,
+        ),
+      );
+      await rawWriter.write(choiceKind, choiceBody);
+
+      final items = <TrajectoryFeedItem>[];
+      final errors = <Object>[];
+      final sub = followTrajectoryHistory(
+        reader,
+        chainRoot: root,
+      ).listen(items.add, onError: errors.add);
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      await sub.cancel();
+      final found = items.whereType<TrajectoryEvent>().toList();
+
+      expect(errors, isEmpty);
+      expect(items.last, isA<CaughtUpWithTrajectory>());
+      expect([for (final e in found) e.runtimeType], [SaidByUser]);
+      expect(unansweredTurn(found)?.hash, askedAdmission);
     });
   });
 
