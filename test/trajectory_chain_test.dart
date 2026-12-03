@@ -5,8 +5,10 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:agent_loop/agent_loop.dart';
+import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_logbook/is_logbook.dart';
 import 'package:is_logbook/service.dart';
+import 'package:is_logbook_format/is_logbook_format.dart' show Kind;
 import 'package:is_logbook_client/is_logbook_client.dart'
     show CaughtUp, Entry, LogbookReader;
 import 'package:is_logbook_client/is_logbook_client.dart' as client;
@@ -33,7 +35,11 @@ void main() {
     uid = Process.runSync('id', ['-u']).stdout.toString().trim();
     service = await LogbookService.start(
       Logbook.open(Directory('${tmp.path}/logbook'))!,
-      loopSenderTable(uid, standIns: ['users-assigned-to-trajectory']),
+      loopSenderTable(
+        uid,
+        standIns: ['users-assigned-to-trajectory'],
+        readsAlso: [_noteKind.wireName],
+      ),
       File('${tmp.path}/logbook.sock'),
       readSocket: File('${tmp.path}/logbook.read.sock'),
     );

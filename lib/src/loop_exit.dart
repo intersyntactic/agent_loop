@@ -7,7 +7,13 @@
 library;
 
 import 'package:is_logbook_client/is_logbook_client.dart'
-    show ReadBroken, ReadFailure, ReadRefused, ReadUnreachable;
+    show
+        ReadBroken,
+        ReadFailed,
+        ReadFailure,
+        ReadRefused,
+        ReadUnreachable,
+        ReadUnreadableEntry;
 
 import 'logbook_writer.dart';
 import 'trajectory_chain.dart' show NoTrajectoryAssigned;
@@ -44,8 +50,13 @@ enum LoopExit {
     FeedEnded() || NoTrajectoryAssigned() => unavailable,
     ReadFailure() => switch (error) {
       ReadUnreachable() => unavailable,
+      // The service failed at a read it had accepted, on its own side
+      // (disk, I/O); that can clear once it recovers or restarts.
+      ReadFailed() => unavailable,
       ReadRefused() => config,
-      ReadBroken() => software,
+      // An entry the service holds can't be read; it never skips one, so
+      // every replay meets it again until a person repairs it.
+      ReadUnreadableEntry() || ReadBroken() => software,
     },
     LogbookWriteUncertain() => tempFail,
     // A tip named means another writer moved this loop's own chain: two

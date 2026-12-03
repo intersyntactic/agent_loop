@@ -4,7 +4,7 @@ description: >-
   to the logbook (RULINGS), and replies through the airlock, which chooses
   the sign-in, model and reply endpoint, so the loop knows no external
   system.
-version: 0.18.0
+version: 0.19.0
 repository: https://github.com/intersyntactic/agent_loop
 publish_to: none
 
@@ -15,9 +15,9 @@ dependencies:
   checked_json: ^0.5.0
   is_content_id: ^0.2.0
   is_conversation_vocabulary: ^0.3.3
-  is_docking_station_api: ^0.18.0
-  is_logbook_client: ^0.6.0
-  is_logbook_format: ^0.1.0
+  is_docking_station_api: ^0.18.1
+  is_logbook_client: ^0.7.0
+  is_logbook_format: ^0.2.0
   is_shapes: ^0.7.0
   is_airlock_api: ^0.29.1
   is_flight_rules: ^0.17.0
@@ -31,8 +31,15 @@ dependencies:
 
 dev_dependencies:
   # Tests start a real LogbookService; nothing outside test/ may import it.
-  is_logbook: ^0.5.0
+  is_logbook: ^0.7.0
   is_file_request_vocabulary: ^0.1.0
   is_relative_path_vocabulary: ^0.1.0
   lints: ^6.1.0
   test: ^1.33.0
+
+# TEMPORARY until is_logbook_client 0.7.0 is on pub.dev; removed before the PR.
+dependency_overrides:
+  is_logbook_client:
+    git:
+      url: https://github.com/intersyntactic/logbook_client
+      ref: main

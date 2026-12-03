@@ -234,6 +234,23 @@ final _proposedKind = KindTheLoopWrites.actionProposed.kind;
 final _summaryAskedKind = KindTheLoopWrites.historySummaryAsked.kind;
 final _outcomeKind = Kind.parse(outcomeOfProposedActionKind)!;
 
+/// The kinds [followTrajectoryHistory] subscribes to.
+final _historyKinds = {
+  _summaryAskedKind,
+  DockingStationEntryKind.eventAdmittedToMission,
+  _proposedKind,
+  _outcomeKind,
+};
+
+/// Every kind the loop reads from the logbook: its assignment
+/// ([findTrajectoryRoot]), its trajectory's history, and the outcomes
+/// [followResults] hands on. The logbook's sender table must grant its loop
+/// user these in a `reads:` line, or every read is refused.
+final Set<Kind> kindsTheLoopReads = {
+  Kind.usersAssignedToTrajectory,
+  ..._historyKinds,
+};
+
 /// Every event on [chainRoot]'s trajectory, live, in logbook order: the
 /// loop's own summary markers (an entry belongs to the chain when its
 /// `previous` is already on it) and proposals, and every `MessageSaid` the
@@ -267,13 +284,7 @@ Stream<TrajectoryFeedItem> followTrajectoryHistory(
   final fetches = <EntryId>{};
   // Each summary marker's step, to the last event it summarizes.
   final summariesAsked = <int, ObjectId>{};
-  final kinds = {
-    _summaryAskedKind,
-    DockingStationEntryKind.eventAdmittedToMission,
-    _proposedKind,
-    _outcomeKind,
-  };
-  return reader.subscribe(kinds: kinds).expand((item) {
+  return reader.subscribe(kinds: _historyKinds).expand((item) {
     final Entry entry;
     switch (item) {
       case CaughtUp():
