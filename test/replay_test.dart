@@ -19,7 +19,7 @@ import 'package:is_model_vocabulary/is_model_vocabulary.dart'
 import 'package:is_sign_in_vocabulary/is_sign_in_vocabulary.dart' show SignIn;
 import 'package:is_web_address_vocabulary/is_web_address_vocabulary.dart'
     show Origin, WebPath;
-import 'package:is_logbook_client/is_logbook_client.dart' show ObjectId;
+import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_model_vocabulary/is_model_vocabulary.dart'
     show
         AgentCalledTools,

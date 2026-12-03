@@ -7,8 +7,10 @@ import 'dart:async';
 import 'dart:convert' show utf8;
 
 import 'package:checked_json/checked_json.dart' show JsonObject;
+import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_logbook_client/is_logbook_client.dart'
-    show CaughtUp, Entry, Kind, LogbookReader, ObjectId;
+    show CaughtUp, Entry, LogbookReader;
+import 'package:is_logbook_format/is_logbook_format.dart' show Kind;
 
 import 'kind_the_loop_writes.dart';
 import 'logbook_writer.dart';
