@@ -10,7 +10,7 @@ import 'package:agent_loop/agent_loop.dart';
 import 'package:is_logbook/is_logbook.dart';
 import 'package:is_logbook/service.dart';
 import 'package:is_logbook_client/is_logbook_client.dart' as client;
-import 'package:is_shapes/is_shapes.dart' show EntryId;
+import 'package:is_shapes/testing.dart' show fixtureEntryId;
 import 'package:test/test.dart';
 
 void main() {
@@ -42,7 +42,7 @@ void main() {
   });
 
   test('decodes a result entry, and skips one of another shape', () async {
-    final proposed = EntryId.of(Uint8List.fromList('proposal'.codeUnits));
+    final proposed = fixtureEntryId('proposal');
 
     await writer.write(
       resultKind,

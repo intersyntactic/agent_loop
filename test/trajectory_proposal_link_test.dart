@@ -15,6 +15,7 @@ import 'package:is_logbook_client/is_logbook_client.dart'
     show Entry, LogbookReader, ReadUnreachable;
 import 'package:is_logbook_client/is_logbook_client.dart' as client;
 import 'package:is_shapes/is_shapes.dart' show EntryId;
+import 'package:is_shapes/testing.dart' show fixtureEntryId;
 import 'package:test/test.dart';
 
 import 'loop_sender_table.dart';
@@ -86,11 +87,11 @@ void main() {
     final outcome = link.outcomeNaming(id);
     // A result for some other proposal is passed over.
     returned.add((
-      proposed: EntryId.of(utf8.encode('another proposal')),
-      resultEntry: EntryId.of(utf8.encode('wrong-result-entry')),
+      proposed: fixtureEntryId('another proposal'),
+      resultEntry: fixtureEntryId('wrong-result-entry'),
       body: 'not this one',
     ));
-    final resultEntry = EntryId.of(utf8.encode('the-matching-result-entry'));
+    final resultEntry = fixtureEntryId('the-matching-result-entry');
     returned.add((proposed: id, resultEntry: resultEntry, body: 'this one'));
 
     expect(await outcome, 'this one');
@@ -112,7 +113,7 @@ void main() {
     final id = await _propose(link, 2);
     returned.add((
       proposed: id,
-      resultEntry: EntryId.of(utf8.encode('early-result-entry')),
+      resultEntry: fixtureEntryId('early-result-entry'),
       body: 'early',
     ));
     await Future<void>.delayed(Duration.zero);
@@ -120,7 +121,7 @@ void main() {
     expect(await link.outcomeNaming(id), 'early');
     expect(
       link.resultEntryAt(ProposedForTheModelCall.at(2)),
-      EntryId.of(utf8.encode('early-result-entry')),
+      fixtureEntryId('early-result-entry'),
     );
 
     await link.close();
