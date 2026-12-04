@@ -126,8 +126,13 @@ Future<Never> _run(_Options options) async {
   );
 
   final reader = LogbookReader(options.logbookRead);
-  final root = await findTrajectoryRoot(reader, loopUser: loopUser);
-  stdout.writeln('agent_loop: assigned root=${root.hex}');
+  final (:root, :trajectory) = await findTrajectoryRoot(
+    reader,
+    loopUser: loopUser,
+  );
+  stdout.writeln(
+    'agent_loop: assigned trajectory=${trajectory.hex} root=${root.hex}',
+  );
 
   final writer = LogbookWriter(options.logbookWrite);
   final chain = TrajectoryChain.resumed(writer: writer, root: root);
@@ -332,7 +337,10 @@ Future<Never> _run(_Options options) async {
   // answers whatever is owed after each event.
   Future<Never> follow() async {
     var caughtUp = false;
-    await for (final item in followTrajectoryHistory(reader, chainRoot: root)) {
+    await for (final item in followTrajectoryHistory(
+      reader,
+      trajectory: trajectory,
+    )) {
       switch (item) {
         case CaughtUpWithTrajectory():
           if (caughtUp) continue;

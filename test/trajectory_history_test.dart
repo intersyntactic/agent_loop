@@ -68,11 +68,8 @@ void main() {
   late client.LogbookWriter rawWriter;
   late LogbookReader reader;
   late String uid;
-  // Never checked, only well-formed: the service never reads this field
-  // back as anything but an opaque hex string.
-  final trajectoryUnderTest = ObjectId.of(
-    Uint8List.fromList('trajectory-under-test'.codeUnits),
-  ).hex;
+  // The trajectory each test's assignment names, and its admissions are on.
+  final trajectoryUnderTest = TrajectoryId.parse('a1' * 32)!;
 
   setUp(() async {
     tmp = Directory.systemTemp.createTempSync('agent_loop_history_test_');
@@ -105,7 +102,7 @@ void main() {
     final rootResult = await rawWriter.write(
       Kind.usersAssignedToTrajectory,
       Uint8List.fromList(
-        '{"trajectory":"$trajectoryUnderTest",'
+        '{"trajectory":"${trajectoryUnderTest.hex}",'
                 '"mission":"${ObjectId.of(Uint8List.fromList('m'.codeUnits)).hex}",'
                 '"loopUser":"$uid","suit":"1002"}'
             .codeUnits,
@@ -161,7 +158,7 @@ void main() {
     final items = <TrajectoryFeedItem>[];
     final sub = followTrajectoryHistory(
       reader,
-      chainRoot: root,
+      trajectory: trajectoryUnderTest,
     ).listen(items.add);
     await Future<void>.delayed(const Duration(milliseconds: 200));
     await sub.cancel();
@@ -189,6 +186,80 @@ void main() {
     ]);
   });
 
+  test('keeps only its own trajectory\'s admissions, though the feed carries '
+      'every trajectory\'s', () async {
+    await rawWriter.write(
+      Kind.usersAssignedToTrajectory,
+      Uint8List.fromList(
+        '{"trajectory":"${trajectoryUnderTest.hex}",'
+                '"mission":"${ObjectId.of(Uint8List.fromList('m'.codeUnits)).hex}",'
+                '"loopUser":"$uid","suit":"1002"}'
+            .codeUnits,
+      ),
+    );
+    var written = 0;
+    Future<ObjectId> admit(String text, {TrajectoryId? on}) async {
+      final n = written++;
+      final raw = await rawWriter.write(
+        Kind.parse('event')!,
+        Uint8List.fromList(utf8.encode('{"n":$n}')),
+      );
+      final said = MessageSaid(
+        addressInExternalSystem: AddressInExternalSystem.parse('teams:c1')!,
+        containingAddress: null,
+        replyEndpoint: null,
+        key: EventKey.parse('k$n')!,
+        addressedTo: null,
+        node: UserSaid(
+          author: ActorId.parse('teams:u1')!,
+          source: SourceMessageId.parse('m$n')!,
+          text: text,
+        ),
+        conversationKind: ConversationKind.oneToOne,
+        forTheAgent: WhetherForTheAgent.mentionsTheAgent,
+      );
+      final event = (raw as client.Written).entry;
+      final (kind, body) = encodeDecision(switch (on) {
+        null => SaidStartsTrajectory(
+          event,
+          by: DecidedBy.rules,
+          translatedEvent: said,
+          mission: const StartsMission(),
+          // Unreadable: another trajectory's makeup must not stop this one.
+          trajectoryMakeup: JsonObject.of({'programsNetwork': 'nowhere'}),
+        ),
+        final trajectory => SaidOnTrajectory(
+          event,
+          by: DecidedBy.rules,
+          translatedEvent: said,
+          trajectory: trajectory,
+          startsTurn: true,
+        ),
+      });
+      return ((await rawWriter.write(kind, body)) as client.Written).entry;
+    }
+
+    await admit('another conversation starts');
+    await admit('in another conversation', on: TrajectoryId.parse('b2' * 32));
+    final mine = await admit('in this one', on: trajectoryUnderTest);
+
+    final items = <TrajectoryFeedItem>[];
+    final errors = <Object>[];
+    final sub = followTrajectoryHistory(
+      reader,
+      trajectory: trajectoryUnderTest,
+    ).listen(items.add, onError: errors.add);
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    await sub.cancel();
+
+    expect(errors, isEmpty);
+    expect(items.last, isA<CaughtUpWithTrajectory>());
+    expect(
+      [for (final e in items.whereType<TrajectoryEvent>()) e.hash],
+      [mine],
+    );
+  });
+
   group('the makeup a trajectory was admitted with', () {
     // Where every admitted message says replies go.
     final endpoint = RepliesUnderWebAddress(
@@ -198,22 +269,14 @@ void main() {
       ),
     );
 
-    // Writes the loop user's assignment, then an admission of each [text],
-    // starting a new trajectory and mission under [rules] when they are
-    // given, and returns the assignment: the loop's chain root.
-    Future<ObjectId> writeAdmissions(
+    // Writes an admission of each [text], starting a new trajectory and
+    // mission under [rules] when they are given, then the loop user's
+    // assignment to the trajectory they are on, and returns that
+    // trajectory: [trajectoryUnderTest], unless the first starts one.
+    Future<TrajectoryId> writeAdmissions(
       List<(String text, JsonObject? rules)> messages,
     ) async {
-      final rootResult = await rawWriter.write(
-        Kind.usersAssignedToTrajectory,
-        Uint8List.fromList(
-          '{"trajectory":"$trajectoryUnderTest",'
-                  '"mission":"${ObjectId.of(Uint8List.fromList('m'.codeUnits)).hex}",'
-                  '"loopUser":"$uid","suit":"1002"}'
-              .codeUnits,
-        ),
-      );
-      final root = (rootResult as client.Written).entry;
+      var trajectory = trajectoryUnderTest;
       for (final (i, (text, rules)) in messages.indexed) {
         final raw = await rawWriter.write(
           Kind.parse('event')!,
@@ -239,7 +302,7 @@ void main() {
             event,
             by: DecidedBy.rules,
             translatedEvent: said,
-            trajectory: TrajectoryId.parse('a1' * 32)!,
+            trajectory: trajectory,
             startsTurn: true,
           ),
           final makeup => SaidStartsTrajectory(
@@ -250,9 +313,22 @@ void main() {
             trajectoryMakeup: makeup,
           ),
         });
-        await rawWriter.write(kind, body);
+        final admitted =
+            (await rawWriter.write(kind, body) as client.Written).entry;
+        if (rules != null) {
+          trajectory = TrajectoryId.parse(admitted.hex)!;
+        }
       }
-      return root;
+      await rawWriter.write(
+        Kind.usersAssignedToTrajectory,
+        Uint8List.fromList(
+          '{"trajectory":"${trajectory.hex}",'
+                  '"mission":"${ObjectId.of(Uint8List.fromList('m'.codeUnits)).hex}",'
+                  '"loopUser":"$uid","suit":"1002"}'
+              .codeUnits,
+        ),
+      );
+      return trajectory;
     }
 
     // Writes [messages] as [writeAdmissions] does, and returns everything
@@ -263,7 +339,7 @@ void main() {
       final items = <TrajectoryFeedItem>[];
       final sub = followTrajectoryHistory(
         reader,
-        chainRoot: await writeAdmissions(messages),
+        trajectory: await writeAdmissions(messages),
       ).listen(items.add);
       await Future<void>.delayed(const Duration(milliseconds: 200));
       await sub.cancel();
@@ -310,7 +386,7 @@ void main() {
       await expectLater(
         followTrajectoryHistory(
           reader,
-          chainRoot: await writeAdmissions([('first', broken)]),
+          trajectory: await writeAdmissions([('first', broken)]),
         ),
         emitsThrough(
           emitsError(
@@ -339,40 +415,38 @@ void main() {
 
     test('an admission the loop cannot read stops the feed, rather than '
         'answering on a history missing it', () async {
-      final rootResult = await rawWriter.write(
+      await rawWriter.write(
         Kind.usersAssignedToTrajectory,
         Uint8List.fromList(
-          '{"trajectory":"$trajectoryUnderTest",'
+          '{"trajectory":"${trajectoryUnderTest.hex}",'
                   '"mission":"${ObjectId.of(Uint8List.fromList('m'.codeUnits)).hex}",'
                   '"loopUser":"$uid","suit":"1002"}'
               .codeUnits,
         ),
       );
-      final root = (rootResult as client.Written).entry;
       await rawWriter.write(
         DockingStationEntryKind.eventAdmittedToMission,
         Uint8List.fromList(utf8.encode('{"decisionFormat":1}')),
       );
 
       await expectLater(
-        followTrajectoryHistory(reader, chainRoot: root),
+        followTrajectoryHistory(reader, trajectory: trajectoryUnderTest),
         emitsThrough(emitsError(isA<FormatException>())),
       );
     });
 
     test('a person choosing call settings on the trajectory stops nothing '
         'and starts no turn', () async {
-      final rootResult = await rawWriter.write(
+      await rawWriter.write(
         Kind.usersAssignedToTrajectory,
         Uint8List.fromList(
-          '{"trajectory":"$trajectoryUnderTest",'
+          '{"trajectory":"${trajectoryUnderTest.hex}",'
                   '"mission":"${ObjectId.of(Uint8List.fromList('m'.codeUnits)).hex}",'
                   '"loopUser":"$uid","suit":"1002"}'
               .codeUnits,
         ),
       );
-      final root = (rootResult as client.Written).entry;
-      final trajectory = TrajectoryId.parse('a1' * 32)!;
+      final trajectory = trajectoryUnderTest;
       Future<ObjectId> rawEvent(int n) async => ((await rawWriter.write(
         Kind.parse('event')!,
         Uint8List.fromList(utf8.encode('{"n":$n}')),
@@ -433,7 +507,7 @@ void main() {
       final errors = <Object>[];
       final sub = followTrajectoryHistory(
         reader,
-        chainRoot: root,
+        trajectory: trajectoryUnderTest,
       ).listen(items.add, onError: errors.add);
       await Future<void>.delayed(const Duration(milliseconds: 200));
       await sub.cancel();
@@ -460,7 +534,7 @@ void main() {
     final rootResult = await rawWriter.write(
       Kind.usersAssignedToTrajectory,
       Uint8List.fromList(
-        '{"trajectory":"$trajectoryUnderTest",'
+        '{"trajectory":"${trajectoryUnderTest.hex}",'
                 '"mission":"${ObjectId.of(Uint8List.fromList('m'.codeUnits)).hex}",'
                 '"loopUser":"$uid","suit":"1002"}'
             .codeUnits,
@@ -529,7 +603,7 @@ void main() {
     final items = <TrajectoryFeedItem>[];
     final sub = followTrajectoryHistory(
       reader,
-      chainRoot: root,
+      trajectory: trajectoryUnderTest,
     ).listen(items.add);
     await Future<void>.delayed(const Duration(milliseconds: 200));
     await sub.cancel();
@@ -610,7 +684,7 @@ void main() {
     final rootResult = await rawWriter.write(
       Kind.usersAssignedToTrajectory,
       Uint8List.fromList(
-        '{"trajectory":"$trajectoryUnderTest",'
+        '{"trajectory":"${trajectoryUnderTest.hex}",'
                 '"mission":"${ObjectId.of(Uint8List.fromList('m'.codeUnits)).hex}",'
                 '"loopUser":"$uid","suit":"1002"}'
             .codeUnits,
@@ -684,7 +758,7 @@ void main() {
     final items = <TrajectoryFeedItem>[];
     final sub = followTrajectoryHistory(
       reader,
-      chainRoot: root,
+      trajectory: trajectoryUnderTest,
     ).listen(items.add);
     await Future<void>.delayed(const Duration(milliseconds: 200));
     await sub.cancel();

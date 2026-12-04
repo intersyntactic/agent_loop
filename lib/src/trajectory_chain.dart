@@ -11,6 +11,7 @@ import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_logbook_client/is_logbook_client.dart'
     show CaughtUp, Entry, LogbookReader;
 import 'package:is_logbook_format/is_logbook_format.dart' show Kind;
+import 'package:is_shapes/is_shapes.dart' show TrajectoryId;
 
 import 'kind_the_loop_writes.dart';
 import 'logbook_writer.dart';
@@ -80,35 +81,40 @@ final class TrajectoryChain {
   }
 }
 
-/// The hash of the latest `users-assigned-to-trajectory` entry naming
-/// [loopUser] — the one this loop user is currently assigned to, since the
-/// service never leaves a loop user assigned to two open trajectories at
-/// once (is_logbook's own rule): a later assignment for the same loop user
-/// always means an earlier one's mission ended first. That hash is the
-/// trajectory's chain root, and the `previous` of its first entry.
+/// The latest `users-assigned-to-trajectory` entry naming [loopUser]: the
+/// one this loop user is currently assigned to, since the service never
+/// leaves a loop user assigned to two open trajectories at once (is_logbook's
+/// own rule): a later assignment for the same loop user always means an
+/// earlier one's mission ended first. Its hash is the trajectory's chain
+/// [root], and the `previous` of its first entry; [trajectory] is the one
+/// the service says owns that chain, the id every entry of this trajectory
+/// carries or names.
 ///
 /// Reads the backlog only, then stops — a loop starts once, against
 /// whichever trajectory it is assigned to at that moment. Throws
 /// [NoTrajectoryAssigned] if the backlog names no assignment for
 /// [loopUser] — a loop started before its assignment was written, not a
 /// bug, so a plain [Exception] rather than an [Error].
-Future<ObjectId> findTrajectoryRoot(
+Future<({ObjectId root, TrajectoryId trajectory})> findTrajectoryRoot(
   LogbookReader reader, {
   required String loopUser,
 }) async {
-  ObjectId? root;
+  ({ObjectId root, TrajectoryId trajectory})? found;
   final subscription = reader.subscribe(
     kinds: {Kind.usersAssignedToTrajectory},
   );
   await for (final item in subscription) {
     switch (item) {
-      case Entry entry:
-        if (_loopUserOf(entry.body) == loopUser) root = entry.id;
+      case Entry(:final id, trajectory: final trajectory?, :final body)
+          when _loopUserOf(body) == loopUser:
+        found = (root: id, trajectory: trajectory);
+      case Entry():
+        continue;
       case CaughtUp _:
-        return root ?? (throw NoTrajectoryAssigned(loopUser));
+        return found ?? (throw NoTrajectoryAssigned(loopUser));
     }
   }
-  return root ?? (throw NoTrajectoryAssigned(loopUser));
+  return found ?? (throw NoTrajectoryAssigned(loopUser));
 }
 
 /// No `users-assigned-to-trajectory` entry in the logbook names [loopUser].
