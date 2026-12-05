@@ -38,6 +38,7 @@ import 'package:is_docking_station_api/is_docking_station_api.dart'
         DockingStationEntryKind,
         MessageSaid,
         MessageSaidAdmitted,
+        SaidOnTrajectory,
         SaidStartsTrajectory,
         decodeDecision;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
@@ -251,14 +252,15 @@ final Set<Kind> kindsTheLoopReads = {
   ..._historyKinds,
 };
 
-/// Every event on [chainRoot]'s trajectory, live, in logbook order: the
-/// loop's own summary markers (an entry belongs to the chain when its
-/// `previous` is already on it) and proposals, and every `MessageSaid` the
-/// docking station admitted to this trajectory — trusting the feed's own
-/// scoping for the latter, since an admission is never chained onto the
-/// loop's entries at all. An admission
-/// whose reading is not something said (a join, a change) is skipped: this
-/// loop has nothing to render for it yet.
+/// Every event on [trajectory], live, in logbook order: the loop's own
+/// summary markers and proposals, and every `MessageSaid` the docking
+/// station admitted to it. The logbook grants reads by kind, never by
+/// trajectory, so the feed carries every trajectory's entries and each is
+/// kept only when it is this one's: a proposal or marker when the service
+/// says its chain is [trajectory]'s, an admission when it names
+/// [trajectory] (or, starting one, is it). An admission whose reading is
+/// not something said (a join, a change) is skipped: this loop has nothing
+/// to render for it yet.
 ///
 /// The relay's raw events are not subscribed to: what the loop needs of an
 /// event is in its admission, and a raw event's kind is its source's.
@@ -275,9 +277,8 @@ final Set<Kind> kindsTheLoopReads = {
 /// [LogbookReader.subscribe].
 Stream<TrajectoryFeedItem> followTrajectoryHistory(
   LogbookReader reader, {
-  required ObjectId chainRoot,
+  required TrajectoryId trajectory,
 }) {
-  final onChain = <ObjectId>{chainRoot};
   // Each model call proposed, to the last event it summarizes; null for an
   // answer.
   final modelCalls = <EntryId, ObjectId?>{};
@@ -293,9 +294,7 @@ Stream<TrajectoryFeedItem> followTrajectoryHistory(
         entry = item;
     }
     if (entry.kind == _proposedKind) {
-      // A proposal is written on the loop's own chain, so a turn written
-      // after it, such as a summary marker, follows it.
-      onChain.add(entry.id);
+      if (entry.trajectory != trajectory) return const [];
       if (ActionProposedByAgentLoop.read(_text(entry.body))
           case ActionProposedByAgentLoop(:final place, :final program)) {
         final id = entry.entryId;
@@ -354,10 +353,7 @@ Stream<TrajectoryFeedItem> followTrajectoryHistory(
       };
     }
     if (entry.kind == _summaryAskedKind) {
-      final belongs =
-          entry.previous != null && onChain.contains(entry.previous);
-      if (!belongs) return const [];
-      onChain.add(entry.id);
+      if (entry.trajectory != trajectory) return const [];
       final asked = HistorySummaryAsked.decode(entry.body);
       if (asked == null) return const [];
       summariesAsked[asked.step] = asked.upTo;
@@ -373,6 +369,13 @@ Stream<TrajectoryFeedItem> followTrajectoryHistory(
         'decision',
       );
     }
+    if (decision is! MessageSaidAdmitted) return const [];
+    final onThisTrajectory = switch (decision) {
+      SaidStartsTrajectory() =>
+        TrajectoryId.startedBy(entry.entryId) == trajectory,
+      SaidOnTrajectory(trajectory: final on) => on == trajectory,
+    };
+    if (!onThisTrajectory) return const [];
     return [
       if (decision case SaidStartsTrajectory(:final trajectoryMakeup))
         _startedWith(entry.id, trajectoryMakeup),

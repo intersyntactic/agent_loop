@@ -9,6 +9,7 @@ import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_logbook/is_logbook.dart';
 import 'package:is_logbook/service.dart';
 import 'package:is_logbook_format/is_logbook_format.dart' show Kind;
+import 'package:is_shapes/is_shapes.dart' show TrajectoryId;
 import 'package:is_logbook_client/is_logbook_client.dart'
     show CaughtUp, Entry, LogbookReader;
 import 'package:is_logbook_client/is_logbook_client.dart' as client;
@@ -101,7 +102,10 @@ void main() {
       suit: '1002',
     );
 
-    expect(await findTrajectoryRoot(reader, loopUser: '1001'), root);
+    expect(await findTrajectoryRoot(reader, loopUser: '1001'), (
+      root: root,
+      trajectory: TrajectoryId.parse(trajectoryUnderTest),
+    ));
   });
 
   test('refuses when no assignment names this loop user', () async {
