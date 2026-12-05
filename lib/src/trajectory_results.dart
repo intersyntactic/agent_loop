@@ -1,5 +1,5 @@
 /// The feed of [ReturnedResult]s a [TrajectoryProposalLink] waits on: every
-/// [outcomeOfProposedActionKind] entry loop_launcher's own feed hands
+/// [outcomeOfProposedActionKind] entry trajectory_runner's own feed hands
 /// this loop, read once.
 ///
 /// Built with [Stream.expand] rather than `async*`, for the same reason as

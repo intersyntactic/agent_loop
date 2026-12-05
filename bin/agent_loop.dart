@@ -4,7 +4,7 @@
 /// model call, choosing its sign-in, model and effort from the live rules
 /// and the person's choice, so a call names only its request. It finds
 /// its own assignment in the logbook rather than being told its trajectory
-/// (infra's polkit can start only named template units, so loop_launcher
+/// (infra's polkit can start only named template units, so trajectory_runner
 /// can pass no per-trajectory argument), follows its trajectory's history
 /// live (the docking station's admissions and its own chain, merged),
 /// and, whenever the turn rule says the agent should answer, records a
