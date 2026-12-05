@@ -390,24 +390,42 @@ void main() {
     });
   });
 
-  group('turnAndStepOf', () {
-    final history = [
-      _user('u1'),
-      _proposed('p0', 0),
-      _agent('a0', 'p0', calls: _callsListDocuments),
-      _user('aside', startsTurn: false),
-      _proposed('p1', 1),
-      _agent('a1', 'p1', calls: _callsListDocuments),
-      _proposed('p2', 2),
-      _agent('a2', 'p2'),
-      _user('u2'),
-      _proposed('p3', 3),
+  group('turnAndStepOfNextCall', () {
+    // The history as each model call was about to be proposed: its own
+    // proposal not yet in it.
+    final beforeEachCall = <List<TrajectoryEvent>>[
+      [_user('u1')],
+      [
+        _user('u1'),
+        _proposed('p0', 0),
+        _agent('a0', 'p0', calls: _callsListDocuments),
+        _user('aside', startsTurn: false),
+      ],
+      [
+        _user('u1'),
+        _proposed('p0', 0),
+        _agent('a0', 'p0', calls: _callsListDocuments),
+        _user('aside', startsTurn: false),
+        _proposed('p1', 1),
+        _agent('a1', 'p1', calls: _callsListDocuments),
+      ],
+      [
+        _user('u1'),
+        _proposed('p0', 0),
+        _agent('a0', 'p0', calls: _callsListDocuments),
+        _user('aside', startsTurn: false),
+        _proposed('p1', 1),
+        _agent('a1', 'p1', calls: _callsListDocuments),
+        _proposed('p2', 2),
+        _agent('a2', 'p2'),
+        _user('u2'),
+      ],
     ];
 
     test('counts turns by the messages that start one, and steps by the '
         'model calls since the latest, both from 0', () {
       expect(
-        [for (var step = 0; step < 4; step++) turnAndStepOf(history, step)],
+        [for (final h in beforeEachCall) turnAndStepOfNextCall(h)],
         [
           (turn: 0, step: 0),
           (turn: 0, step: 1),
@@ -417,10 +435,12 @@ void main() {
       );
     });
 
-    test('is null for a place with no model call, or no message before '
-        'it', () {
-      expect(turnAndStepOf(history, 4), isNull);
-      expect(turnAndStepOf([_proposed('p0', 0)], 0), isNull);
+    test('is null with no message that starts a turn', () {
+      expect(turnAndStepOfNextCall([]), isNull);
+      expect(
+        turnAndStepOfNextCall([_user('aside', startsTurn: false)]),
+        isNull,
+      );
     });
   });
 
