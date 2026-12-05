@@ -690,19 +690,16 @@ String shownText(ModelReply reply) => switch (reply) {
   return (makeup: null, why: 'no admission started it');
 }
 
-/// Where the model call at place [step] sits in the conversation, both
-/// counted from 0: its turn, how many messages that start a turn came
-/// before it less one, and its step within that turn, how many model
-/// calls this loop proposed since the latest of them. Null when no such
-/// message came first, or [step] has no model call in [history].
-({int turn, int step})? turnAndStepOf(List<TrajectoryEvent> history, int step) {
-  final call = history.indexWhere(
-    (e) => e is ActionProposed && e.place == ProposedForTheModelCall.at(step),
-  );
-  if (call < 0) return null;
+/// Where the model call this loop proposes next sits in the conversation,
+/// both counted from 0: its turn, how many messages that start a turn are
+/// in [history] less one, and its step within that turn, how many model
+/// calls this loop proposed since the latest of them. Null when [history]
+/// has no such message. Asked before the call is proposed, since the
+/// proposal reaches [history] only after its reply is said.
+({int turn, int step})? turnAndStepOfNextCall(List<TrajectoryEvent> history) {
   var started = 0;
   var calls = 0;
-  for (final event in history.take(call)) {
+  for (final event in history) {
     switch (event) {
       case SaidByUser(startsTurn: true):
         started++;

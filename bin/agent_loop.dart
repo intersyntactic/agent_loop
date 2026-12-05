@@ -151,19 +151,21 @@ Future<Never> _run(_Options options) async {
       admittedMakeup(history).makeup?.givenTools ?? const {};
 
   // Says [text] back to whoever started the trajectory, as [step]'s reply,
-  // footered with [usage] when the model call reported it. Whether it may
-  // go, and where, is the airlock's to decide, and its refusal is kept in
-  // the logbook; the loop also logs it, since there is no other way back.
+  // footered with [turnAndStep] and with [usage] when the model call
+  // reported it. Whether it may go, and where, is the airlock's to decide,
+  // and its refusal is kept in the logbook; the loop also logs it, since
+  // there is no other way back.
   Future<void> sayBack(
     int step,
     String text,
     String what, {
+    ({int turn, int step})? turnAndStep,
     ModelUsage? usage,
   }) async {
     final reply = replyAction(
       text: text,
       usage: usage,
-      turnAndStep: turnAndStepOf(history, step),
+      turnAndStep: turnAndStep,
     );
     stdout.writeln('agent_loop: proposing the $what at step $step');
     final sent = await runToEnd(
@@ -208,6 +210,7 @@ Future<Never> _run(_Options options) async {
     );
     stdout.writeln('agent_loop: recorded model-request ${requestHash.hex}');
 
+    final turnAndStep = turnAndStepOfNextCall(history);
     final step = nextStep++;
     latestOwn = ProposedForTheModelCall.at(step);
     final asked = Program.askTheModel.runOrFail<ModelReply>(
@@ -227,11 +230,17 @@ Future<Never> _run(_Options options) async {
           step,
           shownText(value),
           'answer to ${after.hex}',
+          turnAndStep: turnAndStep,
           usage: value.usage,
         );
       case Failed(:final why):
         stdout.writeln('agent_loop: model call failed: $why');
-        await sayBack(step, 'The model call failed: $why', 'failure notice');
+        await sayBack(
+          step,
+          'The model call failed: $why',
+          'failure notice',
+          turnAndStep: turnAndStep,
+        );
       case Action():
         // runOrFail's own then never returns one: it is called only with
         // the output, never asked to propose a further action.
