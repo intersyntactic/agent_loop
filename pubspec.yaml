@@ -4,7 +4,7 @@ description: >-
   to the logbook (RULINGS), and replies through the airlock, which chooses
   the sign-in, model and reply endpoint, so the loop knows no external
   system.
-version: 0.20.0
+version: 0.21.0
 repository: https://github.com/intersyntactic/agent_loop
 publish_to: none
 
@@ -31,7 +31,7 @@ dependencies:
 
 dev_dependencies:
   # Tests start a real LogbookService; nothing outside test/ may import it.
-  is_logbook: ^0.7.0
+  is_logbook: ^0.8.0
   is_file_request_vocabulary: ^0.1.0
   is_relative_path_vocabulary: ^0.1.0
   lints: ^6.1.0
