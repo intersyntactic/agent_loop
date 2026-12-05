@@ -31,7 +31,7 @@ dependencies:
 
 dev_dependencies:
   # Tests start a real LogbookService; nothing outside test/ may import it.
-  is_logbook: ^0.8.0
+  is_logbook: ^0.8.1
   is_file_request_vocabulary: ^0.1.0
   is_relative_path_vocabulary: ^0.1.0
   lints: ^6.1.0

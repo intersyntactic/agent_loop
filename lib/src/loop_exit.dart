@@ -3,7 +3,8 @@
 ///
 /// Only [tempFail] is worth restarting: the others either come back the
 /// same way (a bug, a bad history, a refused permission) or belong to
-/// loop_launcher, which starts live loops again itself when it returns.
+/// trajectory_runner, which starts live loops again itself when it
+/// returns.
 library;
 
 import 'package:is_logbook_client/is_logbook_client.dart'
@@ -24,7 +25,7 @@ enum LoopExit {
   usage(64),
 
   /// A logbook feed the loop follows ended or couldn't be reached, or
-  /// no trajectory is assigned to this loop user: loop_launcher's to
+  /// no trajectory is assigned to this loop user: trajectory_runner's to
   /// restart, not the service manager's.
   unavailable(69),
 
@@ -68,7 +69,7 @@ enum LoopExit {
 }
 
 /// A logbook feed the loop follows ended: the logbook's read side, or
-/// loop_launcher's feed in front of it, went away.
+/// trajectory_runner's feed in front of it, went away.
 final class FeedEnded implements Exception {
   const FeedEnded(this.feed);
 
