@@ -32,7 +32,7 @@ void main() {
       ),
     );
     service = await LogbookService.start(
-      Logbook.open(Directory('${tmp.path}/logbook'))!,
+      Logbook.open(Directory('${tmp.path}/logbook')..createSync())!,
       senderTable,
       File('${tmp.path}/logbook.sock'),
       readSocket: File('${tmp.path}/logbook.read.sock'),

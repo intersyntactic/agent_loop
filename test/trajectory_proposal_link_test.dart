@@ -44,7 +44,7 @@ void main() {
     tmp = Directory.systemTemp.createTempSync('agent_loop_proposal_link_test_');
     final uid = Process.runSync('id', ['-u']).stdout.toString().trim();
     service = await LogbookService.start(
-      Logbook.open(Directory('${tmp.path}/logbook'))!,
+      Logbook.open(Directory('${tmp.path}/logbook')..createSync())!,
       loopSenderTable(uid, standIns: ['test-root']),
       File('${tmp.path}/logbook.sock'),
       readSocket: File('${tmp.path}/logbook.read.sock'),

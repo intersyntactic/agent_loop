@@ -254,9 +254,10 @@ final Set<Kind> kindsTheLoopReads = {
 
 /// Every event on [trajectory], live, in logbook order: the loop's own
 /// summary markers and proposals, and every `MessageSaid` the docking
-/// station admitted to it. The logbook grants reads by kind, never by
-/// trajectory, so the feed carries every trajectory's entries and each is
-/// kept only when it is this one's: a proposal or marker when the service
+/// station admitted to it. loop_launcher's feed hands each loop only its
+/// own trajectory, but the logbook itself grants reads by kind, never by
+/// trajectory, so each entry is kept only when it is this one's: a
+/// proposal or marker when the service
 /// says its chain is [trajectory]'s, an admission when it names
 /// [trajectory] (or, starting one, is it). An admission whose reading is
 /// not something said (a join, a change) is skipped: this loop has nothing

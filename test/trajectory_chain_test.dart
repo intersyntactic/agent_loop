@@ -35,7 +35,7 @@ void main() {
     tmp = Directory.systemTemp.createTempSync('agent_loop_trajectory_test_');
     uid = Process.runSync('id', ['-u']).stdout.toString().trim();
     service = await LogbookService.start(
-      Logbook.open(Directory('${tmp.path}/logbook'))!,
+      Logbook.open(Directory('${tmp.path}/logbook')..createSync())!,
       loopSenderTable(
         uid,
         standIns: ['users-assigned-to-trajectory'],
