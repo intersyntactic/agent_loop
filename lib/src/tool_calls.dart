@@ -17,13 +17,11 @@ import 'package:is_web_request_vocabulary/is_web_request_vocabulary.dart'
     show
         BytesBody,
         NoBody,
-        RedirectNotFollowed,
         RedirectNotFollowedResponse,
         SuccessfulResponse,
         TextBody,
         UnsuccessfulResponse,
-        WebResponse,
-        WhyNotFollowed;
+        WebResponse;
 import 'package:is_model_vocabulary/is_model_vocabulary.dart'
     show
         IllFormedName,
@@ -102,45 +100,16 @@ ToolResult fetchResult(Outcome<WebResponse>? outcome) => switch (outcome) {
     ToolFailed(
       'the site answered $status: ${refusedBecause ?? 'no reason given'}',
     ),
-  // The site the redirect pointed at is left out: the fetched site chose it,
-  // and beside the driver's reason it would tell the model how a name the
-  // site picked resolves.
-  Ran(
-    output: RedirectNotFollowedResponse(
-      :final status,
-      notFollowed: RedirectNotFollowed(:final why),
-    ),
-  ) =>
-    ToolFailed(
-      'the site answered $status, a redirect that was not followed: '
-      '${_whyNotFollowed(why)}',
-    ),
+  // Neither where the redirect pointed nor why the driver stopped is told:
+  // the site chose the first, and the second describes the tool's grant or
+  // how a name resolves, which are not the model's to know.
+  Ran(output: RedirectNotFollowedResponse(:final status)) => ToolFailed(
+    'the site answered $status, a redirect this tool does not follow; '
+    "the request reached the site, so don't repeat it",
+  ),
   Ran(output: SuccessfulResponse(body: TextBody(:final text))) => ToolRan(text),
   Ran(output: SuccessfulResponse(body: NoBody() || BytesBody())) =>
     const ToolFailed('the site answered with no text'),
-};
-
-/// [why] in words the model can act on. Every reason is one the grant or
-/// the driver decided, so retrying the same call meets it again.
-String _whyNotFollowed(WhyNotFollowed why) => switch (why) {
-  WhyNotFollowed.noRedirectGranted => 'this tool follows no redirect',
-  WhyNotFollowed.notAWebAddress => 'it pointed at something not a web address',
-  WhyNotFollowed.carriesQueryFragmentOrCredentials =>
-    'it carried a query, fragment or credentials',
-  WhyNotFollowed.otherOrigin => 'it left the site this tool may reach',
-  WhyNotFollowed.outsidePrefix =>
-    'it left the paths this tool may reach on that site',
-  WhyNotFollowed.pathNotCheckable =>
-    "its path couldn't be checked against the paths this tool may reach",
-  WhyNotFollowed.notAGet => 'only a read follows a redirect',
-  WhyNotFollowed.noLocation => 'it named no address to go to',
-  WhyNotFollowed.signInNotForOrigin =>
-    "this tool's sign-in is not for that site",
-  WhyNotFollowed.outsideSignInPins =>
-    "it left the paths this tool's sign-in is limited to",
-  WhyNotFollowed.tooManyRedirects =>
-    'it had already followed as many as it may',
-  WhyNotFollowed.notPublicAddress => 'that site is not on the public internet',
 };
 
 /// What the model hears about a call the loop never ran: nothing ran, but

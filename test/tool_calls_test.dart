@@ -164,39 +164,8 @@ void main() {
         isA<ToolFailed>().having(
           (r) => r.text,
           'text',
-          'the site answered 302, a redirect that was not followed: '
-              'it left the site this tool may reach',
-        ),
-      ),
-      'a redirect to a non-public address, not followed, never naming it': (
-        Ran(
-          RedirectNotFollowedResponse(
-            redirect(302),
-            RedirectNotFollowed(
-              WhyNotFollowed.notPublicAddress,
-              to: Origin.parse('https://internal-db.corp.example'),
-            ),
-          ),
-        ),
-        isA<ToolFailed>().having(
-          (r) => r.text,
-          'text',
-          'the site answered 302, a redirect that was not followed: '
-              'that site is not on the public internet',
-        ),
-      ),
-      'a redirect with no address, not followed': (
-        Ran(
-          RedirectNotFollowedResponse(
-            redirect(304),
-            const RedirectNotFollowed(WhyNotFollowed.noLocation),
-          ),
-        ),
-        isA<ToolFailed>().having(
-          (r) => r.text,
-          'text',
-          'the site answered 304, a redirect that was not followed: '
-              'it named no address to go to',
+          'the site answered 302, a redirect this tool does not follow; '
+              "the request reached the site, so don't repeat it",
         ),
       ),
       'a 2xx with no text': (
@@ -224,6 +193,30 @@ void main() {
               'something ran',
         );
       }
+    });
+
+    test('a redirect not followed sounds the same whatever the driver\'s '
+        'reason, and never names where it pointed', () {
+      final heard = {
+        for (final why in WhyNotFollowed.values)
+          switch (fetchResult(
+            Ran(
+              RedirectNotFollowedResponse(
+                redirect(302),
+                RedirectNotFollowed(
+                  why,
+                  to: Origin.parse('https://internal-db.corp.example'),
+                ),
+              ),
+            ),
+          )) {
+            ToolFailed(:final text) => text,
+            final other => fail('$why: heard $other, not a ToolFailed'),
+          },
+      };
+
+      expect(heard, hasLength(1));
+      expect(heard.single, isNot(contains('internal-db')));
     });
   });
 }
