@@ -205,7 +205,7 @@ void main() {
                 redirect(302),
                 RedirectNotFollowed(
                   why,
-                  to: Origin.parse('https://internal-db.corp.example'),
+                  to: Origin.parse('https://internal-db.corp.example')!,
                 ),
               ),
             ),
