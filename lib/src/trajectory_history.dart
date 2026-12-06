@@ -61,7 +61,7 @@ import 'package:is_model_vocabulary/is_model_vocabulary.dart'
         ToolRan,
         ToolRefused;
 import 'package:is_outcome_vocabulary/is_outcome_vocabulary.dart'
-    show NothingRan, Outcome, Ran, StoppedPartway, decodeOutcome;
+    show NothingRan, Outcome, Ran, StoppedPartway;
 import 'package:is_web_request_vocabulary/is_web_request_vocabulary.dart'
     show WebResponse, decodeWebResponse;
 import 'package:is_model_vocabulary/is_model_vocabulary.dart'
@@ -434,10 +434,7 @@ TrajectoryStarted _startedWith(ObjectId hash, JsonObject makeup) {
   try {
     return (
       proposed: proposed,
-      reply: switch (decodeOutcome(
-        outcome.result,
-        (json, _) => ModelReply.fromJson(json),
-      )) {
+      reply: switch (Outcome.fromJson(outcome.result, ModelReply.fromJson)) {
         Ran(:final output) => output,
         NothingRan() || StoppedPartway() => null,
       },
@@ -466,7 +463,7 @@ TrajectoryStarted _startedWith(ObjectId hash, JsonObject makeup) {
 /// [result] read as a fetch's outcome, or null when it doesn't decode.
 Outcome<WebResponse>? _decodedFetch(Object? result) {
   try {
-    return decodeOutcome(result, decodeWebResponse);
+    return Outcome.fromJson(result, decodeWebResponse);
   } on FormatException {
     return null;
   }

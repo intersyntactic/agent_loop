@@ -385,5 +385,10 @@ void main() {
       }),
       isNull,
     );
+    expect(
+      HistorySummaryAsked.fromJson({...asked.toJson(), 'stepp': 7}),
+      isNull,
+      reason: 'a field toJson never writes is refused',
+    );
   });
 }

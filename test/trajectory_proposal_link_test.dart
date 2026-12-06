@@ -8,7 +8,7 @@ import 'dart:io';
 
 import 'package:agent_loop/agent_loop.dart';
 import 'package:is_airlock_api/is_airlock_api.dart'
-    show ModelCallNamingRequestEntry, Program, ProposedForTheModelCall;
+    show ModelRequestEntryId, Program, ProposedForTheModelCall;
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_logbook/is_logbook.dart';
 import 'package:is_logbook/service.dart';
@@ -22,7 +22,7 @@ import 'package:test/test.dart';
 
 import 'loop_sender_table.dart';
 
-final _call = ModelCallNamingRequestEntry(request: EntryId.parse('ab' * 32)!);
+final _call = ModelRequestEntryId(request: EntryId.parse('ab' * 32)!);
 
 /// Writes the model call at [step] through [link].
 Future<EntryId> _propose(TrajectoryProposalLink link, int step) =>

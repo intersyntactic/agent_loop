@@ -54,7 +54,7 @@ import 'package:is_airlock_api/is_airlock_api.dart'
         Action,
         Done,
         Failed,
-        ModelCallNamingRequestEntry,
+        ModelRequestEntryId,
         PlaceInTrajectory,
         Program,
         ProposedForAnIntent,
@@ -214,7 +214,7 @@ Future<Never> _run(_Options options) async {
     final step = nextStep++;
     latestOwn = ProposedForTheModelCall.at(step);
     final asked = Program.askTheModel.runOrFail<ModelReply>(
-      ModelCallNamingRequestEntry(request: EntryId.parse(requestHash.hex)!),
+      ModelRequestEntryId(request: EntryId.parse(requestHash.hex)!),
       then: (ModelReply reply) => Done(reply),
     );
     final Result<ModelReply> outcome = await asked.next(
@@ -289,7 +289,7 @@ Future<Never> _run(_Options options) async {
       'model-request ${requestHash.hex}',
     );
     final asked = Program.askTheModel.runOrFail<ModelReply>(
-      ModelCallNamingRequestEntry(request: EntryId.parse(requestHash.hex)!),
+      ModelRequestEntryId(request: EntryId.parse(requestHash.hex)!),
       then: (ModelReply reply) => Done(reply),
     );
     switch (await asked.next(

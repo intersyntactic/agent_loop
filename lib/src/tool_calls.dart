@@ -14,7 +14,16 @@ import 'package:checked_json/checked_json.dart' show JsonFieldException;
 import 'package:is_outcome_vocabulary/is_outcome_vocabulary.dart'
     show NothingRan, Outcome, Ran, StoppedPartway;
 import 'package:is_web_request_vocabulary/is_web_request_vocabulary.dart'
-    show BytesBody, NoBody, TextBody, WebResponse;
+    show
+        BytesBody,
+        NoBody,
+        RedirectNotFollowed,
+        RedirectNotFollowedResponse,
+        SuccessfulResponse,
+        TextBody,
+        UnsuccessfulResponse,
+        WebResponse,
+        WhyNotFollowed;
 import 'package:is_model_vocabulary/is_model_vocabulary.dart'
     show
         IllFormedName,
@@ -89,15 +98,47 @@ ToolResult fetchResult(Outcome<WebResponse>? outcome) => switch (outcome) {
     "it stopped partway, so it may have partly happened; don't retry it: "
     '$why',
   ),
-  Ran(output: WebResponse(:final status, :final refusedBecause))
-      when status < 200 || status > 299 =>
+  Ran(output: UnsuccessfulResponse(:final status, :final refusedBecause)) =>
     ToolFailed(
       'the site answered $status: ${refusedBecause ?? 'no reason given'}',
     ),
-  Ran(output: WebResponse(body: TextBody(:final text))) => ToolRan(text),
-  Ran(output: WebResponse(body: NoBody() || BytesBody())) => const ToolFailed(
-    'the site answered with no text',
-  ),
+  Ran(
+    output: RedirectNotFollowedResponse(
+      :final status,
+      notFollowed: RedirectNotFollowed(:final why, :final to),
+    ),
+  ) =>
+    ToolFailed(
+      'the site answered $status, a redirect'
+      '${to == null ? '' : ' to $to'} that was not followed: '
+      '${_whyNotFollowed(why)}',
+    ),
+  Ran(output: SuccessfulResponse(body: TextBody(:final text))) => ToolRan(text),
+  Ran(output: SuccessfulResponse(body: NoBody() || BytesBody())) =>
+    const ToolFailed('the site answered with no text'),
+};
+
+/// [why] in words the model can act on. Every reason is one the grant or
+/// the driver decided, so retrying the same call meets it again.
+String _whyNotFollowed(WhyNotFollowed why) => switch (why) {
+  WhyNotFollowed.noRedirectGranted => 'this tool follows no redirect',
+  WhyNotFollowed.notAWebAddress => 'it pointed at something not a web address',
+  WhyNotFollowed.carriesQueryFragmentOrCredentials =>
+    'it carried a query, fragment or credentials',
+  WhyNotFollowed.otherOrigin => 'it left the site this tool may reach',
+  WhyNotFollowed.outsidePrefix =>
+    'it left the paths this tool may reach on that site',
+  WhyNotFollowed.pathNotCheckable =>
+    "its path couldn't be checked against the paths this tool may reach",
+  WhyNotFollowed.notAGet => 'only a read follows a redirect',
+  WhyNotFollowed.noLocation => 'it named no address to go to',
+  WhyNotFollowed.signInNotForOrigin =>
+    "this tool's sign-in is not for that site",
+  WhyNotFollowed.outsideSignInPins =>
+    "it left the paths this tool's sign-in is limited to",
+  WhyNotFollowed.tooManyRedirects =>
+    'it had already followed as many as it may',
+  WhyNotFollowed.notPublicAddress => 'that site is not on the public internet',
 };
 
 /// What the model hears about a call the loop never ran: nothing ran, but

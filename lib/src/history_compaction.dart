@@ -14,7 +14,8 @@ library;
 
 import 'dart:convert' show jsonEncode, utf8;
 
-import 'package:checked_json/checked_json.dart' show JsonObject;
+import 'package:checked_json/checked_json.dart'
+    show JsonFieldException, JsonObject;
 import 'package:is_airlock_api/is_airlock_api.dart'
     show ProposedForTheModelCall;
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
@@ -60,19 +61,22 @@ final class HistorySummaryAsked {
     }
   }
 
-  /// [node] as one, as [toJson] wrote it; null for any other node.
+  /// [node] as one, exactly as [toJson] wrote it; null for any other node,
+  /// and for one with a field [toJson] doesn't write.
   static HistorySummaryAsked? fromJson(Map<String, Object?> node) {
     final json = JsonObject.parse(node);
-    // wire-ok: a node's shape name, read once here
-    if (json == null || json.raw('shape') != shapeName) return null;
-    final step = json.raw('step');
-    final upTo = switch (json.raw('upTo')) {
-      final String hex => ObjectId.parse(hex),
-      _ => null,
-    };
-    return step is int && step >= 0 && upTo != null
-        ? HistorySummaryAsked(step: step, upTo: upTo)
-        : null;
+    if (json == null) return null;
+    try {
+      return json.strictly((r) {
+        // wire-ok: a node's shape name, read once here
+        if (r.raw('shape') != shapeName) return null;
+        final step = r.integer('step');
+        final upTo = r.parsed('upTo', ObjectId.parse, 'an object id');
+        return step >= 0 ? HistorySummaryAsked(step: step, upTo: upTo) : null;
+      });
+    } on JsonFieldException {
+      return null;
+    }
   }
 }
 
