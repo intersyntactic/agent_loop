@@ -61,7 +61,7 @@ import 'package:is_model_vocabulary/is_model_vocabulary.dart'
         ToolRan,
         ToolRefused;
 import 'package:is_outcome_vocabulary/is_outcome_vocabulary.dart'
-    show NothingRan, Outcome, Ran, StoppedPartway, decodeOutcome;
+    show NothingRan, Outcome, Ran, StoppedPartway;
 import 'package:is_web_request_vocabulary/is_web_request_vocabulary.dart'
     show WebResponse, decodeWebResponse;
 import 'package:is_model_vocabulary/is_model_vocabulary.dart'
@@ -355,8 +355,15 @@ Stream<TrajectoryFeedItem> followTrajectoryHistory(
     }
     if (entry.kind == _summaryAskedKind) {
       if (entry.trajectory != trajectory) return const [];
-      final asked = HistorySummaryAsked.decode(entry.body);
-      if (asked == null) return const [];
+      // Without its marker, a summary call's reply would read as an
+      // ordinary answer, so a marker the loop can't read stops the follower,
+      // as an unreadable admission does.
+      final asked =
+          HistorySummaryAsked.decode(entry.body) ??
+          (throw FormatException(
+            'summary marker ${entry.id.hex} does not read as a '
+            '${HistorySummaryAsked.shapeName}',
+          ));
       summariesAsked[asked.step] = asked.upTo;
       return [SummaryAsked(hash: entry.id, asked: asked)];
     }
@@ -434,10 +441,7 @@ TrajectoryStarted _startedWith(ObjectId hash, JsonObject makeup) {
   try {
     return (
       proposed: proposed,
-      reply: switch (decodeOutcome(
-        outcome.result,
-        (json, _) => ModelReply.fromJson(json),
-      )) {
+      reply: switch (Outcome.fromJson(outcome.result, ModelReply.fromJson)) {
         Ran(:final output) => output,
         NothingRan() || StoppedPartway() => null,
       },
@@ -466,7 +470,7 @@ TrajectoryStarted _startedWith(ObjectId hash, JsonObject makeup) {
 /// [result] read as a fetch's outcome, or null when it doesn't decode.
 Outcome<WebResponse>? _decodedFetch(Object? result) {
   try {
-    return decodeOutcome(result, decodeWebResponse);
+    return Outcome.fromJson(result, decodeWebResponse);
   } on FormatException {
     return null;
   }

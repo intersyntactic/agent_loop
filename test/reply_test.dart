@@ -26,7 +26,7 @@ import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
         encodePostedMessage;
 import 'package:is_model_vocabulary/is_model_vocabulary.dart' show ModelUsage;
 import 'package:is_outcome_vocabulary/is_outcome_vocabulary.dart'
-    show NothingRan, Ran, encodeOutcome;
+    show NothingRan, Ran;
 import 'package:is_shapes/is_shapes.dart' show EntryId;
 import 'package:is_shapes/testing.dart' show fixtureEntryId;
 import 'package:is_web_address_vocabulary/is_web_address_vocabulary.dart'
@@ -72,16 +72,13 @@ final class _FakeLink implements ProposesActionsThroughTheLogbook {
   );
 }
 
-Object? _posted(int count) => encodeOutcome(
-  Ran<List<PostedMessage>>([
-    for (var i = 0; i < count; i++)
-      PostedUnderWebAddress.answering(
-        _endpoint,
-        ServerAssignedMessageId.parse('m$i')!,
-      ),
-  ]),
-  (List<PostedMessage> ms) => [for (final m in ms) encodePostedMessage(m)],
-);
+Object? _posted(int count) => Ran<List<PostedMessage>>([
+  for (var i = 0; i < count; i++)
+    PostedUnderWebAddress.answering(
+      _endpoint,
+      ServerAssignedMessageId.parse('m$i')!,
+    ),
+]).toJson((ms) => [for (final m in ms) encodePostedMessage(m)]);
 
 void main() {
   group('replyFooter', () {
@@ -142,10 +139,9 @@ void main() {
 
     test('a refused reply is the reply failing', () async {
       final link = _FakeLink([
-        (_) => encodeOutcome<Object?>(
-          const NothingRan('allowed with no reply granted'),
-          (_) => null,
-        ),
+        (_) =>
+            const NothingRan('allowed with no reply granted')
+                .toJson((_) => null),
       ]);
 
       final result = await runToEnd(

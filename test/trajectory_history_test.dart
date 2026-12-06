@@ -13,15 +13,22 @@ import 'package:is_airlock_api/is_airlock_api.dart'
     show
         ActionProposedByAgentLoop,
         Done,
-        ModelCallNamingRequestEntry,
+        ModelRequestEntryId,
         ProposedForTheModelCall,
         Program,
         outcomeOfProposedActionKind,
         outcomeOfProposedActionToJson;
 import 'package:is_outcome_vocabulary/is_outcome_vocabulary.dart'
-    show Outcome, NothingRan, Ran, StoppedPartway, encodeOutcome;
+    show Outcome, NothingRan, Ran, StoppedPartway;
+import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart'
+    show EventKey;
 import 'package:is_web_request_vocabulary/is_web_request_vocabulary.dart'
-    show TextBody, WebResponse, encodeWebResponse;
+    show
+        SuccessfulResponse,
+        TextBody,
+        UnsuccessfulResponse,
+        WebResponse,
+        encodeWebResponse;
 import 'package:is_model_vocabulary/is_model_vocabulary.dart'
     show CutOffReply, FinishedReply, ModelReply;
 import 'package:is_sign_in_vocabulary/is_sign_in_vocabulary.dart' show SignIn;
@@ -61,6 +68,7 @@ import 'package:is_tool_definition_vocabulary/is_tool_definition_vocabulary.dart
 import 'package:test/test.dart';
 
 import 'loop_sender_table.dart';
+import 'response_statuses.dart';
 
 void main() {
   late Directory tmp;
@@ -184,6 +192,44 @@ void main() {
     expect(_turnsOf(found), [
       {'kind': 'user', 'text': 'hey are you there'},
     ]);
+  });
+
+  test('a summary marker the loop cannot read stops the feed, rather than '
+      'replaying its call as an ordinary answer', () async {
+    final rootResult = await rawWriter.write(
+      Kind.usersAssignedToTrajectory,
+      Uint8List.fromList(
+        '{"trajectory":"${trajectoryUnderTest.hex}",'
+                '"mission":"${ObjectId.of(Uint8List.fromList('m'.codeUnits)).hex}",'
+                '"loopUser":"$uid","suit":"1002"}'
+            .codeUnits,
+      ),
+    );
+    final chain = TrajectoryChain(
+      writer: LogbookWriter('${tmp.path}/logbook.sock'),
+      tip: (rootResult as client.Written).entry,
+    );
+    final asked = HistorySummaryAsked(
+      step: 0,
+      upTo: ObjectId.of(Uint8List.fromList('u'.codeUnits)),
+    );
+    await chain.appendEntry(
+      KindTheLoopWrites.historySummaryAsked,
+      utf8.encode(jsonEncode({...asked.toJson(), 'stepp': 0})),
+    );
+
+    await expectLater(
+      followTrajectoryHistory(reader, trajectory: trajectoryUnderTest),
+      emitsThrough(
+        emitsError(
+          isA<FormatException>().having(
+            (e) => e.message,
+            'message',
+            contains('summary marker'),
+          ),
+        ),
+      ),
+    );
   });
 
   test('keeps only its own trajectory\'s admissions, though the feed carries '
@@ -556,7 +602,7 @@ void main() {
     final outcomeKind = Kind.parse(outcomeOfProposedActionKind)!;
     Future<ObjectId> answer(int step, Outcome<ModelReply> outcome) async {
       final asked = Program.askTheModel.runOrFail<ModelReply>(
-        ModelCallNamingRequestEntry(request: EntryId.parse('ab' * 32)!),
+        ModelRequestEntryId(request: EntryId.parse('ab' * 32)!),
         then: (ModelReply reply) => Done(reply),
       );
       final before = chain.tip;
@@ -570,7 +616,7 @@ void main() {
       final body = jsonEncode(
         outcomeOfProposedActionToJson(
           proposed,
-          encodeOutcome(outcome, (ModelReply reply) => reply.toJson()),
+          outcome.toJson((reply) => reply.toJson()),
         ),
       );
       final written = await rawWriter.write(
@@ -725,7 +771,7 @@ void main() {
       final body = jsonEncode(
         outcomeOfProposedActionToJson(
           proposed,
-          encodeOutcome(outcome, encodeWebResponse),
+          outcome.toJson(encodeWebResponse),
         ),
       );
       final written = await rawWriter.write(
@@ -743,11 +789,13 @@ void main() {
 
     final firstProposal = await run(
       0,
-      const Ran(WebResponse(status: 200, body: TextBody('3 files'))),
+      Ran(SuccessfulResponse(successful(200), body: const TextBody('3 files'))),
     );
     await run(
       1,
-      const Ran(WebResponse(status: 403, refusedBecause: 'accessDenied')),
+      Ran(
+        UnsuccessfulResponse(unsuccessful(403), refusedBecause: 'accessDenied'),
+      ),
     );
     await run(2, const NothingRan('no grant lets it out'));
     await run(

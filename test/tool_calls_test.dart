@@ -9,7 +9,15 @@ import 'package:checked_json/checked_json.dart' show JsonObject;
 import 'package:is_outcome_vocabulary/is_outcome_vocabulary.dart'
     show NothingRan, Outcome, Ran, StoppedPartway;
 import 'package:is_web_request_vocabulary/is_web_request_vocabulary.dart'
-    show BytesBody, TextBody, WebResponse;
+    show
+        BytesBody,
+        RedirectNotFollowed,
+        RedirectNotFollowedResponse,
+        SuccessfulResponse,
+        TextBody,
+        UnsuccessfulResponse,
+        WebResponse,
+        WhyNotFollowed;
 import 'package:is_model_vocabulary/is_model_vocabulary.dart'
     show CalledToolName, ToolCall, ToolCallId, ToolInput;
 import 'package:is_sign_in_vocabulary/is_sign_in_vocabulary.dart' show SignIn;
@@ -20,6 +28,8 @@ import 'package:is_model_vocabulary/is_model_vocabulary.dart'
 import 'package:is_tool_definition_vocabulary/is_tool_definition_vocabulary.dart'
     show Fetch, Input, OneActionTool;
 import 'package:test/test.dart';
+
+import 'response_statuses.dart';
 
 final _fetch = Fetch(
   Origin.parse('https://graph.microsoft.com')!,
@@ -123,19 +133,43 @@ void main() {
         ),
       ),
       'a 2xx with text': (
-        const Ran(WebResponse(status: 200, body: TextBody('3 files'))),
+        Ran(
+          SuccessfulResponse(successful(200), body: const TextBody('3 files')),
+        ),
         isA<ToolRan>().having((r) => r.text, 'text', '3 files'),
       ),
       'a non-2xx': (
-        const Ran(WebResponse(status: 403, refusedBecause: 'accessDenied')),
+        Ran(
+          UnsuccessfulResponse(
+            unsuccessful(403),
+            refusedBecause: 'accessDenied',
+          ),
+        ),
         isA<ToolFailed>().having(
           (r) => r.text,
           'text',
           'the site answered 403: accessDenied',
         ),
       ),
+      'a redirect to another site, not followed': (
+        Ran(
+          RedirectNotFollowedResponse(
+            redirect(302),
+            RedirectNotFollowed(
+              WhyNotFollowed.otherOrigin,
+              to: Origin.parse('https://login.microsoftonline.com'),
+            ),
+          ),
+        ),
+        isA<ToolFailed>().having(
+          (r) => r.text,
+          'text',
+          'the site answered 302, a redirect this tool does not follow; '
+              "the request reached the site, so don't repeat it",
+        ),
+      ),
       'a 2xx with no text': (
-        Ran(WebResponse(status: 200, body: BytesBody(Uint8List(2)))),
+        Ran(SuccessfulResponse(successful(200), body: BytesBody(Uint8List(2)))),
         isA<ToolFailed>(),
       ),
       'an outcome that does not read': (null, isA<ToolFailed>()),
@@ -159,6 +193,30 @@ void main() {
               'something ran',
         );
       }
+    });
+
+    test('a redirect not followed sounds the same whatever the driver\'s '
+        'reason, and never names where it pointed', () {
+      final heard = {
+        for (final why in WhyNotFollowed.values)
+          switch (fetchResult(
+            Ran(
+              RedirectNotFollowedResponse(
+                redirect(302),
+                RedirectNotFollowed(
+                  why,
+                  to: Origin.parse('https://internal-db.corp.example')!,
+                ),
+              ),
+            ),
+          )) {
+            ToolFailed(:final text) => text,
+            final other => fail('$why: heard $other, not a ToolFailed'),
+          },
+      };
+
+      expect(heard, hasLength(1));
+      expect(heard.single, isNot(contains('internal-db')));
     });
   });
 }
