@@ -355,8 +355,15 @@ Stream<TrajectoryFeedItem> followTrajectoryHistory(
     }
     if (entry.kind == _summaryAskedKind) {
       if (entry.trajectory != trajectory) return const [];
-      final asked = HistorySummaryAsked.decode(entry.body);
-      if (asked == null) return const [];
+      // Without its marker, a summary call's reply would read as an
+      // ordinary answer, so a marker the loop can't read stops the follower,
+      // as an unreadable admission does.
+      final asked =
+          HistorySummaryAsked.decode(entry.body) ??
+          (throw FormatException(
+            'summary marker ${entry.id.hex} does not read as a '
+            '${HistorySummaryAsked.shapeName}',
+          ));
       summariesAsked[asked.step] = asked.upTo;
       return [SummaryAsked(hash: entry.id, asked: asked)];
     }

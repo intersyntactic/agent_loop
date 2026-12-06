@@ -194,6 +194,44 @@ void main() {
     ]);
   });
 
+  test('a summary marker the loop cannot read stops the feed, rather than '
+      'replaying its call as an ordinary answer', () async {
+    final rootResult = await rawWriter.write(
+      Kind.usersAssignedToTrajectory,
+      Uint8List.fromList(
+        '{"trajectory":"${trajectoryUnderTest.hex}",'
+                '"mission":"${ObjectId.of(Uint8List.fromList('m'.codeUnits)).hex}",'
+                '"loopUser":"$uid","suit":"1002"}'
+            .codeUnits,
+      ),
+    );
+    final chain = TrajectoryChain(
+      writer: LogbookWriter('${tmp.path}/logbook.sock'),
+      tip: (rootResult as client.Written).entry,
+    );
+    final asked = HistorySummaryAsked(
+      step: 0,
+      upTo: ObjectId.of(Uint8List.fromList('u'.codeUnits)),
+    );
+    await chain.appendEntry(
+      KindTheLoopWrites.historySummaryAsked,
+      utf8.encode(jsonEncode({...asked.toJson(), 'stepp': 0})),
+    );
+
+    await expectLater(
+      followTrajectoryHistory(reader, trajectory: trajectoryUnderTest),
+      emitsThrough(
+        emitsError(
+          isA<FormatException>().having(
+            (e) => e.message,
+            'message',
+            contains('summary marker'),
+          ),
+        ),
+      ),
+    );
+  });
+
   test('keeps only its own trajectory\'s admissions, though the feed carries '
       'every trajectory\'s', () async {
     await rawWriter.write(

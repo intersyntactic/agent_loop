@@ -102,15 +102,17 @@ ToolResult fetchResult(Outcome<WebResponse>? outcome) => switch (outcome) {
     ToolFailed(
       'the site answered $status: ${refusedBecause ?? 'no reason given'}',
     ),
+  // The site the redirect pointed at is left out: the fetched site chose it,
+  // and beside the driver's reason it would tell the model how a name the
+  // site picked resolves.
   Ran(
     output: RedirectNotFollowedResponse(
       :final status,
-      notFollowed: RedirectNotFollowed(:final why, :final to),
+      notFollowed: RedirectNotFollowed(:final why),
     ),
   ) =>
     ToolFailed(
-      'the site answered $status, a redirect'
-      '${to == null ? '' : ' to $to'} that was not followed: '
+      'the site answered $status, a redirect that was not followed: '
       '${_whyNotFollowed(why)}',
     ),
   Ran(output: SuccessfulResponse(body: TextBody(:final text))) => ToolRan(text),

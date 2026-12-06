@@ -164,9 +164,25 @@ void main() {
         isA<ToolFailed>().having(
           (r) => r.text,
           'text',
-          'the site answered 302, a redirect to '
-              'https://login.microsoftonline.com that was not followed: '
+          'the site answered 302, a redirect that was not followed: '
               'it left the site this tool may reach',
+        ),
+      ),
+      'a redirect to a non-public address, not followed, never naming it': (
+        Ran(
+          RedirectNotFollowedResponse(
+            redirect(302),
+            RedirectNotFollowed(
+              WhyNotFollowed.notPublicAddress,
+              to: Origin.parse('https://internal-db.corp.example'),
+            ),
+          ),
+        ),
+        isA<ToolFailed>().having(
+          (r) => r.text,
+          'text',
+          'the site answered 302, a redirect that was not followed: '
+              'that site is not on the public internet',
         ),
       ),
       'a redirect with no address, not followed': (
