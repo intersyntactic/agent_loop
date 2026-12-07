@@ -17,7 +17,6 @@ import 'package:is_airlock_api/is_airlock_api.dart'
         ProposedForTheModelCall,
         Program,
         Result,
-        outcomeOfProposedActionKind,
         outcomeOfProposedActionToJson;
 import 'package:is_outcome_vocabulary/is_outcome_vocabulary.dart'
     show Outcome, NothingRan, Ran, StoppedPartway;
@@ -69,6 +68,7 @@ import 'package:is_tool_definition_vocabulary/is_tool_definition_vocabulary.dart
     show Fetch, Input, OneActionTool;
 import 'package:test/test.dart';
 
+import 'fake_airlock.dart';
 import 'loop_sender_table.dart';
 import 'response_statuses.dart';
 
@@ -92,7 +92,7 @@ void main() {
           'users-assigned-to-trajectory',
           'event-admitted-to-mission',
           'event',
-          'outcome-of-proposed-action',
+          ...airlockStandIns,
         ],
       ),
       File('${tmp.path}/logbook.sock'),
@@ -601,7 +601,6 @@ void main() {
       chain: chain,
       returned: returned.stream,
     );
-    final outcomeKind = Kind.parse(outcomeOfProposedActionKind)!;
     Future<ObjectId> answer(int step, Outcome<ModelReply> outcome) async {
       final asked = Program.askTheModel.runOrFail<ModelReply>(
         ModelRequestEntryId(request: EntryId.parse('ab' * 32)!),
@@ -621,11 +620,11 @@ void main() {
           outcome.toJson((reply) => reply.toJson()),
         ),
       );
-      final written = await rawWriter.write(
-        outcomeKind,
-        Uint8List.fromList(utf8.encode(body)),
+      final entry = await writeOutcomeAsTheAirlock(
+        rawWriter,
+        chain.tip!,
+        utf8.encode(body),
       );
-      final entry = (written as client.Written).entry;
       returned.add((
         proposed: proposed,
         resultEntry: EntryId.parse(entry.hex)!,
@@ -748,8 +747,6 @@ void main() {
       chain: chain,
       returned: returned.stream,
     );
-    final outcomeKind = Kind.parse(outcomeOfProposedActionKind)!;
-
     // Proposes a reply at [step] through the loop's real link, then writes
     // [result] as the airlock's outcome for it. Returns the live loop's
     // own wait for that outcome.
@@ -764,13 +761,14 @@ void main() {
       }
       final proposed = EntryId.parse(chain.tip!.hex)!;
       final body = jsonEncode(outcomeOfProposedActionToJson(proposed, result));
-      final written = await rawWriter.write(
-        outcomeKind,
-        Uint8List.fromList(utf8.encode(body)),
+      final written = await writeOutcomeAsTheAirlock(
+        rawWriter,
+        chain.tip!,
+        utf8.encode(body),
       );
       returned.add((
         proposed: proposed,
-        resultEntry: EntryId.parse((written as client.Written).entry.hex)!,
+        resultEntry: EntryId.parse(written.hex)!,
         body: body,
       ));
       return done;
@@ -845,7 +843,6 @@ void main() {
       chain: chain,
       returned: returned.stream,
     );
-    final outcomeKind = Kind.parse(outcomeOfProposedActionKind)!;
     final tool = OneActionTool.of(
       name: ToolName.of('list_documents'),
       description: 'Lists the channel folder.',
@@ -873,13 +870,14 @@ void main() {
           outcome.toJson(encodeWebResponse),
         ),
       );
-      final written = await rawWriter.write(
-        outcomeKind,
-        Uint8List.fromList(utf8.encode(body)),
+      final written = await writeOutcomeAsTheAirlock(
+        rawWriter,
+        proposedEntry,
+        utf8.encode(body),
       );
       returned.add((
         proposed: proposed,
-        resultEntry: EntryId.parse((written as client.Written).entry.hex)!,
+        resultEntry: EntryId.parse(written.hex)!,
         body: body,
       ));
       await done;

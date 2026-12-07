@@ -4,36 +4,37 @@
 // thrown.
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:agent_loop/agent_loop.dart';
+import 'package:is_airlock_api/is_airlock_api.dart'
+    show ActionProposedByAgentLoop;
+import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_logbook/is_logbook.dart';
 import 'package:is_logbook/service.dart';
 import 'package:is_logbook_format/is_logbook_format.dart' show Kind;
 import 'package:is_logbook_client/is_logbook_client.dart' as client;
-import 'package:is_shapes/testing.dart' show fixtureEntryId;
+import 'package:is_shapes/is_shapes.dart' show EntryId;
 import 'package:test/test.dart';
+
+import 'fake_airlock.dart';
+import 'loop_sender_table.dart';
 
 void main() {
   late Directory tmp;
   late LogbookService service;
   late client.LogbookWriter writer;
   late client.LogbookReader reader;
-  final resultKind = Kind.parse('outcome-of-proposed-action')!;
 
   setUp(() async {
     tmp = Directory.systemTemp.createTempSync('agent_loop_results_test_');
     final uid = Process.runSync('id', ['-u']).stdout.toString().trim();
-    final senderTable = SenderTable.parse(
-      Uint8List.fromList(
-        '$uid outcome-of-proposed-action\n'
-                'reads: $uid outcome-of-proposed-action\n'
-            .codeUnits,
-      ),
-    );
     service = await LogbookService.start(
       Logbook.open(Directory('${tmp.path}/logbook')..createSync())!,
-      senderTable,
+      loopSenderTable(
+        uid,
+        standIns: ['users-assigned-to-trajectory', ...airlockStandIns],
+        readsAlso: ['outcome-of-proposed-action'],
+      ),
       File('${tmp.path}/logbook.sock'),
       readSocket: File('${tmp.path}/logbook.read.sock'),
     );
@@ -47,14 +48,36 @@ void main() {
   });
 
   test('decodes a result entry, and skips one of another shape', () async {
-    final proposed = fixtureEntryId('proposal');
+    // The logbook takes an outcome only after a decision on a proposal on
+    // a trajectory's chain, so each outcome gets a proposal of its own.
+    final uid = Process.runSync('id', ['-u']).stdout.toString().trim();
+    var tip = await _written(
+      writer.write(
+        Kind.usersAssignedToTrajectory,
+        utf8.encode(
+          '{"trajectory":"${'a1' * 32}","mission":"${'b1' * 32}",'
+          '"loopUser":"$uid","suit":"1002"}',
+        ),
+      ),
+    );
+    Future<ObjectId> propose(String body) async => tip = await _written(
+      writer.write(
+        Kind.parse(ActionProposedByAgentLoop.kind)!,
+        utf8.encode(body),
+        previous: tip,
+      ),
+    );
 
-    await writer.write(
-      resultKind,
+    await writeOutcomeAsTheAirlock(
+      writer,
+      await propose('first'),
       utf8.encode(jsonEncode({'not': 'a result'})),
     );
-    await writer.write(
-      resultKind,
+    final proposal = await propose('second');
+    final proposed = EntryId.parse(proposal.hex)!;
+    await writeOutcomeAsTheAirlock(
+      writer,
+      proposal,
       utf8.encode(
         jsonEncode({
           'proposed': proposed.hex,
@@ -76,3 +99,9 @@ void main() {
     });
   });
 }
+
+Future<ObjectId> _written(Future<client.WriteResult> write) async =>
+    switch (await write) {
+      client.Written(:final entry) => entry,
+      final other => throw StateError('the logbook did not take it: $other'),
+    };
