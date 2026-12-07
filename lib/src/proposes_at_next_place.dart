@@ -87,12 +87,45 @@ final class ProposesAtNextPlace implements ProposesActions {
     return switch (readOutcomeOfProposedAction(
       await _link.outcomeNaming(proposed),
     )) {
-      (proposed: final named, :final result) when named == proposed =>
-        program.outcomeFromJson(result),
+      (proposed: final named, :final result) when named == proposed => _decoded(
+        program,
+        proposed,
+        result,
+      ),
       (proposed: final named, result: _) => throw FormatException(
         'the outcome for $proposed names $named',
       ),
       null => throw FormatException('no outcome for $proposed'),
     };
   }
+}
+
+/// [result], the outcome the airlock wrote for [proposed], read as
+/// [program]'s; throws [OutcomeUnreadable] when it doesn't read.
+Outcome<O> _decoded<I, O>(
+  Program<I, O> program,
+  EntryId proposed,
+  Object? result,
+) {
+  try {
+    return program.outcomeFromJson(result);
+  } on FormatException catch (e) {
+    throw OutcomeUnreadable(proposed, e);
+  }
+}
+
+/// The airlock's outcome for this loop's own proposal [proposed] names it
+/// but doesn't read as its program's. A replay reads that outcome as the
+/// action having ended (refused, failed, or a reply that may not have
+/// arrived), so unlike an unreadable admission, a restart gets past it.
+final class OutcomeUnreadable implements Exception {
+  const OutcomeUnreadable(this.proposed, this.cause);
+
+  final EntryId proposed;
+  final FormatException cause;
+
+  @override
+  String toString() =>
+      'OutcomeUnreadable: the outcome for ${proposed.hex} does not read: '
+      '${cause.message}';
 }
