@@ -578,7 +578,7 @@ void main() {
   });
 
   test('a model call the airlock ran comes back as the agent\'s reply; a '
-      'refused one ends its call with nothing said; each names its call', () async {
+      'call that did not run ends with nothing said; each names its call', () async {
     final rootResult = await rawWriter.write(
       Kind.usersAssignedToTrajectory,
       Uint8List.fromList(
@@ -659,7 +659,7 @@ void main() {
     final found = items.whereType<TrajectoryEvent>().toList();
 
     // Every proposal comes back with its place, then its call's end: a reply
-    // for a call that ran, a refusal for one that didn't. A call whose step a
+    // for a call that ran, an unanswered end for one that didn't. A call whose step a
     // summary marker named first is a summary call, and its reply a summary.
     expect(
       [
@@ -673,7 +673,7 @@ void main() {
                   : hash == cutHash
                   ? 'cut'
                   : '?'}',
-            ModelCallRefused() => 'refused',
+            ModelCallEndedUnanswered() => 'unanswered',
             SummaryAsked(:final asked) =>
               'summary asked at ${asked.step} '
                   'up to ${asked.upTo == ranHash ? 'ran' : '?'}',
@@ -690,7 +690,7 @@ void main() {
         'proposed 1.model-call model=true',
         'reply ran',
         'proposed 2.model-call model=true',
-        'refused',
+        'unanswered',
         'proposed 3.model-call model=true',
         'reply cut',
         'summary asked at 4 up to ran',
@@ -703,7 +703,7 @@ void main() {
       if (e
           case SaidByAgent(:final proposed) ||
               SummaryByAgent(:final proposed) ||
-              ModelCallRefused(:final proposed)) {
+              ModelCallEndedUnanswered(:final proposed)) {
         expect(proposed, found[i - 1].hash);
       }
     }
@@ -922,7 +922,7 @@ void main() {
             FetchEnded(result: ToolFailed(:final text)) => 'failed: $text',
             FetchEnded(result: ToolRefused(:final why)) => 'refused: $why',
             SaidByAgent() ||
-            ModelCallRefused() ||
+            ModelCallEndedUnanswered() ||
             ReplyEnded() ||
             SummaryByAgent() ||
             SummaryAsked() ||

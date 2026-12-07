@@ -149,9 +149,10 @@ final class SaidByAgent extends TrajectoryEvent {
 }
 
 /// The airlock's outcome for a model call this loop proposed, [proposed],
-/// when the model did not run: the call has ended, with nothing said.
-final class ModelCallRefused extends TrajectoryEvent {
-  const ModelCallRefused({required super.hash, required this.proposed});
+/// when it brought back no reply: the model did not run, stopped partway,
+/// or the outcome does not read. The call has ended, with nothing said.
+final class ModelCallEndedUnanswered extends TrajectoryEvent {
+  const ModelCallEndedUnanswered({required super.hash, required this.proposed});
 
   final ObjectId proposed;
 }
@@ -389,7 +390,7 @@ Stream<TrajectoryFeedItem> followTrajectoryHistory(
           ),
         ],
         (:final proposed, reply: null, upTo: _) => [
-          ModelCallRefused(hash: entry.id, proposed: proposed),
+          ModelCallEndedUnanswered(hash: entry.id, proposed: proposed),
         ],
       };
     }
@@ -464,7 +465,8 @@ TrajectoryStarted _startedWith(ObjectId hash, JsonObject makeup) {
 }
 
 /// The end of one of [modelCalls] in [body], an outcome entry's: the call
-/// it answers, the model's reply, or null when the model did not run, and
+/// it answers, the model's reply, or null when the model did not run or
+/// stopped partway, and
 /// the last event the call summarizes, null for an answer. Null for an
 /// outcome of anything else. An outcome whose result does not decode ends
 /// its call too, with no reply.
@@ -624,7 +626,7 @@ List<ModelTurn> trajectoryInput(
         ],
         ActionProposed() ||
         SaidByAgent() ||
-        ModelCallRefused() ||
+        ModelCallEndedUnanswered() ||
         FetchEnded() ||
         ReplyEnded() ||
         SummaryAsked() ||
@@ -653,7 +655,7 @@ Set<ObjectId> _fetchesSentInAnEarlierTurn(List<TrajectoryEvent> history) {
         sent.addAll(ended);
       case SaidByUser() ||
           SaidByAgent() ||
-          ModelCallRefused() ||
+          ModelCallEndedUnanswered() ||
           ReplyEnded() ||
           SummaryByAgent() ||
           SummaryAsked() ||
@@ -763,7 +765,7 @@ String shownText(ModelReply reply) => switch (reply) {
         return (makeup: makeup, why: null);
       case SaidByUser() ||
           SaidByAgent() ||
-          ModelCallRefused() ||
+          ModelCallEndedUnanswered() ||
           FetchEnded() ||
           ReplyEnded() ||
           SummaryByAgent() ||
@@ -793,7 +795,7 @@ String shownText(ModelReply reply) => switch (reply) {
         calls++;
       case SaidByUser() ||
           SaidByAgent() ||
-          ModelCallRefused() ||
+          ModelCallEndedUnanswered() ||
           FetchEnded() ||
           ReplyEnded() ||
           SummaryByAgent() ||
@@ -820,7 +822,7 @@ SaidByUser? unansweredTurn(List<TrajectoryEvent> history) {
         return event;
       case SaidByUser() ||
           SaidByAgent() ||
-          ModelCallRefused() ||
+          ModelCallEndedUnanswered() ||
           FetchEnded() ||
           ReplyEnded() ||
           SummaryByAgent() ||
@@ -865,7 +867,7 @@ bool actionsSettled(
       if (event
           case SaidByAgent(:final proposed) ||
               SummaryByAgent(:final proposed) ||
-              ModelCallRefused(:final proposed) ||
+              ModelCallEndedUnanswered(:final proposed) ||
               FetchEnded(:final proposed) ||
               ReplyEnded(:final proposed))
         proposed,

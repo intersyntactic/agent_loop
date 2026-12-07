@@ -138,8 +138,8 @@ final _callsListDocuments = [_call('toolu_1', 'list_documents')];
 
 const _threeFiles = ToolRan('3 files');
 
-ModelCallRefused _refused(String seed, String call) =>
-    ModelCallRefused(hash: _id(seed), proposed: _id(call));
+ModelCallEndedUnanswered _unanswered(String seed, String call) =>
+    ModelCallEndedUnanswered(hash: _id(seed), proposed: _id(call));
 
 /// [step]'s model call, its reply calling list_documents, and the fetch
 /// that ran for it.
@@ -228,12 +228,12 @@ void main() {
       );
     });
 
-    test('a refused call has ended too', () {
+    test('a call that ended unanswered has ended too', () {
       expect(
         actionsSettled([
           _user('u1'),
           _proposed('p1', 0),
-          _refused('r1', 'p1'),
+          _unanswered('r1', 'p1'),
         ], latestOwn: ProposedForTheModelCall.at(0)),
         isTrue,
       );
