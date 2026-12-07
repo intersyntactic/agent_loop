@@ -13,15 +13,21 @@ import 'package:is_model_vocabulary/is_model_vocabulary.dart' show ModelUsage;
 
 /// The action of a reply saying [text], such as the model's answer or why
 /// its call was refused, footered as [replyFooter] says [turnAndStep] and
-/// [usage]. Blank [text] is said as [emptyReplyNotice], so a turn never
-/// ends in silence. Done with how many messages were posted; [Failed] when
-/// the airlock refuses it or it doesn't post.
+/// [usage], and opened by [notice] when there is one. Blank [text] is said
+/// as [emptyReplyNotice], so a turn never ends in silence. Done with how
+/// many messages were posted; [Failed] when the airlock refuses it or it
+/// doesn't post.
 Action<int> replyAction({
   required String text,
   required ModelUsage? usage,
   required ({int turn, int step})? turnAndStep,
+  String? notice,
 }) {
-  final said = ReplyText.parse(text) ?? emptyReplyNotice;
+  final body = ReplyText.parse(text) ?? emptyReplyNotice;
+  final said = notice == null
+      ? body
+      // body isn't blank, so neither is the join: it always parses.
+      : ReplyText.parse('$notice\n\n${body.value}')!;
   final footer = replyFooter(turnAndStep: turnAndStep, usage: usage);
   return Program.replyToOwnConversation.runOrFail(
     ReplyContent(

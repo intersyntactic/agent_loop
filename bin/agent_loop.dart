@@ -166,6 +166,7 @@ Future<Never> _run(_Options options) async {
       text: text,
       usage: usage,
       turnAndStep: turnAndStep,
+      notice: noticeOfPreviousReply(history),
     );
     stdout.writeln('agent_loop: proposing the $what at step $step');
     final sent = await runToEnd(
