@@ -255,12 +255,12 @@ void main() {
     });
 
     test('a reply a summary was asked for is never over the line again, '
-        'even when that summary was refused', () {
+        'even when that summary call ended unanswered', () {
       final history = [
         ..._answeredOverTheLine(),
         _asked('k1', 1, 'a1'),
         _summaryCall('p1', 1),
-        ModelCallRefused(hash: _id('x1'), proposed: _id('p1')),
+        ModelCallEndedUnanswered(hash: _id('x1'), proposed: _id('p1')),
       ];
 
       expect(replyOverTheLine(history, 200), isNull);
@@ -320,12 +320,12 @@ void main() {
       expect(owed(history), _answerOwed('u2'));
     });
 
-    test('a refused summary is not asked for again', () {
+    test('a summary call that ended unanswered is not asked for again', () {
       final history = [
         ..._answeredOverTheLine(),
         _asked('k1', 1, 'a1'),
         _summaryCall('p1', 1),
-        ModelCallRefused(hash: _id('x1'), proposed: _id('p1')),
+        ModelCallEndedUnanswered(hash: _id('x1'), proposed: _id('p1')),
       ];
 
       expect(owed(history), isNull);

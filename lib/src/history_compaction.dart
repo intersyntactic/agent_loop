@@ -90,9 +90,9 @@ const summaryInstruction =
 /// What the model is shown of [history]: everything, until a summary has
 /// come back; after that, the latest finished summary in place of every
 /// event it covers, then the events after its boundary. Summary calls' own
-/// markers, proposals and replies are never part of the conversation (a
-/// refused one shows nothing anyway), so
-/// they are left out either way. A summary whose boundary [history] does
+/// markers, proposals and replies are never part of the conversation (one
+/// that ended unanswered shows nothing anyway), so they are left out either
+/// way. A summary whose boundary [history] does
 /// not hold is passed over rather than trusted to drop what it cannot
 /// place.
 List<TrajectoryEvent> requestWindow(List<TrajectoryEvent> history) {
@@ -115,7 +115,7 @@ bool _isSummaryCall(TrajectoryEvent event) => switch (event) {
   ActionProposed(program: ProposedProgram.askTheModelForASummary) => true,
   SaidByUser() ||
   SaidByAgent() ||
-  ModelCallRefused() ||
+  ModelCallEndedUnanswered() ||
   FetchEnded() ||
   ReplyEnded() ||
   ActionProposed() ||
