@@ -27,6 +27,7 @@ import 'package:is_airlock_api/is_airlock_api.dart'
         ProposedForAnIntent,
         ProposedForTheModelCall,
         ProposedForTheReply,
+        Program,
         ReadFile,
         ReadFileBytes,
         ReplyToOwnConversation,
@@ -185,6 +186,33 @@ final class SummaryByAgent extends TrajectoryEvent {
   final ObjectId upTo;
 }
 
+/// How far a reply this loop proposed got, as the airlock's outcome for it
+/// says.
+enum ReplyArrival {
+  /// It ran: every message was posted.
+  inFull,
+
+  /// It stopped partway, or its outcome doesn't read: some of it may have
+  /// been posted, and some not.
+  maybePartway,
+
+  /// Nothing ran: nothing was posted.
+  notSent,
+}
+
+/// The airlock's outcome for a reply this loop proposed, [proposed]: how
+/// far it got.
+final class ReplyEnded extends TrajectoryEvent {
+  const ReplyEnded({
+    required super.hash,
+    required this.proposed,
+    required this.arrival,
+  });
+
+  final ObjectId proposed;
+  final ReplyArrival arrival;
+}
+
 /// A [HistorySummaryAsked] marker, read back off the loop's own chain.
 final class SummaryAsked extends TrajectoryEvent {
   const SummaryAsked({required super.hash, required this.asked});
@@ -198,6 +226,7 @@ enum ProposedProgram {
   askTheModel,
   askTheModelForASummary,
   fetchFromWeb,
+  reply,
   other,
 }
 
@@ -284,6 +313,7 @@ Stream<TrajectoryFeedItem> followTrajectoryHistory(
   // answer.
   final modelCalls = <EntryId, ObjectId?>{};
   final fetches = <EntryId>{};
+  final replies = <EntryId>{};
   // Each summary marker's step, to the last event it summarizes.
   final summariesAsked = <int, ObjectId>{};
   return reader.subscribe(kinds: _historyKinds).expand((item) {
@@ -307,12 +337,12 @@ Stream<TrajectoryFeedItem> followTrajectoryHistory(
             ProposedProgram.askTheModelForASummary,
           AskTheModel() => ProposedProgram.askTheModel,
           FetchFromWeb() => ProposedProgram.fetchFromWeb,
+          ReplyToOwnConversation() => ProposedProgram.reply,
           ReadFile() ||
           ReadFileBytes() ||
           WriteFile() ||
           Executable() ||
-          MakeWebRequests() ||
-          ReplyToOwnConversation() => ProposedProgram.other,
+          MakeWebRequests() => ProposedProgram.other,
         };
         switch (proposed) {
           case ProposedProgram.askTheModel ||
@@ -320,6 +350,8 @@ Stream<TrajectoryFeedItem> followTrajectoryHistory(
             modelCalls[id] = upTo;
           case ProposedProgram.fetchFromWeb:
             fetches.add(id);
+          case ProposedProgram.reply:
+            replies.add(id);
           case ProposedProgram.other:
         }
         return [
@@ -334,6 +366,14 @@ Stream<TrajectoryFeedItem> followTrajectoryHistory(
         :final result,
       )) {
         return [FetchEnded(hash: entry.id, proposed: proposed, result: result)];
+      }
+      if (_replyEndIn(entry.body, replies) case (
+        :final proposed,
+        :final arrival,
+      )) {
+        return [
+          ReplyEnded(hash: entry.id, proposed: proposed, arrival: arrival),
+        ];
       }
       return switch (_modelCallEndIn(entry.body, modelCalls)) {
         null => const [],
@@ -467,6 +507,43 @@ TrajectoryStarted _startedWith(ObjectId hash, JsonObject makeup) {
   );
 }
 
+/// The end of one of [replies] in [body], an outcome entry's: the reply it
+/// answers, and how far it got. Null for an outcome of anything else.
+({ObjectId proposed, ReplyArrival arrival})? _replyEndIn(
+  List<int> body,
+  Set<EntryId> replies,
+) {
+  final outcome = readOutcomeOfProposedAction(_text(body));
+  if (outcome == null || !replies.contains(outcome.proposed)) return null;
+  final ReplyArrival arrival;
+  try {
+    arrival = switch (Program.replyToOwnConversation.outcomeFromJson(
+      outcome.result,
+    )) {
+      Ran() => ReplyArrival.inFull,
+      StoppedPartway() => ReplyArrival.maybePartway,
+      NothingRan() => ReplyArrival.notSent,
+    };
+  } on FormatException {
+    return (
+      proposed: ObjectId.parse(outcome.proposed.hex)!,
+      arrival: ReplyArrival.maybePartway,
+    );
+  }
+  return (proposed: ObjectId.parse(outcome.proposed.hex)!, arrival: arrival);
+}
+
+/// What the next reply opens with, from how the latest reply in [history]
+/// got on: null when it arrived in full or there is none. A fixed sentence,
+/// never the airlock's reason, which goes only to the logbook.
+String? noticeOfPreviousReply(List<TrajectoryEvent> history) =>
+    switch (history.whereType<ReplyEnded>().lastOrNull?.arrival) {
+      null || ReplyArrival.inFull => null,
+      ReplyArrival.maybePartway =>
+        '⚠️ My previous message may not have arrived in full.',
+      ReplyArrival.notSent => "⚠️ My previous message wasn't sent.",
+    };
+
 /// [result] read as a fetch's outcome, or null when it doesn't decode.
 Outcome<WebResponse>? _decodedFetch(Object? result) {
   try {
@@ -549,6 +626,7 @@ List<ModelTurn> trajectoryInput(
         SaidByAgent() ||
         ModelCallRefused() ||
         FetchEnded() ||
+        ReplyEnded() ||
         SummaryAsked() ||
         TrajectoryStarted() => const [],
       },
@@ -576,6 +654,7 @@ Set<ObjectId> _fetchesSentInAnEarlierTurn(List<TrajectoryEvent> history) {
       case SaidByUser() ||
           SaidByAgent() ||
           ModelCallRefused() ||
+          ReplyEnded() ||
           SummaryByAgent() ||
           SummaryAsked() ||
           ActionProposed() ||
@@ -686,6 +765,7 @@ String shownText(ModelReply reply) => switch (reply) {
           SaidByAgent() ||
           ModelCallRefused() ||
           FetchEnded() ||
+          ReplyEnded() ||
           SummaryByAgent() ||
           SummaryAsked() ||
           ActionProposed():
@@ -715,6 +795,7 @@ String shownText(ModelReply reply) => switch (reply) {
           SaidByAgent() ||
           ModelCallRefused() ||
           FetchEnded() ||
+          ReplyEnded() ||
           SummaryByAgent() ||
           SummaryAsked() ||
           ActionProposed() ||
@@ -741,6 +822,7 @@ SaidByUser? unansweredTurn(List<TrajectoryEvent> history) {
           SaidByAgent() ||
           ModelCallRefused() ||
           FetchEnded() ||
+          ReplyEnded() ||
           SummaryByAgent() ||
           SummaryAsked() ||
           ActionProposed() ||
@@ -773,7 +855,8 @@ bool actionsSettled(
       if (event case ActionProposed(
         program: ProposedProgram.askTheModel ||
             ProposedProgram.askTheModelForASummary ||
-            ProposedProgram.fetchFromWeb,
+            ProposedProgram.fetchFromWeb ||
+            ProposedProgram.reply,
       ))
         event,
   ];
@@ -783,7 +866,8 @@ bool actionsSettled(
           case SaidByAgent(:final proposed) ||
               SummaryByAgent(:final proposed) ||
               ModelCallRefused(:final proposed) ||
-              FetchEnded(:final proposed))
+              FetchEnded(:final proposed) ||
+              ReplyEnded(:final proposed))
         proposed,
   };
   return (latestOwn == null ||

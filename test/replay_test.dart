@@ -74,7 +74,17 @@ ActionProposed _proposed(
   place: model
       ? ProposedForTheModelCall.at(step)
       : ProposedForTheReply.at(step, action),
-  program: model ? ProposedProgram.askTheModel : ProposedProgram.other,
+  program: model ? ProposedProgram.askTheModel : ProposedProgram.reply,
+);
+
+/// The reply proposed as [reply] ended, getting as far as [arrival].
+ReplyEnded _replied(
+  String reply, [
+  ReplyArrival arrival = ReplyArrival.inFull,
+]) => ReplyEnded(
+  hash: _id('end of $reply'),
+  proposed: _id(reply),
+  arrival: arrival,
 );
 
 /// A tool's fetch for the [call]th call of [step]'s reply.
@@ -267,6 +277,24 @@ void main() {
       );
     });
 
+    test('a reply with no end is not settled, so the next answer waits to '
+        'learn how it got on', () {
+      final history = [
+        _user('u1'),
+        _proposed('p1', 0),
+        _agent('a1', 'p1'),
+        _proposed('r1', 0, model: false),
+        _user('u2'),
+      ];
+      final latest = ProposedForTheReply.at(0, 0);
+
+      expect(actionsSettled(history, latestOwn: latest), isFalse);
+      expect(
+        actionsSettled([...history, _replied('r1')], latestOwn: latest),
+        isTrue,
+      );
+    });
+
     test('a loop that has asked nothing is settled', () {
       expect(actionsSettled([_user('u1')], latestOwn: null), isTrue);
     });
@@ -376,6 +404,7 @@ void main() {
       final told = [
         ...history,
         _proposed('notice', maxModelCallsPerMessage - 1, model: false),
+        _replied('notice'),
       ];
       expect(stepOwed(told, tools: _tools, latestOwn: lastPlace(told)), isNull);
       // A new message starts a fresh count.
@@ -386,6 +415,52 @@ void main() {
           latestOwn: lastPlace(told),
         ),
         isA<ModelCallOwed>(),
+      );
+    });
+  });
+
+  group('noticeOfPreviousReply', () {
+    List<TrajectoryEvent> after(List<ReplyArrival> arrivals) => [
+      _user('u1'),
+      for (final (i, arrival) in arrivals.indexed) ...[
+        _proposed('r$i', i, model: false),
+        _replied('r$i', arrival),
+      ],
+    ];
+
+    test('none before any reply, or after one that arrived in full', () {
+      expect(noticeOfPreviousReply([_user('u1')]), isNull);
+      expect(noticeOfPreviousReply(after([ReplyArrival.inFull])), isNull);
+    });
+
+    test('a reply that stopped partway, or whose outcome did not read, may '
+        'not have arrived in full', () {
+      expect(
+        noticeOfPreviousReply(after([ReplyArrival.maybePartway])),
+        '⚠️ My previous message may not have arrived in full.',
+      );
+    });
+
+    test('a reply where nothing ran was not sent', () {
+      expect(
+        noticeOfPreviousReply(after([ReplyArrival.notSent])),
+        "⚠️ My previous message wasn't sent.",
+      );
+    });
+
+    test('only the latest reply counts: one that arrived after a failed one '
+        'clears the notice', () {
+      expect(
+        noticeOfPreviousReply(
+          after([ReplyArrival.notSent, ReplyArrival.inFull]),
+        ),
+        isNull,
+      );
+      expect(
+        noticeOfPreviousReply(
+          after([ReplyArrival.inFull, ReplyArrival.maybePartway]),
+        ),
+        isNotNull,
       );
     });
   });

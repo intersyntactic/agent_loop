@@ -16,6 +16,7 @@ import 'package:is_airlock_api/is_airlock_api.dart'
         ModelRequestEntryId,
         ProposedForTheModelCall,
         Program,
+        Result,
         outcomeOfProposedActionKind,
         outcomeOfProposedActionToJson;
 import 'package:is_outcome_vocabulary/is_outcome_vocabulary.dart'
@@ -38,6 +39,7 @@ import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show
         AddressInExternalSystem,
         ConversationKind,
+        PostedMessage,
         RepliesUnderWebAddress,
         SourceMessageId,
         UserSaid;
@@ -679,6 +681,7 @@ void main() {
               'summary "${reply.text}" '
                   'up to ${upTo == ranHash ? 'ran' : '?'}',
             FetchEnded() ||
+            ReplyEnded() ||
             SaidByUser() ||
             TrajectoryStarted() => '${e.runtimeType}',
           },
@@ -723,6 +726,99 @@ void main() {
         'text': 'half an\n\n(This reply was cut off before it finished.)',
       },
     ]);
+  });
+
+  test('a reply\'s outcome comes back as how far it got: in full, maybe '
+      'partway (stopped, or unreadable), or not sent', () async {
+    final rootResult = await rawWriter.write(
+      Kind.usersAssignedToTrajectory,
+      Uint8List.fromList(
+        '{"trajectory":"${trajectoryUnderTest.hex}",'
+                '"mission":"${ObjectId.of(Uint8List.fromList('m'.codeUnits)).hex}",'
+                '"loopUser":"$uid","suit":"1002"}'
+            .codeUnits,
+      ),
+    );
+    final chain = TrajectoryChain(
+      writer: LogbookWriter('${tmp.path}/logbook.sock'),
+      tip: (rootResult as client.Written).entry,
+    );
+    final returned = StreamController<ReturnedResult>();
+    final link = TrajectoryProposalLink(
+      chain: chain,
+      returned: returned.stream,
+    );
+    final outcomeKind = Kind.parse(outcomeOfProposedActionKind)!;
+
+    // Proposes a reply at [step] through the loop's real link, then writes
+    // [result] as the airlock's outcome for it. Returns the live loop's
+    // own wait for that outcome.
+    Future<Result<int>> reply(int step, Object? result) async {
+      final before = chain.tip;
+      final done = runToEnd(
+        replyAction(text: 'hi', usage: null, turnAndStep: null),
+        ProposesAtNextPlace.forTheReply(link, step: step),
+      );
+      while (chain.tip == before) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      final proposed = EntryId.parse(chain.tip!.hex)!;
+      final body = jsonEncode(outcomeOfProposedActionToJson(proposed, result));
+      final written = await rawWriter.write(
+        outcomeKind,
+        Uint8List.fromList(utf8.encode(body)),
+      );
+      returned.add((
+        proposed: proposed,
+        resultEntry: EntryId.parse((written as client.Written).entry.hex)!,
+        body: body,
+      ));
+      return done;
+    }
+
+    final asJson = Program.replyToOwnConversation.outcomeToJson;
+    await reply(0, asJson(const Ran<List<PostedMessage>>([])));
+    await reply(
+      1,
+      asJson(
+        const StoppedPartway<List<PostedMessage>>(
+          why: 'the second message failed',
+          done: null,
+        ),
+      ),
+    );
+    await reply(2, asJson(const NothingRan('no driver for the endpoint')));
+    // The live loop's own wait can't read it either, and throws; only a
+    // replay reads it, as a reply that may not have arrived.
+    await expectLater(reply(3, {'unreadable': true}), throwsFormatException);
+
+    final items = <TrajectoryFeedItem>[];
+    final sub = followTrajectoryHistory(
+      reader,
+      trajectory: trajectoryUnderTest,
+    ).listen(items.add);
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    await sub.cancel();
+    await returned.close();
+    final events = items.whereType<TrajectoryEvent>().toList();
+
+    expect([
+      for (final e in events.whereType<ActionProposed>()) e.program,
+    ], List.filled(4, ProposedProgram.reply));
+    expect(
+      [for (final e in events.whereType<ReplyEnded>()) e.arrival],
+      [
+        ReplyArrival.inFull,
+        ReplyArrival.maybePartway,
+        ReplyArrival.notSent,
+        ReplyArrival.maybePartway,
+      ],
+    );
+    expect(
+      [for (final e in events.whereType<ReplyEnded>()) e.proposed],
+      [for (final e in events.whereType<ActionProposed>()) e.hash],
+    );
+    expect(noticeOfPreviousReply(events), contains('may not have arrived'));
   });
 
   test('a tool\'s fetch is proposed as the tool says, at the step\'s one '
@@ -824,6 +920,7 @@ void main() {
             FetchEnded(result: ToolRefused(:final why)) => 'refused: $why',
             SaidByAgent() ||
             ModelCallRefused() ||
+            ReplyEnded() ||
             SummaryByAgent() ||
             SummaryAsked() ||
             SaidByUser() ||

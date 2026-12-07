@@ -117,6 +117,7 @@ bool _isSummaryCall(TrajectoryEvent event) => switch (event) {
   SaidByAgent() ||
   ModelCallRefused() ||
   FetchEnded() ||
+  ReplyEnded() ||
   ActionProposed() ||
   TrajectoryStarted() => false,
 };

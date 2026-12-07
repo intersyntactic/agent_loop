@@ -155,6 +155,44 @@ void main() {
       );
     });
 
+    test('a notice opens the text, a blank line before it, and leaves the '
+        'footer alone; a blank answer still says why', () async {
+      final link = _FakeLink([(_) => _posted(1), (_) => _posted(1)]);
+      const notice = '⚠️ My previous message wasn\'t sent.';
+
+      for (final text in ['hi', ' ']) {
+        await runToEnd(
+          replyAction(
+            text: text,
+            usage: null,
+            turnAndStep: (turn: 0, step: 0),
+            notice: notice,
+          ),
+          ProposesAtNextPlace.forTheReply(link, step: 0),
+        );
+      }
+
+      expect(
+        [
+          for (final p in link.proposals)
+            switch (p.reach) {
+              RepliesToOwnConversation(:final content) => content,
+              final other => throw StateError('not a reply: $other'),
+            },
+        ],
+        [
+          ReplyContent(
+            text: ReplyText.parse('$notice\n\nhi')!,
+            footer: ReplyText.parse('1.1'),
+          ),
+          ReplyContent(
+            text: ReplyText.parse('$notice\n\n${emptyReplyNotice.value}')!,
+            footer: ReplyText.parse('1.1'),
+          ),
+        ],
+      );
+    });
+
     test('blank text is said as the empty-answer notice, so a turn never '
         'ends in silence', () async {
       final link = _FakeLink([(_) => _posted(1)]);
