@@ -10,6 +10,7 @@ import 'package:is_logbook_client/is_logbook_client.dart'
         ReadUnreachable,
         ReadUnreadableEntry,
         Unreadable;
+import 'package:is_shapes/is_shapes.dart' show EntryId;
 import 'package:test/test.dart';
 
 void main() {
@@ -52,6 +53,13 @@ void main() {
     "a write after another writer moved the loop's chain": (
       LogbookWriteRefused('not the tip', tip: tip),
       LoopExit.software,
+    ),
+    "an outcome of the loop's own proposal that does not read": (
+      OutcomeUnreadable(
+        EntryId.parse('cd' * 32)!,
+        const FormatException('kind is not one of ran, nothingRan'),
+      ),
+      LoopExit.tempFail,
     ),
     'an unreadable history': (
       const FormatException('not a turn envelope'),

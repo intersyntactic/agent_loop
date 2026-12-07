@@ -17,6 +17,7 @@ import 'package:is_logbook_client/is_logbook_client.dart'
         ReadUnreadableEntry;
 
 import 'logbook_writer.dart';
+import 'proposes_at_next_place.dart' show OutcomeUnreadable;
 import 'trajectory_chain.dart' show NoTrajectoryAssigned;
 
 /// One way the loop's process ends, and the exit code it ends with.
@@ -34,7 +35,9 @@ enum LoopExit {
   software(70),
 
   /// A logbook write whose fate is unknown: a restart reads the chain's
-  /// tip again and carries on from what landed.
+  /// tip again and carries on from what landed. Or an outcome of the
+  /// loop's own proposal that doesn't read: a restart's replay reads it as
+  /// that action having ended, and carries on.
   tempFail(75),
 
   /// The logbook refused what this loop user sent: its permissions are
@@ -59,7 +62,7 @@ enum LoopExit {
       // every replay meets it again until a person repairs it.
       ReadUnreadableEntry() || ReadBroken() => software,
     },
-    LogbookWriteUncertain() => tempFail,
+    LogbookWriteUncertain() || OutcomeUnreadable() => tempFail,
     // A tip named means another writer moved this loop's own chain: two
     // loops on one trajectory, not a permission.
     LogbookWriteRefused(tip: _?) => software,

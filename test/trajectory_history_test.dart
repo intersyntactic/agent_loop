@@ -788,9 +788,12 @@ void main() {
       ),
     );
     await reply(2, asJson(const NothingRan('no driver for the endpoint')));
-    // The live loop's own wait can't read it either, and throws; only a
-    // replay reads it, as a reply that may not have arrived.
-    await expectLater(reply(3, {'unreadable': true}), throwsFormatException);
+    // The live loop's own wait can't read it either, and ends so it is
+    // restarted; its replay reads it as a reply that may not have arrived.
+    await expectLater(
+      reply(3, {'unreadable': true}),
+      throwsA(isA<OutcomeUnreadable>()),
+    );
 
     final items = <TrajectoryFeedItem>[];
     final sub = followTrajectoryHistory(

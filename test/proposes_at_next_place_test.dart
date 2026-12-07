@@ -68,18 +68,29 @@ Result<List<String>> _writeAll(
 };
 
 void main() {
-  test('an answer that is no outcome ends the call', () async {
+  test('an outcome naming the proposal that does not read ends the call as '
+      'OutcomeUnreadable, naming it', () async {
+    EntryId? asked;
     final link = _FakeLink()
-      ..answer = (_, proposed) => jsonEncode({
-        'proposed': proposed.hex,
-        'result': {'kind': 'maybe'},
-      });
+      ..answer = (_, proposed) {
+        asked = proposed;
+        return jsonEncode({
+          'proposed': proposed.hex,
+          'result': {'kind': 'maybe'},
+        });
+      };
     await expectLater(
       runToEnd(
         _writeAll(['a.dart']),
         ProposesAtNextPlace.forIntent(link, step: 0, intent: 0),
       ),
-      throwsFormatException,
+      // Checked as it throws: [asked] is set only once the proposal is made.
+      throwsA(
+        predicate<OutcomeUnreadable>(
+          (e) => asked != null && e.proposed == asked,
+          'an OutcomeUnreadable naming the proposal',
+        ),
+      ),
     );
   });
 
