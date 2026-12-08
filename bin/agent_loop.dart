@@ -66,6 +66,8 @@ import 'package:is_airlock_api/is_airlock_api.dart'
         WebFetch;
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_logbook_client/is_logbook_client.dart' show LogbookReader;
+import 'package:is_outcome_vocabulary/is_outcome_vocabulary.dart'
+    show NothingRan, Ran, StoppedPartway;
 import 'package:is_pool_user_vocabulary/is_pool_user_vocabulary.dart'
     show LoopUser;
 import 'package:is_shapes/is_shapes.dart' show EntryId;
@@ -299,8 +301,8 @@ Future<Never> _run(_Options options) async {
     }
   }
 
-  // Proposes [fetch], [tool]'s action, at [place]. Every outcome ends it
-  // as Done; what the model hears of it is read from history.
+  // Proposes [fetch], [tool]'s action, at [place], and logs how it ended.
+  // What the model hears of the outcome is read from history.
   Future<void> runTool(
     ProposedForAnIntent place,
     OneActionTool tool,
@@ -309,9 +311,21 @@ Future<Never> _run(_Options options) async {
     final ProposedForAnIntent(:step, :intent) = place;
     latestOwn = place;
     stdout.writeln('agent_loop: running tool ${tool.name} at $place');
-    await Program.fetch
-        .run(fetch, then: (_) => const Done(()))
-        .next(ProposesAtNextPlace.forIntent(link, step: step, intent: intent));
+    final outcome = await ProposesAtNextPlace.forIntent(
+      link,
+      step: step,
+      intent: intent,
+    ).propose(Program.fetch, fetch);
+    switch (outcome) {
+      case Ran():
+        stdout.writeln('agent_loop: tool ${tool.name} ran at $place');
+      case NothingRan(:final why):
+        stderr.writeln('agent_loop: tool ${tool.name} refused at $place: $why');
+      case StoppedPartway(:final why):
+        stderr.writeln(
+          'agent_loop: tool ${tool.name} stopped partway at $place: $why',
+        );
+    }
   }
 
   // Does whatever the history owes now, if anything.
