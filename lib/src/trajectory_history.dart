@@ -150,11 +150,17 @@ final class SaidByAgent extends TrajectoryEvent {
 
 /// The airlock's outcome for a model call this loop proposed, [proposed],
 /// when it brought back no reply: the model did not run, stopped partway,
-/// or the outcome does not read. The call has ended, with nothing said.
+/// or the outcome does not read. The call has ended, with nothing said,
+/// because [why].
 final class ModelCallEndedUnanswered extends TrajectoryEvent {
-  const ModelCallEndedUnanswered({required super.hash, required this.proposed});
+  const ModelCallEndedUnanswered({
+    required super.hash,
+    required this.proposed,
+    required this.why,
+  });
 
   final ObjectId proposed;
+  final String why;
 }
 
 /// The airlock's outcome for a tool's fetch this loop proposed, [proposed],
@@ -378,10 +384,10 @@ Stream<TrajectoryFeedItem> followTrajectoryHistory(
       }
       return switch (_modelCallEndIn(entry.body, modelCalls)) {
         null => const [],
-        (:final proposed, reply: final reply?, upTo: null) => [
+        (:final proposed, outcome: Ran(output: final reply), upTo: null) => [
           SaidByAgent(hash: entry.id, proposed: proposed, reply: reply),
         ],
-        (:final proposed, reply: final reply?, :final upTo?) => [
+        (:final proposed, outcome: Ran(output: final reply), :final upTo?) => [
           SummaryByAgent(
             hash: entry.id,
             proposed: proposed,
@@ -389,8 +395,16 @@ Stream<TrajectoryFeedItem> followTrajectoryHistory(
             upTo: upTo,
           ),
         ],
-        (:final proposed, reply: null, upTo: _) => [
-          ModelCallEndedUnanswered(hash: entry.id, proposed: proposed),
+        (:final proposed, :final outcome, upTo: _) => [
+          ModelCallEndedUnanswered(
+            hash: entry.id,
+            proposed: proposed,
+            why: switch (outcome) {
+              NothingRan(:final why) => why,
+              StoppedPartway(:final why) => 'stopped partway: $why',
+              Ran() || null => "its outcome couldn't be read",
+            },
+          ),
         ],
       };
     }
@@ -471,10 +485,8 @@ TrajectoryStarted _startedWith(ObjectId hash, JsonObject makeup) {
 /// the last event the call summarizes, null for an answer. Null for an
 /// outcome of anything else. An outcome whose result does not decode ends
 /// its call too, with no reply.
-({ObjectId proposed, ModelReply? reply, ObjectId? upTo})? _modelCallEndIn(
-  List<int> body,
-  Map<EntryId, ObjectId?> modelCalls,
-) {
+({ObjectId proposed, Outcome<ModelReply>? outcome, ObjectId? upTo})?
+_modelCallEndIn(List<int> body, Map<EntryId, ObjectId?> modelCalls) {
   final outcome = readOutcomeOfProposedAction(_text(body));
   if (outcome == null || !modelCalls.containsKey(outcome.proposed)) {
     return null;
@@ -484,14 +496,11 @@ TrajectoryStarted _startedWith(ObjectId hash, JsonObject makeup) {
   try {
     return (
       proposed: proposed,
-      reply: switch (Program.askTheModel.outcomeFromJson(outcome.result)) {
-        Ran(:final output) => output,
-        NothingRan() || StoppedPartway() => null,
-      },
+      outcome: Program.askTheModel.outcomeFromJson(outcome.result),
       upTo: upTo,
     );
   } on FormatException {
-    return (proposed: proposed, reply: null, upTo: upTo);
+    return (proposed: proposed, outcome: null, upTo: upTo);
   }
 }
 
@@ -953,18 +962,44 @@ StepOwed? _conversationStepOwed(
       }
     }
   }
+  if (call != null &&
+      call.program == ProposedProgram.askTheModel &&
+      !_repliedAt(history, call.place.step)) {
+    final step = call.place.step;
+    final turnAndStep = turnAndStepOfNextCall(
+      history.sublist(0, history.indexOf(call)),
+    );
+    if (reply != null && calls == null) {
+      return ReplyOwed(step: step, reply: reply, turnAndStep: turnAndStep);
+    }
+    if (history
+            .whereType<ModelCallEndedUnanswered>()
+            .where((e) => e.proposed == call.hash)
+            .firstOrNull
+        case final ended?) {
+      return FailureNoticeOwed(
+        step: step,
+        why: ended.why,
+        turnAndStep: turnAndStep,
+      );
+    }
+  }
   if (unansweredTurn(history) case final message?) {
     return ModelCallOwed(after: message.hash);
   }
   if (call == null || reply == null || calls == null) return null;
   if (spent) {
-    final replied = history.whereType<ActionProposed>().any(
-      (e) => e.place is ProposedForTheReply && e.place.step == call.place.step,
-    );
-    return replied ? null : ModelCallsSpent(step: call.place.step);
+    return _repliedAt(history, call.place.step)
+        ? null
+        : ModelCallsSpent(step: call.place.step);
   }
   return ModelCallOwed(after: reply.hash);
 }
+
+/// Whether this loop has proposed [step]'s reply in [history].
+bool _repliedAt(List<TrajectoryEvent> history, int step) => history
+    .whereType<ActionProposed>()
+    .any((e) => e.place is ProposedForTheReply && e.place.step == step);
 
 /// How many model calls this loop has proposed since the latest message
 /// that starts a turn.
@@ -996,6 +1031,36 @@ final class ToolActionOwed extends StepOwed {
 
   final ProposedForAnIntent place;
   final OneActionTool tool;
+}
+
+/// Say [reply], the model's final or cut-off reply at [step], as [step]'s
+/// reply: the model answered, and its answer hasn't been proposed yet.
+/// [turnAndStep] is where the call sat in the conversation.
+final class ReplyOwed extends StepOwed {
+  const ReplyOwed({
+    required this.step,
+    required this.reply,
+    required this.turnAndStep,
+  });
+
+  final int step;
+  final SaidByAgent reply;
+  final ({int turn, int step})? turnAndStep;
+}
+
+/// Say that [step]'s model call ended unanswered, because [why], as
+/// [step]'s reply: no notice has been proposed yet. [turnAndStep] is where
+/// the call sat in the conversation.
+final class FailureNoticeOwed extends StepOwed {
+  const FailureNoticeOwed({
+    required this.step,
+    required this.why,
+    required this.turnAndStep,
+  });
+
+  final int step;
+  final String why;
+  final ({int turn, int step})? turnAndStep;
 }
 
 /// The latest message has caused [maxModelCallsPerMessage] model calls, and

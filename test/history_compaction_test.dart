@@ -260,7 +260,11 @@ void main() {
         ..._answeredOverTheLine(),
         _asked('k1', 1, 'a1'),
         _summaryCall('p1', 1),
-        ModelCallEndedUnanswered(hash: _id('x1'), proposed: _id('p1')),
+        ModelCallEndedUnanswered(
+          hash: _id('x1'),
+          proposed: _id('p1'),
+          why: 'rate limited',
+        ),
       ];
 
       expect(replyOverTheLine(history, 200), isNull);
@@ -325,7 +329,11 @@ void main() {
         ..._answeredOverTheLine(),
         _asked('k1', 1, 'a1'),
         _summaryCall('p1', 1),
-        ModelCallEndedUnanswered(hash: _id('x1'), proposed: _id('p1')),
+        ModelCallEndedUnanswered(
+          hash: _id('x1'),
+          proposed: _id('p1'),
+          why: 'rate limited',
+        ),
       ];
 
       expect(owed(history), isNull);
