@@ -16,9 +16,6 @@ import 'package:is_model_vocabulary/is_model_vocabulary.dart'
         ToolCall,
         ToolCallId,
         ToolInput;
-import 'package:is_sign_in_vocabulary/is_sign_in_vocabulary.dart' show SignIn;
-import 'package:is_web_address_vocabulary/is_web_address_vocabulary.dart'
-    show Origin, WebPath;
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_model_vocabulary/is_model_vocabulary.dart'
     show
@@ -28,15 +25,14 @@ import 'package:is_model_vocabulary/is_model_vocabulary.dart'
         ModelTurn,
         ToolAnswered,
         ToolFailed,
-        ToolName,
         ToolRan,
         ToolRefused,
         ToolResult,
         UserSaid;
 import 'package:is_shapes/is_shapes.dart' show ActorId;
-import 'package:is_tool_definition_vocabulary/is_tool_definition_vocabulary.dart'
-    show Fetch, Input, OneActionTool;
 import 'package:test/test.dart';
+
+import 'given_tool.dart';
 
 /// [turn] as one line, so a request's turns read as a list.
 String _show(ModelTurn turn) => switch (turn) {
@@ -119,17 +115,9 @@ ToolCall _call(String id, String name) => ToolCall(
   input: ToolInput.parse('{}')!,
 );
 
-final _graph = Origin.parse('https://graph.microsoft.com')!;
-
-final _listDocuments = OneActionTool.of(
-  name: ToolName.of('list_documents'),
+final _listDocuments = givenTool(
+  'list_documents',
   description: 'Lists the channel folder. Returns the first page only.',
-  input: Input.none,
-  action: Fetch(
-    _graph,
-    WebPath.parse('/v1.0/drives/b!xyz/items/01F/children')!,
-    SignIn.parse('enspyr-test')!,
-  ),
 );
 
 final _tools = {_listDocuments.name: _listDocuments};

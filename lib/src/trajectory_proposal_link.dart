@@ -101,7 +101,7 @@ final class TrajectoryProposalLink implements ProposesActionsThroughTheLogbook {
       _resultEntries.remove(place);
 
   @override
-  Future<EntryId> writeProposal<I, O>(
+  Future<EntryId> writeProposal<I, O extends Object>(
     Program<I, O> program,
     I input, {
     required PlaceInTrajectory at,

@@ -12,6 +12,7 @@ import 'package:is_airlock_api/is_airlock_api.dart'
         ProposedForTheReply,
         ProposesActions,
         readOutcomeOfProposedAction;
+import 'package:checked_json/checked_json.dart' show JsonValue;
 import 'package:is_outcome_vocabulary/is_outcome_vocabulary.dart' show Outcome;
 import 'package:is_shapes/is_shapes.dart' show EntryId;
 
@@ -22,7 +23,7 @@ abstract interface class ProposesActionsThroughTheLogbook {
   /// chain, and gives the id the logbook gave it: the hash of the whole
   /// entry as the logbook keeps it, never of the proposal alone. The body is
   /// built here from the same [at], so it can't name another place.
-  Future<EntryId> writeProposal<I, O>(
+  Future<EntryId> writeProposal<I, O extends Object>(
     Program<I, O> program,
     I input, {
     required PlaceInTrajectory at,
@@ -77,7 +78,10 @@ final class ProposesAtNextPlace implements ProposesActions {
   /// ends the call: whether the action reached the world is then not known
   /// here, and the airlock's entries in the logbook say.
   @override
-  Future<Outcome<O>> propose<I, O>(Program<I, O> program, I input) async {
+  Future<Outcome<O>> propose<I, O extends Object>(
+    Program<I, O> program,
+    I input,
+  ) async {
     final place =
         _placeOf(_proposed++) ??
         (throw StateError(
@@ -102,10 +106,10 @@ final class ProposesAtNextPlace implements ProposesActions {
 
 /// [result], the outcome the airlock wrote for [proposed], read as
 /// [program]'s; throws [OutcomeUnreadable] when it doesn't read.
-Outcome<O> _decoded<I, O>(
+Outcome<O> _decoded<I, O extends Object>(
   Program<I, O> program,
   EntryId proposed,
-  Object? result,
+  JsonValue result,
 ) {
   try {
     return program.outcomeFromJson(result);

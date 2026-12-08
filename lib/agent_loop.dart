@@ -25,7 +25,6 @@ export 'src/logbook_writer.dart';
 export 'src/loop_exit.dart';
 export 'src/proposes_at_next_place.dart';
 export 'src/reply.dart';
-export 'src/tool_action.dart';
 export 'src/tool_calls.dart';
 export 'src/trajectory_chain.dart';
 export 'src/trajectory_history.dart';

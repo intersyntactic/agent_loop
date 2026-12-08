@@ -17,6 +17,7 @@ import 'package:is_airlock_api/is_airlock_api.dart'
         ProposedForTheModelCall,
         Program,
         Result,
+        WebFetch,
         outcomeOfProposedActionToJson;
 import 'package:is_outcome_vocabulary/is_outcome_vocabulary.dart'
     show Outcome, NothingRan, Ran, StoppedPartway;
@@ -24,6 +25,7 @@ import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart'
     show EventKey;
 import 'package:is_web_request_vocabulary/is_web_request_vocabulary.dart'
     show
+        BodyToKeep,
         SuccessfulResponse,
         TextBody,
         UnsuccessfulResponse,
@@ -49,7 +51,6 @@ import 'package:is_model_vocabulary/is_model_vocabulary.dart'
         ModelName,
         ModelSignInName,
         ToolFailed,
-        ToolName,
         ToolRan,
         ToolRefused;
 import 'package:checked_json/checked_json.dart' show JsonObject;
@@ -64,8 +65,6 @@ import 'package:is_logbook_client/is_logbook_client.dart' show LogbookReader;
 import 'package:is_logbook_client/is_logbook_client.dart' as client;
 import 'package:is_shapes/is_shapes.dart'
     show ActorId, DecidedBy, EntryId, TrajectoryId;
-import 'package:is_tool_definition_vocabulary/is_tool_definition_vocabulary.dart'
-    show Fetch, Input, OneActionTool;
 import 'package:test/test.dart';
 
 import 'fake_airlock.dart';
@@ -822,8 +821,8 @@ void main() {
     expect(noticeOfPreviousReply(events), contains('may not have arrived'));
   });
 
-  test('a tool\'s fetch is proposed as the tool says, at the step\'s one '
-      'intent, and its outcome comes back as what the model is shown', () async {
+  test('a fetch proposed at the step\'s one intent has its outcome come back '
+      'as what the model is shown', () async {
     final rootResult = await rawWriter.write(
       Kind.usersAssignedToTrajectory,
       Uint8List.fromList(
@@ -843,22 +842,22 @@ void main() {
       chain: chain,
       returned: returned.stream,
     );
-    final tool = OneActionTool.of(
-      name: ToolName.of('list_documents'),
-      description: 'Lists the channel folder.',
-      input: Input.none,
-      action: Fetch(
+    final fetch = Program.fetch.run(
+      WebFetch(
         Origin.parse('https://graph.microsoft.com')!,
-        WebPath.parse('/v1.0/drives/b!xyz/items/01F/children')!,
-        SignIn.parse('enspyr-test')!,
+        path: WebPath.parse('/v1.0/drives/b!xyz/items/01F/children')!,
+        signIn: SignIn.parse('enspyr-test')!,
+        keep: BodyToKeep.text,
       ),
+      then: (_) => const Done(()),
     );
 
-    // Runs the tool at [step]'s intent, answering as the airlock would.
+    // Proposes the fetch at [step]'s intent, answering as the airlock would.
     Future<String> run(int step, Outcome<WebResponse> outcome) async {
       final before = chain.tip;
-      final done = toolAction(tool)
-          .next(ProposesAtNextPlace.forIntent(link, step: step, intent: 0));
+      final done = fetch.next(
+        ProposesAtNextPlace.forIntent(link, step: step, intent: 0),
+      );
       while (chain.tip == before) {
         await Future<void>.delayed(const Duration(milliseconds: 10));
       }
