@@ -953,7 +953,12 @@ StepOwed? _conversationStepOwed(
             .firstOrNull;
   final calls = reply == null ? null : _callsIn(reply.reply);
   final spent = _modelCallsSinceMessage(history) >= maxModelCallsPerMessage;
-  if (call != null && calls != null && !spent) {
+  // A step whose reply was proposed is over: its calls are never run, even
+  // once a later message resets the count of model calls.
+  if (call != null &&
+      calls != null &&
+      !spent &&
+      !_repliedAt(history, call.place.step)) {
     for (final (i, toolCall) in calls.indexed) {
       if (toolCalled(toolCall, tools) case CallRuns(
         :final tool,

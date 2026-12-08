@@ -462,6 +462,29 @@ void main() {
         isA<ModelCallOwed>(),
       );
     });
+
+    test('the calls of a step stopped for its spent model calls never run, '
+        'even after a new message starts a fresh count', () {
+      const last = maxModelCallsPerMessage - 1;
+      final told = [
+        _user('u1'),
+        for (var step = 0; step < last; step++) ..._fetchedOnce(step),
+        _proposed('p$last', last),
+        _agent('a$last', 'p$last', calls: _callsListDocuments),
+        _proposed('notice', last, model: false),
+        _replied('notice'),
+        _user('u2'),
+      ];
+
+      expect(
+        stepOwed(
+          told,
+          tools: _tools,
+          latestOwn: ProposedForTheReply.at(last, 0),
+        ),
+        isA<ModelCallOwed>(),
+      );
+    });
   });
 
   group('noticeOfPreviousReply', () {

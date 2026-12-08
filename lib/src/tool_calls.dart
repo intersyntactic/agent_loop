@@ -60,8 +60,9 @@ Map<ToolName, OneActionTool> runnableTools(
 };
 
 /// [tools] as the model is shown them: name, description and input schema
-/// only. A tool's action, such as the address it fetches and who it goes
-/// as, is a person's choice and never reaches the model.
+/// only. A tool's action, the expression that works out the address it
+/// fetches and who it goes as, is a person's choice: the model only fills
+/// in the call's fields the expression reads, and is never shown it.
 List<OfferedTool> offeredTools(Iterable<OneActionTool> tools) => [
   for (final tool in tools) tool.offered,
 ];
