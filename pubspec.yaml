@@ -9,7 +9,7 @@ repository: https://github.com/intersyntactic/agent_loop
 publish_to: none
 
 environment:
-  sdk: ^3.13.0
+  sdk: ^3.14.0
 
 dependencies:
   checked_json: ^0.6.0

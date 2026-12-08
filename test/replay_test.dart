@@ -30,6 +30,8 @@ import 'package:is_model_vocabulary/is_model_vocabulary.dart'
         ToolResult,
         UserSaid;
 import 'package:is_shapes/is_shapes.dart' show ActorId;
+import 'package:is_web_address_vocabulary/is_web_address_vocabulary.dart'
+    show WebPath;
 import 'package:test/test.dart';
 
 import 'given_tool.dart';
@@ -311,7 +313,12 @@ void main() {
         step,
         isA<ToolActionOwed>()
             .having((s) => s.place, 'place', ProposedForAnIntent.at(0, 0, 0))
-            .having((s) => s.tool, 'tool', same(_listDocuments)),
+            .having((s) => s.tool, 'tool', same(_listDocuments))
+            .having(
+              (s) => s.fetch.path,
+              'fetch path',
+              WebPath.parse(listChannelFolder['path']!),
+            ),
       );
     });
 

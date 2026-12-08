@@ -206,9 +206,8 @@ void main() {
         isA<CallCannotRun>().having(
           (c) => c.result.text,
           'text',
-          startsWith(
-            "list_documents's proposal couldn't be worked out from the call: ",
-          ),
+          "list_documents's proposal couldn't be worked out from the call: "
+              'Lower can only be used on Text',
         ),
       );
     });

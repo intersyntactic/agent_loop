@@ -299,8 +299,8 @@ Future<Never> _run(_Options options) async {
     }
   }
 
-  // Proposes [fetch], [tool]'s action, at [place]; its outcome arrives in
-  // history.
+  // Proposes [fetch], [tool]'s action, at [place]. Every outcome ends it
+  // as Done; what the model hears of it is read from history.
   Future<void> runTool(
     ProposedForAnIntent place,
     OneActionTool tool,
