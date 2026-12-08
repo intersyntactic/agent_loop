@@ -26,8 +26,12 @@
 ///
 /// The model is offered the tools among those the trajectory was admitted
 /// with that the loop can run ([runnableTools]), inside the request
-/// ([offeredTools]); it logs the rest once it has caught up. What to do
-/// next is always read from the history ([stepOwed]).
+/// ([offeredTools]); it logs the rest once it has caught up. A reply that
+/// calls tools ends its step with each call's fetch, worked out by TEL from
+/// the call ([toolCalled]), one at a time, each at its own intent; the next
+/// step asks the model again with every call's result. What to do next is
+/// always read from the history ([stepOwed]), so a restarted loop picks up
+/// its calls where it left off.
 ///
 /// When a final reply leaves less than `--compact-margin` tokens of the
 /// model's context window, the loop asks the model for a summary as a step
@@ -55,9 +59,11 @@ import 'package:is_airlock_api/is_airlock_api.dart'
         ModelRequestEntryId,
         PlaceInTrajectory,
         Program,
+        ProposedForAnIntent,
         ProposedForTheModelCall,
         ProposedForTheReply,
-        Result;
+        Result,
+        WebFetch;
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_logbook_client/is_logbook_client.dart' show LogbookReader;
 import 'package:is_pool_user_vocabulary/is_pool_user_vocabulary.dart'
@@ -293,6 +299,21 @@ Future<Never> _run(_Options options) async {
     }
   }
 
+  // Proposes [fetch], [tool]'s action, at [place]; its outcome arrives in
+  // history.
+  Future<void> runTool(
+    ProposedForAnIntent place,
+    OneActionTool tool,
+    WebFetch fetch,
+  ) async {
+    final ProposedForAnIntent(:step, :intent) = place;
+    latestOwn = place;
+    stdout.writeln('agent_loop: running tool ${tool.name} at $place');
+    await Program.fetch
+        .run(fetch, then: (_) => const Done(()))
+        .next(ProposesAtNextPlace.forIntent(link, step: step, intent: intent));
+  }
+
   // Does whatever the history owes now, if anything.
   Future<void> doOwed() async {
     switch (stepOwed(
@@ -320,10 +341,8 @@ Future<Never> _run(_Options options) async {
           'failure notice',
           turnAndStep: turnAndStep,
         );
-      case ToolActionOwed(:final tool):
-        // stepOwed owes a tool's action only for one in tools(), and
-        // runnableTools gives none.
-        throw StateError('owed ${tool.name}, which this loop cannot run');
+      case ToolActionOwed(:final place, :final tool, :final fetch):
+        await runTool(place, tool, fetch);
       case ModelCallsSpent(:final step):
         await sayBack(
           step,

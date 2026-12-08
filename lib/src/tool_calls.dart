@@ -35,15 +35,29 @@ import 'package:is_model_vocabulary/is_model_vocabulary.dart'
         ToolResult,
         WellFormedName;
 
+import 'package:is_airlock_api/is_airlock_api.dart'
+    show
+        NotAProgramWithInput,
+        Program,
+        ProgramWithInput,
+        ReadOfProgramWithInput,
+        WebFetch;
 import 'package:is_tool_definition_vocabulary/is_tool_definition_vocabulary.dart'
-    show OneActionTool;
+    show AirlockProgramName, OneActionTool;
+import 'package:is_tool_expression_language/is_tool_expression_language.dart'
+    show evaluate;
 
-/// The tools among [given] this loop runs, keyed by name: none. A given
-/// tool's proposal is a TEL expression over the call's fields, and this
-/// loop has no TEL evaluator to work it out with.
+final _fetch = AirlockProgramName.parse(Program.fetch.name)!;
+
+/// The tools among [given] this loop runs, keyed by name: those that
+/// propose a fetch, the one program whose outcome this loop knows how to
+/// tell the model ([fetchResult]).
 Map<ToolName, OneActionTool> runnableTools(
   Map<ToolName, OneActionTool> given,
-) => const {};
+) => {
+  for (final MapEntry(:key, :value) in given.entries)
+    if (value.program == _fetch) key: value,
+};
 
 /// [tools] as the model is shown them: name, description and input schema
 /// only. A tool's action, such as the address it fetches and who it goes
@@ -57,11 +71,16 @@ sealed class CallToTool {
   const CallToTool();
 }
 
-/// The call names [tool], and its input reads as the tool's input.
+/// The call names [tool], its input reads as the tool's input, and the
+/// tool's expression, worked out from that input, is [fetch].
 final class CallRuns extends CallToTool {
-  const CallRuns(this.tool);
+  const CallRuns(this.tool, {required this.fetch});
 
   final OneActionTool tool;
+
+  /// What the call proposes, read by the airlock's own reader of a
+  /// proposal, so the loop proposes only what the airlock can read.
+  final WebFetch fetch;
 }
 
 /// The call can't run, and [result] tells the model why: nothing ran, but
@@ -73,8 +92,11 @@ final class CallCannotRun extends CallToTool {
 }
 
 /// The tool among [tools], keyed by name, that [call] names, with its input
-/// read by the tool's own [OneActionTool.input]. A name that was never
-/// offered, well formed or not, can't run.
+/// read by the tool's own [OneActionTool.input] and its proposal worked
+/// out by TEL. A name that was never offered, well formed or not, can't
+/// run; nor can a call whose proposal TEL refuses, or that the airlock's
+/// reader wouldn't read as a fetch. Every step is pure, so a replay comes
+/// to the same answer without anything written for it.
 CallToTool toolCalled(ToolCall call, Map<ToolName, OneActionTool> tools) {
   final tool = switch (call.name) {
     WellFormedName(:final name) => tools[name],
@@ -85,13 +107,52 @@ CallToTool toolCalled(ToolCall call, Map<ToolName, OneActionTool> tools) {
       ToolFailed('no tool named ${jsonEncode(call.name.asSent)}'),
     );
   }
+  final Object? proposed;
   try {
-    tool.input.read(call.input.object);
-    return CallRuns(tool);
+    proposed = evaluate(
+      tool.programInput,
+      arguments: tool.argumentsFor(call.input.object),
+    ).toJson();
   } on JsonFieldException catch (e) {
     return CallCannotRun(ToolFailed("${tool.name}'s input: ${e.message}"));
+  } on FormatException catch (e) {
+    // TEL 0.1.0 refuses by throwing one of these three; any other throw is
+    // a bug in TEL and propagates.
+    return _refusedByTel(tool, e.message);
+    // ignore: avoid_catching_errors, TEL 0.1.0 refuses a missing argument or an oversized result with ArgumentError.
+  } on ArgumentError catch (e) {
+    return _refusedByTel(tool, '${e.message}');
+  } on Exception catch (e) {
+    return _refusedByTel(tool, '$e');
   }
+  return switch (_readAsTheAirlockWould(tool.program, proposed)) {
+    ProgramWithInput<WebFetch, WebResponse>(:final input) => CallRuns(
+      tool,
+      fetch: input,
+    ),
+    NotAProgramWithInput(:final why) => CallCannotRun(
+      ToolFailed("${tool.name}'s proposal isn't one the airlock reads: $why"),
+    ),
+    ProgramWithInput() => CallCannotRun(
+      ToolFailed(
+        '${tool.name} proposes ${tool.program}, which this loop '
+        "doesn't run",
+      ),
+    ),
+  };
 }
+
+ReadOfProgramWithInput _readAsTheAirlockWould(
+  AirlockProgramName program,
+  Object? input,
+) => ProgramWithInput.read(program.value, input);
+
+CallCannotRun _refusedByTel(OneActionTool tool, String why) => CallCannotRun(
+  ToolFailed(
+    "${tool.name}'s proposal couldn't be worked "
+    'out from the call: $why',
+  ),
+);
 
 /// What the model hears about a fetch whose outcome is [outcome], or null
 /// when the outcome couldn't be read.

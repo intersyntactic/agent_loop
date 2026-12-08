@@ -11,6 +11,7 @@ import 'package:is_outcome_vocabulary/is_outcome_vocabulary.dart'
 import 'package:is_web_request_vocabulary/is_web_request_vocabulary.dart'
     show
         BodyNotJson,
+        BodyToKeep,
         BytesBody,
         HopRefused,
         NoHop,
@@ -25,11 +26,15 @@ import 'package:is_web_request_vocabulary/is_web_request_vocabulary.dart'
 import 'package:is_model_vocabulary/is_model_vocabulary.dart'
     show CalledToolName, ToolCall, ToolCallId, ToolInput;
 import 'package:is_web_address_vocabulary/is_web_address_vocabulary.dart'
-    show Origin;
+    show Origin, WebPath;
 import 'package:is_model_vocabulary/is_model_vocabulary.dart'
     show ToolFailed, ToolName, ToolRan, ToolRefused, ToolResult;
+import 'package:is_airlock_api/is_airlock_api.dart' show WebFetch;
+import 'package:is_sign_in_vocabulary/is_sign_in_vocabulary.dart' show SignIn;
 import 'package:is_tool_definition_vocabulary/is_tool_definition_vocabulary.dart'
-    show Input, OneActionTool;
+    show Expression, Input, OneActionTool;
+import 'package:is_tool_expression_vocabulary/is_tool_expression_vocabulary.dart'
+    show parseDecoded;
 import 'package:test/test.dart';
 
 import 'given_tool.dart';
@@ -37,8 +42,23 @@ import 'response_statuses.dart';
 
 final _listDocuments = ToolName.of('list_documents');
 
-OneActionTool _tool(String name, {Input<Object?>? input}) =>
-    givenTool(name, input: input);
+OneActionTool _tool(
+  String name, {
+  Input<Object?>? input,
+  Expression? proposes,
+}) => givenTool(name, input: input, proposes: proposes);
+
+/// An input of one required string field, `folder`.
+final _folderInput = Input.parse(
+  JsonObject.of({
+    'type': 'object',
+    'properties': {
+      'folder': {'type': 'string'},
+    },
+    'required': ['folder'],
+    'additionalProperties': false,
+  }),
+)!;
 
 ToolCall _call(String name, {String input = '{}'}) => ToolCall(
   id: ToolCallId.parse('toolu_1')!,
@@ -47,11 +67,6 @@ ToolCall _call(String name, {String input = '{}'}) => ToolCall(
 );
 
 void main() {
-  test('runnableTools runs no given tool, having no TEL evaluator', () {
-    final tool = _tool('list_documents');
-    expect(runnableTools({tool.name: tool}), isEmpty);
-  });
-
   group('offeredTools', () {
     test('shows a tool by its name, description and input schema', () {
       final [offered] = offeredTools([_tool('list_documents')]);
@@ -115,6 +130,84 @@ void main() {
         ),
       );
     });
+
+    test("TEL works the call's fields into the fetch the airlock reads", () {
+      final byFolder = {
+        _listDocuments: _tool(
+          'list_documents',
+          input: _folderInput,
+          proposes: parseDecoded({
+            'recordOf': {
+              'entries': {
+                ...listChannelFolder,
+                'path': {
+                  'parameterReference': {'parameter': 'folder'},
+                },
+              },
+            },
+          }),
+        ),
+      };
+
+      expect(
+        toolCalled(
+          _call('list_documents', input: '{"folder":"/v1.0/me/drive"}'),
+          byFolder,
+        ),
+        isA<CallRuns>().having(
+          (c) => switch (c.fetch) {
+            WebFetch(:final origin, :final path, :final signIn, :final keep) =>
+              (origin, path, signIn, keep),
+          },
+          'fetch',
+          (
+            Origin.parse('https://graph.microsoft.com')!,
+            WebPath.parse('/v1.0/me/drive')!,
+            SignIn.parse('enspyr-test')!,
+            BodyToKeep.text,
+          ),
+        ),
+      );
+    });
+
+    test("a proposal the airlock wouldn't read fails, naming the tool", () {
+      final badPath = {
+        _listDocuments: _tool(
+          'list_documents',
+          input: _folderInput,
+          proposes: parseDecoded({
+            'recordOf': {
+              'entries': {
+                ...listChannelFolder,
+                'path': {
+                  'parameterReference': {'parameter': 'folder'},
+                },
+              },
+            },
+          }),
+        ),
+      };
+
+      expect(
+        toolCalled(
+          _call('list_documents', input: '{"folder":"not a path"}'),
+          badPath,
+        ),
+        isA<CallCannotRun>().having(
+          (c) => c.result.text,
+          'text',
+          startsWith("list_documents's proposal isn't one the airlock reads"),
+        ),
+      );
+    });
+  });
+
+  test('runnableTools keeps only tools that propose a fetch', () {
+    final fetches = _tool('list_documents');
+    final reads = givenTool('read_notes', program: 'read');
+    expect(runnableTools({fetches.name: fetches, reads.name: reads}).keys, [
+      fetches.name,
+    ]);
   });
 
   group('fetchResult', () {

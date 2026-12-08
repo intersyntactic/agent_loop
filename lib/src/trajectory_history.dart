@@ -31,6 +31,7 @@ import 'package:is_airlock_api/is_airlock_api.dart'
         ReadFile,
         ReadFileBytes,
         ReplyToOwnConversation,
+        WebFetch,
         WriteFile,
         outcomeOfProposedActionKind,
         readOutcomeOfProposedAction;
@@ -954,10 +955,13 @@ StepOwed? _conversationStepOwed(
   final spent = _modelCallsSinceMessage(history) >= maxModelCallsPerMessage;
   if (call != null && calls != null && !spent) {
     for (final (i, toolCall) in calls.indexed) {
-      if (toolCalled(toolCall, tools) case CallRuns(:final tool)) {
+      if (toolCalled(toolCall, tools) case CallRuns(
+        :final tool,
+        :final fetch,
+      )) {
         final place = _callPlace(call.place.step, i);
         if (_fetchAt(history, place) == null) {
-          return ToolActionOwed(place: place, tool: tool);
+          return ToolActionOwed(place: place, tool: tool, fetch: fetch);
         }
       }
     }
@@ -1025,12 +1029,18 @@ final class ModelCallOwed extends StepOwed {
   final ObjectId after;
 }
 
-/// Propose [tool]'s action at [place]: a call in the latest reply named it.
+/// Propose [tool]'s action, [fetch], at [place]: a call in the latest reply
+/// named it, and [fetch] is what its expression worked out to.
 final class ToolActionOwed extends StepOwed {
-  const ToolActionOwed({required this.place, required this.tool});
+  const ToolActionOwed({
+    required this.place,
+    required this.tool,
+    required this.fetch,
+  });
 
   final ProposedForAnIntent place;
   final OneActionTool tool;
+  final WebFetch fetch;
 }
 
 /// Say [reply], the model's final or cut-off reply at [step], as [step]'s
