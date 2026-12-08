@@ -317,10 +317,10 @@ packages:
     dependency: "direct main"
     description:
       name: is_tool_expression_language
-      sha256: "17b1d9829aef525760c44d6a87e39730ecebb8c60bb7c49f9dbefc6f55970823"
+      sha256: "91375985c4f019a379a99bf4ff9f8251fd9795e2941fdad5f45d928ef2fe241d"
       url: "https://pub.dev"
     source: hosted
-    version: "0.1.0"
+    version: "0.2.0"
   is_tool_expression_vocabulary:
     dependency: "direct main"
     description:

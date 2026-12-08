@@ -43,9 +43,9 @@ import 'package:is_airlock_api/is_airlock_api.dart'
         ReadOfProgramWithInput,
         WebFetch;
 import 'package:is_tool_definition_vocabulary/is_tool_definition_vocabulary.dart'
-    show AirlockProgramName, OneActionTool;
+    show AirlockProgramName, OneActionTool, ParameterName, Value;
 import 'package:is_tool_expression_language/is_tool_expression_language.dart'
-    show evaluate;
+    show Evaluated, Refused, evaluate;
 
 final _fetch = AirlockProgramName.parse(Program.fetch.name)!;
 
@@ -107,52 +107,46 @@ CallToTool toolCalled(ToolCall call, Map<ToolName, OneActionTool> tools) {
       ToolFailed('no tool named ${jsonEncode(call.name.asSent)}'),
     );
   }
-  final Object? proposed;
+  final Map<ParameterName, Value> arguments;
   try {
-    proposed = evaluate(
-      tool.programInput,
-      arguments: tool.argumentsFor(call.input.object),
-    ).toJson();
+    arguments = tool.argumentsFor(call.input.object);
   } on JsonFieldException catch (e) {
     return CallCannotRun(ToolFailed("${tool.name}'s input: ${e.message}"));
-  } on FormatException catch (e) {
-    // TEL 0.1.0 refuses by throwing one of these three; any other throw is
-    // a bug in TEL and propagates.
-    return _refusedByTel(tool, e.message);
-    // ignore: avoid_catching_errors, TEL 0.1.0 refuses a missing argument or an oversized result with ArgumentError.
-  } on ArgumentError catch (e) {
-    return _refusedByTel(tool, '${e.message}');
-  } on Exception catch (e) {
-    return _refusedByTel(tool, '$e');
   }
-  return switch (_readAsTheAirlockWould(tool.program, proposed)) {
-    ProgramWithInput<WebFetch, WebResponse>(:final input) => CallRuns(
-      tool,
-      fetch: input,
-    ),
-    NotAProgramWithInput(:final why) => CallCannotRun(
-      ToolFailed("${tool.name}'s proposal isn't one the airlock reads: $why"),
-    ),
-    ProgramWithInput() => CallCannotRun(
+  return switch (evaluate(tool.programInput, arguments: arguments)) {
+    Refused(:final reason) => CallCannotRun(
       ToolFailed(
-        '${tool.name} proposes ${tool.program}, which this loop '
-        "doesn't run",
+        "${tool.name}'s proposal couldn't be worked out from the call: "
+        '$reason',
       ),
     ),
+    Evaluated(:final value) => _asFetch(tool, value.toJson()),
   };
 }
+
+/// [proposed], what [tool]'s expression worked out to, read by the
+/// airlock's own reader: a [CallRuns] only when it reads as a fetch.
+CallToTool _asFetch(OneActionTool tool, Object? proposed) =>
+    switch (_readAsTheAirlockWould(tool.program, proposed)) {
+      ProgramWithInput<WebFetch, WebResponse>(:final input) => CallRuns(
+        tool,
+        fetch: input,
+      ),
+      NotAProgramWithInput(:final why) => CallCannotRun(
+        ToolFailed("${tool.name}'s proposal isn't one the airlock reads: $why"),
+      ),
+      ProgramWithInput() => CallCannotRun(
+        ToolFailed(
+          '${tool.name} proposes ${tool.program}, which this loop '
+          "doesn't run",
+        ),
+      ),
+    };
 
 ReadOfProgramWithInput _readAsTheAirlockWould(
   AirlockProgramName program,
   Object? input,
 ) => ProgramWithInput.read(program.value, input);
-
-CallCannotRun _refusedByTel(OneActionTool tool, String why) => CallCannotRun(
-  ToolFailed(
-    "${tool.name}'s proposal couldn't be worked "
-    'out from the call: $why',
-  ),
-);
 
 /// What the model hears about a fetch whose outcome is [outcome], or null
 /// when the outcome couldn't be read.

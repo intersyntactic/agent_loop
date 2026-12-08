@@ -170,6 +170,49 @@ void main() {
       );
     });
 
+    test('a proposal TEL refuses fails with its reason, naming the tool', () {
+      final lowersANumber = {
+        _listDocuments: _tool(
+          'list_documents',
+          input: Input.parse(
+            JsonObject.of({
+              'type': 'object',
+              'properties': {
+                'page': {'type': 'integer'},
+              },
+              'required': ['page'],
+              'additionalProperties': false,
+            }),
+          )!,
+          proposes: parseDecoded({
+            'recordOf': {
+              'entries': {
+                ...listChannelFolder,
+                'path': {
+                  'lower': {
+                    'text': {
+                      'parameterReference': {'parameter': 'page'},
+                    },
+                  },
+                },
+              },
+            },
+          }),
+        ),
+      };
+
+      expect(
+        toolCalled(_call('list_documents', input: '{"page":2}'), lowersANumber),
+        isA<CallCannotRun>().having(
+          (c) => c.result.text,
+          'text',
+          startsWith(
+            "list_documents's proposal couldn't be worked out from the call: ",
+          ),
+        ),
+      );
+    });
+
     test("a proposal the airlock wouldn't read fails, naming the tool", () {
       final badPath = {
         _listDocuments: _tool(
