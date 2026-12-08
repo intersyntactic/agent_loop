@@ -60,6 +60,8 @@ import 'package:is_airlock_api/is_airlock_api.dart'
         Result;
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_logbook_client/is_logbook_client.dart' show LogbookReader;
+import 'package:is_pool_user_vocabulary/is_pool_user_vocabulary.dart'
+    show LoopUser;
 import 'package:is_shapes/is_shapes.dart' show EntryId;
 import 'package:is_tool_definition_vocabulary/is_tool_definition_vocabulary.dart'
     show OneActionTool;
@@ -116,7 +118,8 @@ Future<void> main(List<String> args) async {
 /// Follows the trajectory and answers it until a feed ends or something
 /// fails: it never returns, only throws.
 Future<Never> _run(_Options options) async {
-  final loopUser = Process.runSync('id', ['-un']).stdout.toString().trim();
+  final name = Process.runSync('id', ['-un']).stdout.toString().trim();
+  final loopUser = LoopUser.parse(name) ?? (throw NotALoopUser(name));
   stdout.writeln(
     'agent_loop: ready loopUser=$loopUser '
     'read=${options.logbookRead} write=${options.logbookWrite}',

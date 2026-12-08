@@ -9,6 +9,8 @@ import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_logbook/is_logbook.dart';
 import 'package:is_logbook/service.dart';
 import 'package:is_logbook_format/is_logbook_format.dart' show Kind;
+import 'package:is_pool_user_vocabulary/is_pool_user_vocabulary.dart'
+    show LoopUser;
 import 'package:is_shapes/is_shapes.dart' show TrajectoryId;
 import 'package:is_logbook_client/is_logbook_client.dart'
     show CaughtUp, Entry, LogbookReader;
@@ -18,6 +20,8 @@ import 'package:test/test.dart';
 import 'loop_sender_table.dart';
 
 const _noteKind = KindTheLoopWrites.modelRequestPiece;
+
+final _root = LoopUser.parse('root')!;
 
 void main() {
   late Directory tmp;
@@ -31,27 +35,44 @@ void main() {
     Uint8List.fromList('trajectory-under-test'.codeUnits),
   ).hex;
 
-  setUp(() async {
+  // Starts a logbook in a fresh directory; with [oneUser], one whose table
+  // assigns every trajectory that user.
+  Future<void> startLogbook({String? oneUser}) async {
     tmp = Directory.systemTemp.createTempSync('agent_loop_trajectory_test_');
-    uid = Process.runSync('id', ['-u']).stdout.toString().trim();
     service = await LogbookService.start(
       Logbook.open(Directory('${tmp.path}/logbook')..createSync())!,
       loopSenderTable(
         uid,
         standIns: ['users-assigned-to-trajectory'],
         readsAlso: [_noteKind.wireName],
+        oneUser: oneUser,
       ),
       File('${tmp.path}/logbook.sock'),
       readSocket: File('${tmp.path}/logbook.read.sock'),
     );
     rawWriter = client.LogbookWriter('${tmp.path}/logbook.sock');
     reader = LogbookReader('${tmp.path}/logbook.read.sock');
-  });
+  }
 
-  tearDown(() async {
+  Future<void> stopLogbook() async {
     await service.close();
     tmp.deleteSync(recursive: true);
+  }
+
+  // An assignment names a loop user (`loop-<n>` or `root`), and the
+  // logbook must resolve it on this machine: only `root` exists on every
+  // box, and the logbook assigns it only on a one-user box.
+  Future<void> startOneUserLogbook() async {
+    await stopLogbook();
+    await startLogbook(oneUser: 'root');
+  }
+
+  setUp(() async {
+    uid = Process.runSync('id', ['-u']).stdout.toString().trim();
+    await startLogbook();
   });
+
+  tearDown(stopLogbook);
 
   Future<ObjectId> assign({
     required String trajectory,
@@ -95,29 +116,31 @@ void main() {
   }
 
   test('finds the latest assignment naming this loop user', () async {
+    await startOneUserLogbook();
     final root = await assign(
       trajectory: trajectoryUnderTest,
       mission: ObjectId.of(Uint8List.fromList('mission-a'.codeUnits)).hex,
-      loopUser: '1001',
-      suit: '1002',
+      loopUser: 'root',
+      suit: 'root',
     );
 
-    expect(await findTrajectoryRoot(reader, loopUser: '1001'), (
+    expect(await findTrajectoryRoot(reader, loopUser: _root), (
       root: root,
       trajectory: TrajectoryId.parse(trajectoryUnderTest),
     ));
   });
 
   test('refuses when no assignment names this loop user', () async {
+    await startOneUserLogbook();
     await assign(
       trajectory: trajectoryUnderTest,
       mission: ObjectId.of(Uint8List.fromList('mission-b'.codeUnits)).hex,
-      loopUser: '1001',
-      suit: '1002',
+      loopUser: 'root',
+      suit: 'root',
     );
 
     await expectLater(
-      findTrajectoryRoot(reader, loopUser: 'nobody'),
+      findTrajectoryRoot(reader, loopUser: LoopUser.parse('loop-2')!),
       throwsA(isA<NoTrajectoryAssigned>()),
     );
   });

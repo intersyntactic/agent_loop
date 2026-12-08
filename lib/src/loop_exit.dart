@@ -18,7 +18,7 @@ import 'package:is_logbook_client/is_logbook_client.dart'
 
 import 'logbook_writer.dart';
 import 'proposes_at_next_place.dart' show OutcomeUnreadable;
-import 'trajectory_chain.dart' show NoTrajectoryAssigned;
+import 'trajectory_chain.dart' show NoTrajectoryAssigned, NotALoopUser;
 
 /// One way the loop's process ends, and the exit code it ends with.
 enum LoopExit {
@@ -40,8 +40,8 @@ enum LoopExit {
   /// that action having ended, and carries on.
   tempFail(75),
 
-  /// The logbook refused what this loop user sent: its permissions are
-  /// wrong, and a restart is refused the same way.
+  /// The logbook refused what this loop user sent, or the process doesn't
+  /// run as a loop user at all: a restart fails the same way.
   config(78);
 
   const LoopExit(this.code);
@@ -66,7 +66,7 @@ enum LoopExit {
     // A tip named means another writer moved this loop's own chain: two
     // loops on one trajectory, not a permission.
     LogbookWriteRefused(tip: _?) => software,
-    LogbookWriteRefused() => config,
+    LogbookWriteRefused() || NotALoopUser() => config,
     _ => software,
   };
 }
