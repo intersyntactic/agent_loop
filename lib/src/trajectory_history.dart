@@ -941,10 +941,16 @@ StepOwed? _conversationStepOwed(
   List<TrajectoryEvent> history,
   Map<ToolName, OneActionTool> tools,
 ) {
-  final call = history
+  // The latest model step, unless a reply was proposed at it: a step whose
+  // reply was said is over and owes nothing more, so a later message that
+  // resets the count of model calls can't bring its calls back.
+  final latest = history
       .whereType<ActionProposed>()
       .where((e) => e.asksTheModel)
       .lastOrNull;
+  final call = latest != null && !_repliedAt(history, latest.place.step)
+      ? latest
+      : null;
   final reply = call == null
       ? null
       : history
@@ -953,12 +959,7 @@ StepOwed? _conversationStepOwed(
             .firstOrNull;
   final calls = reply == null ? null : _callsIn(reply.reply);
   final spent = _modelCallsSinceMessage(history) >= maxModelCallsPerMessage;
-  // A step whose reply was proposed is over: its calls are never run, even
-  // once a later message resets the count of model calls.
-  if (call != null &&
-      calls != null &&
-      !spent &&
-      !_repliedAt(history, call.place.step)) {
+  if (call != null && calls != null && !spent) {
     for (final (i, toolCall) in calls.indexed) {
       if (toolCalled(toolCall, tools) case CallRuns(
         :final tool,
@@ -971,9 +972,7 @@ StepOwed? _conversationStepOwed(
       }
     }
   }
-  if (call != null &&
-      call.program == ProposedProgram.askTheModel &&
-      !_repliedAt(history, call.place.step)) {
+  if (call != null && call.program == ProposedProgram.askTheModel) {
     final step = call.place.step;
     final turnAndStep = turnAndStepOfNextCall(
       history.sublist(0, history.indexOf(call)),
@@ -997,11 +996,7 @@ StepOwed? _conversationStepOwed(
     return ModelCallOwed(after: message.hash);
   }
   if (call == null || reply == null || calls == null) return null;
-  if (spent) {
-    return _repliedAt(history, call.place.step)
-        ? null
-        : ModelCallsSpent(step: call.place.step);
-  }
+  if (spent) return ModelCallsSpent(step: call.place.step);
   return ModelCallOwed(after: reply.hash);
 }
 
