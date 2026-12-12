@@ -49,7 +49,7 @@ final class _FakeLink implements ProposesActionsThroughTheLogbook {
   final proposals = <ActionProposedByAgentLoop>[];
 
   @override
-  Future<EntryId> writeProposal<I, O>(
+  Future<EntryId> writeProposal<I, O extends Object>(
     Program<I, O> program,
     I input, {
     required PlaceInTrajectory at,

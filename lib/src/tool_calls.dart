@@ -15,6 +15,7 @@ import 'package:is_outcome_vocabulary/is_outcome_vocabulary.dart'
     show NothingRan, Outcome, Ran, StoppedPartway;
 import 'package:is_web_request_vocabulary/is_web_request_vocabulary.dart'
     show
+        BodyNotKept,
         BytesBody,
         NoBody,
         RedirectNotFollowedResponse,
@@ -36,6 +37,13 @@ import 'package:is_model_vocabulary/is_model_vocabulary.dart'
 
 import 'package:is_tool_definition_vocabulary/is_tool_definition_vocabulary.dart'
     show OneActionTool;
+
+/// The tools among [given] this loop runs, keyed by name: none. A given
+/// tool's proposal is a TEL expression over the call's fields, and this
+/// loop has no TEL evaluator to work it out with.
+Map<ToolName, OneActionTool> runnableTools(
+  Map<ToolName, OneActionTool> given,
+) => const {};
 
 /// [tools] as the model is shown them: name, description and input schema
 /// only. A tool's action, such as the address it fetches and who it goes
@@ -110,6 +118,9 @@ ToolResult fetchResult(Outcome<WebResponse>? outcome) => switch (outcome) {
   Ran(output: SuccessfulResponse(body: TextBody(:final text))) => ToolRan(text),
   Ran(output: SuccessfulResponse(body: NoBody() || BytesBody())) =>
     const ToolFailed('the site answered with no text'),
+  Ran(output: SuccessfulResponse(body: BodyNotKept())) => const ToolFailed(
+    "the site's answer wasn't the shape this tool keeps",
+  ),
 };
 
 /// What the model hears about a call the loop never ran: nothing ran, but

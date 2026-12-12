@@ -4,7 +4,7 @@ description: >-
   to the logbook (RULINGS), and replies through the airlock, which chooses
   the sign-in, model and reply endpoint, so the loop knows no external
   system.
-version: 0.21.1
+version: 0.24.0
 repository: https://github.com/intersyntactic/agent_loop
 publish_to: none
 
@@ -12,28 +12,33 @@ environment:
   sdk: ^3.13.0
 
 dependencies:
-  checked_json: ^0.5.0
-  is_content_id: ^0.2.0
-  is_conversation_vocabulary: ^0.5.1
-  is_docking_station_api: ^0.21.0
-  is_logbook_client: ^0.10.0
-  is_logbook_format: ^0.3.0
-  is_shapes: ^0.7.1
-  is_airlock_api: ^0.32.0
-  is_flight_rules: ^0.21.0
-  is_model_vocabulary: ^0.6.0
-  is_outcome_vocabulary: ^0.2.0
-  is_program_request_vocabulary: ^0.3.0
-  is_sign_in_vocabulary: ^0.1.3
-  is_tool_definition_vocabulary: ^0.10.0
-  is_web_address_vocabulary: ^0.2.0
-  is_web_request_vocabulary: ^0.5.0
+  checked_json: ^0.6.0
+  is_content_id: ^0.2.1
+  is_conversation_vocabulary: ^0.9.0
+  is_docking_station_api: ^0.26.0
+  is_logbook_client: ^0.12.0
+  is_logbook_format: ^0.5.2
+  is_pool_user_vocabulary: ^0.2.0
+  is_shapes: ^0.8.0
+  is_airlock_api: ^0.39.0
+  is_flight_rules: ^0.24.0
+  is_model_vocabulary: ^0.7.0
+  is_outcome_vocabulary: ^0.3.0
+  is_program_request_vocabulary: ^0.4.0
+  is_sign_in_vocabulary: ^0.1.4
+  is_tool_definition_vocabulary: ^0.11.0
+  is_trajectory_runner_api: ^0.1.0
+  is_web_address_vocabulary: ^0.3.0
+  is_web_request_vocabulary: ^0.7.0
 
 dev_dependencies:
   # Tests start a real LogbookService; nothing outside test/ may import it.
-  is_logbook: ^0.8.2
-  is_file_request_vocabulary: ^0.5.0
+  is_logbook: ^0.12.0
+  # The model driver's version, which a test's take runs.
+  is_driver_version_check: ^0.5.0
+  is_file_request_vocabulary: ^0.6.0
   is_relative_path_vocabulary: ^0.2.1
-  is_relayed_event_vocabulary: ^0.2.0
+  is_relayed_event_vocabulary: ^0.6.0
+  is_tool_expression_vocabulary: ^0.2.1
   lints: ^6.1.0
   test: ^1.33.0

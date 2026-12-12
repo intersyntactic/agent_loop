@@ -10,41 +10,35 @@ import 'package:is_outcome_vocabulary/is_outcome_vocabulary.dart'
     show NothingRan, Outcome, Ran, StoppedPartway;
 import 'package:is_web_request_vocabulary/is_web_request_vocabulary.dart'
     show
+        BodyNotJson,
         BytesBody,
+        HopRefused,
+        NoHop,
         RedirectNotFollowed,
         RedirectNotFollowedResponse,
         SuccessfulResponse,
         TextBody,
         UnsuccessfulResponse,
         WebResponse,
-        WhyNotFollowed;
+        WhyHopRefused,
+        WhyNoHop;
 import 'package:is_model_vocabulary/is_model_vocabulary.dart'
     show CalledToolName, ToolCall, ToolCallId, ToolInput;
-import 'package:is_sign_in_vocabulary/is_sign_in_vocabulary.dart' show SignIn;
 import 'package:is_web_address_vocabulary/is_web_address_vocabulary.dart'
-    show Origin, WebPath;
+    show Origin;
 import 'package:is_model_vocabulary/is_model_vocabulary.dart'
     show ToolFailed, ToolName, ToolRan, ToolRefused, ToolResult;
 import 'package:is_tool_definition_vocabulary/is_tool_definition_vocabulary.dart'
-    show Fetch, Input, OneActionTool;
+    show Input, OneActionTool;
 import 'package:test/test.dart';
 
+import 'given_tool.dart';
 import 'response_statuses.dart';
-
-final _fetch = Fetch(
-  Origin.parse('https://graph.microsoft.com')!,
-  WebPath.parse('/v1.0/drives/b!xyz/items/01F/children')!,
-  SignIn.parse('enspyr-test')!,
-);
 
 final _listDocuments = ToolName.of('list_documents');
 
-OneActionTool _tool(String name, {Input<Object?>? input}) => OneActionTool.of(
-  name: ToolName.of(name),
-  description: 'Lists the channel folder.',
-  input: input ?? Input.none,
-  action: _fetch,
-);
+OneActionTool _tool(String name, {Input<Object?>? input}) =>
+    givenTool(name, input: input);
 
 ToolCall _call(String name, {String input = '{}'}) => ToolCall(
   id: ToolCallId.parse('toolu_1')!,
@@ -53,6 +47,11 @@ ToolCall _call(String name, {String input = '{}'}) => ToolCall(
 );
 
 void main() {
+  test('runnableTools runs no given tool, having no TEL evaluator', () {
+    final tool = _tool('list_documents');
+    expect(runnableTools({tool.name: tool}), isEmpty);
+  });
+
   group('offeredTools', () {
     test('shows a tool by its name, description and input schema', () {
       final [offered] = offeredTools([_tool('list_documents')]);
@@ -155,9 +154,9 @@ void main() {
         Ran(
           RedirectNotFollowedResponse(
             redirect(302),
-            RedirectNotFollowed(
-              WhyNotFollowed.otherOrigin,
-              to: Origin.parse('https://login.microsoftonline.com'),
+            HopRefused(
+              WhyHopRefused.otherOrigin,
+              to: Origin.parse('https://login.microsoftonline.com')!,
             ),
           ),
         ),
@@ -170,6 +169,10 @@ void main() {
       ),
       'a 2xx with no text': (
         Ran(SuccessfulResponse(successful(200), body: BytesBody(Uint8List(2)))),
+        isA<ToolFailed>(),
+      ),
+      'a 2xx whose body was not kept': (
+        Ran(SuccessfulResponse(successful(200), body: const BodyNotJson())),
         isA<ToolFailed>(),
       ),
       'an outcome that does not read': (null, isA<ToolFailed>()),
@@ -197,18 +200,14 @@ void main() {
 
     test('a redirect not followed sounds the same whatever the driver\'s '
         'reason, and never names where it pointed', () {
+      final internal = Origin.parse('https://internal-db.corp.example')!;
       final heard = {
-        for (final why in WhyNotFollowed.values)
+        for (final RedirectNotFollowed why in [
+          for (final why in WhyHopRefused.values) HopRefused(why, to: internal),
+          for (final why in WhyNoHop.values) NoHop(why),
+        ])
           switch (fetchResult(
-            Ran(
-              RedirectNotFollowedResponse(
-                redirect(302),
-                RedirectNotFollowed(
-                  why,
-                  to: Origin.parse('https://internal-db.corp.example')!,
-                ),
-              ),
-            ),
+            Ran(RedirectNotFollowedResponse(redirect(302), why)),
           )) {
             ToolFailed(:final text) => text,
             final other => fail('$why: heard $other, not a ToolFailed'),

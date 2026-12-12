@@ -36,8 +36,6 @@ void main() {
   late Directory tmp;
   late LogbookService service;
   late ObjectId root;
-  // Stands in for the assignment a chain starts from; nothing here reads it.
-  final rootKind = Kind.parse('test-root')!;
   final proposedKind = Kind.parse('action-proposed-by-agent-loop')!;
 
   setUp(() async {
@@ -45,12 +43,20 @@ void main() {
     final uid = Process.runSync('id', ['-u']).stdout.toString().trim();
     service = await LogbookService.start(
       Logbook.open(Directory('${tmp.path}/logbook')..createSync())!,
-      loopSenderTable(uid, standIns: ['test-root']),
+      loopSenderTable(uid, standIns: ['users-assigned-to-trajectory']),
       File('${tmp.path}/logbook.sock'),
       readSocket: File('${tmp.path}/logbook.read.sock'),
     );
+    // The loop only writes on a trajectory's chain, which an assignment
+    // starts; a chain no trajectory owns takes only what `extends:` allows.
     final written = await client.LogbookWriter('${tmp.path}/logbook.sock')
-        .write(rootKind, utf8.encode('root'));
+        .write(
+          Kind.usersAssignedToTrajectory,
+          utf8.encode(
+            '{"trajectory":"${'a1' * 32}","mission":"${'b1' * 32}",'
+            '"loopUser":"$uid","suit":"1002"}',
+          ),
+        );
     root = (written as client.Written).entry;
   });
 

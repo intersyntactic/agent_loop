@@ -44,7 +44,7 @@ import 'package:is_docking_station_api/is_docking_station_api.dart'
         decodeDecision;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show AddressInExternalSystem;
-import 'package:checked_json/checked_json.dart' show JsonObject;
+import 'package:checked_json/checked_json.dart' show JsonObject, JsonValue;
 import 'package:is_flight_rules/is_flight_rules.dart' show TrajectoryMakeup;
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_logbook_client/is_logbook_client.dart'
@@ -64,7 +64,7 @@ import 'package:is_model_vocabulary/is_model_vocabulary.dart'
 import 'package:is_outcome_vocabulary/is_outcome_vocabulary.dart'
     show NothingRan, Outcome, Ran, StoppedPartway;
 import 'package:is_web_request_vocabulary/is_web_request_vocabulary.dart'
-    show WebResponse, decodeWebResponse;
+    show WebResponse;
 import 'package:is_model_vocabulary/is_model_vocabulary.dart'
     show
         AgentCalledTools,
@@ -76,7 +76,7 @@ import 'package:is_model_vocabulary/is_model_vocabulary.dart'
         UserSaid;
 import 'package:is_shapes/is_shapes.dart' show ActorId, EntryId, TrajectoryId;
 import 'package:is_tool_definition_vocabulary/is_tool_definition_vocabulary.dart'
-    show OneActionTool;
+    show OneActionTool, ProposalCheck;
 
 import 'history_compaction.dart'
     show HistorySummaryAsked, replyOverTheLine, requestWindow;
@@ -449,12 +449,13 @@ Stream<TrajectoryFeedItem> followTrajectoryHistory(
 /// The admission [hash] started this trajectory with [makeup], read once,
 /// strictly, as [TrajectoryMakeup]. One that doesn't read stops the feed,
 /// as an admission that doesn't decode does: the loop can't say which
-/// tools its model is given.
+/// tools its model is given. Each given tool is read unchecked, since
+/// [runnableTools] decides which of them the loop runs.
 TrajectoryStarted _startedWith(ObjectId hash, JsonObject makeup) {
   try {
     return TrajectoryStarted(
       hash: hash,
-      makeup: TrajectoryMakeup.fromJson(makeup),
+      makeup: TrajectoryMakeup.fromJson(makeup, check: ProposalCheck.none),
     );
   } on FormatException catch (e) {
     throw FormatException(
@@ -483,7 +484,7 @@ TrajectoryStarted _startedWith(ObjectId hash, JsonObject makeup) {
   try {
     return (
       proposed: proposed,
-      reply: switch (Outcome.fromJson(outcome.result, ModelReply.fromJson)) {
+      reply: switch (Program.askTheModel.outcomeFromJson(outcome.result)) {
         Ran(:final output) => output,
         NothingRan() || StoppedPartway() => null,
       },
@@ -547,9 +548,9 @@ String? noticeOfPreviousReply(List<TrajectoryEvent> history) =>
     };
 
 /// [result] read as a fetch's outcome, or null when it doesn't decode.
-Outcome<WebResponse>? _decodedFetch(Object? result) {
+Outcome<WebResponse>? _decodedFetch(JsonValue result) {
   try {
-    return Outcome.fromJson(result, decodeWebResponse);
+    return Program.fetch.outcomeFromJson(result);
   } on FormatException {
     return null;
   }

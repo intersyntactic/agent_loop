@@ -4,14 +4,16 @@
 library;
 
 import 'dart:async';
-import 'dart:convert' show utf8;
 
-import 'package:checked_json/checked_json.dart' show JsonObject;
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_logbook_client/is_logbook_client.dart'
     show CaughtUp, Entry, LogbookReader;
 import 'package:is_logbook_format/is_logbook_format.dart' show Kind;
+import 'package:is_pool_user_vocabulary/is_pool_user_vocabulary.dart'
+    show LoopUser;
 import 'package:is_shapes/is_shapes.dart' show TrajectoryId;
+import 'package:is_trajectory_runner_api/is_trajectory_runner_api.dart'
+    show UsersAssignedToTrajectory;
 
 import 'kind_the_loop_writes.dart';
 import 'logbook_writer.dart';
@@ -94,10 +96,11 @@ final class TrajectoryChain {
 /// whichever trajectory it is assigned to at that moment. Throws
 /// [NoTrajectoryAssigned] if the backlog names no assignment for
 /// [loopUser] — a loop started before its assignment was written, not a
-/// bug, so a plain [Exception] rather than an [Error].
+/// bug, so a plain [Exception] rather than an [Error]. A body that isn't
+/// exactly an assignment is never this loop's own, so it is skipped.
 Future<({ObjectId root, TrajectoryId trajectory})> findTrajectoryRoot(
   LogbookReader reader, {
-  required String loopUser,
+  required LoopUser loopUser,
 }) async {
   ({ObjectId root, TrajectoryId trajectory})? found;
   final subscription = reader.subscribe(
@@ -106,7 +109,7 @@ Future<({ObjectId root, TrajectoryId trajectory})> findTrajectoryRoot(
   await for (final item in subscription) {
     switch (item) {
       case Entry(:final id, trajectory: final trajectory?, :final body)
-          when _loopUserOf(body) == loopUser:
+          when UsersAssignedToTrajectory.parse(body)?.loopUser == loopUser:
         found = (root: id, trajectory: trajectory);
       case Entry():
         continue;
@@ -121,22 +124,19 @@ Future<({ObjectId root, TrajectoryId trajectory})> findTrajectoryRoot(
 final class NoTrajectoryAssigned implements Exception {
   const NoTrajectoryAssigned(this.loopUser);
 
-  final String loopUser;
+  final LoopUser loopUser;
 
   @override
   String toString() => 'no trajectory assigned to $loopUser';
 }
 
-/// The `loopUser` field of a `users-assigned-to-trajectory` body, read
-/// directly: is_logbook's own `_UsersAssigned.parse` is private to that
-/// package, so this reads only the one field it needs, the same way the
-/// service's own sender table check does. Null for a body that isn't
-/// shaped as one (never this loop's own assignment, so skipped rather than
-/// thrown).
-String? _loopUserOf(List<int> body) {
-  try {
-    return JsonObject.decode(utf8.decode(body)).stringOrNull('loopUser');
-  } on FormatException {
-    return null;
-  }
+/// The process runs as [name], which is not a loop user (`loop-<n>` or
+/// `root`), so no assignment can name it.
+final class NotALoopUser implements Exception {
+  const NotALoopUser(this.name);
+
+  final String name;
+
+  @override
+  String toString() => '$name is not a loop user';
 }

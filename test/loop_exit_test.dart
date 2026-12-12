@@ -10,6 +10,8 @@ import 'package:is_logbook_client/is_logbook_client.dart'
         ReadUnreachable,
         ReadUnreadableEntry,
         Unreadable;
+import 'package:is_pool_user_vocabulary/is_pool_user_vocabulary.dart'
+    show LoopUser;
 import 'package:is_shapes/is_shapes.dart' show EntryId;
 import 'package:test/test.dart';
 
@@ -19,8 +21,12 @@ void main() {
   final cases = <String, (Object, LoopExit)>{
     'a feed that ended': (const FeedEnded('the history'), LoopExit.unavailable),
     'no trajectory assigned': (
-      const NoTrajectoryAssigned('loop-1'),
+      NoTrajectoryAssigned(LoopUser.parse('loop-1')!),
       LoopExit.unavailable,
+    ),
+    'a process user that is not a loop user': (
+      const NotALoopUser('nick'),
+      LoopExit.config,
     ),
     'an unreachable read socket': (
       const ReadUnreachable('socket: gone'),

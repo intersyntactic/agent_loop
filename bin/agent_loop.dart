@@ -24,12 +24,10 @@
 /// decides what to do. A refused reply is only logged: the way back to the
 /// person is what failed.
 ///
-/// The model is offered the tools the trajectory was admitted with, inside
-/// the request ([offeredTools]). A reply that calls tools ends its step
-/// with each call's action, one at a time, each call at its own intent
-/// ([toolAction]); the next step asks the model again with every call's
-/// result. What to do next is always read from the history ([stepOwed]),
-/// so a restarted loop picks up its calls where it left off.
+/// The model is offered the tools among those the trajectory was admitted
+/// with that the loop can run ([runnableTools]), inside the request
+/// ([offeredTools]); it logs the rest once it has caught up. What to do
+/// next is always read from the history ([stepOwed]).
 ///
 /// When a final reply leaves less than `--compact-margin` tokens of the
 /// model's context window, the loop asks the model for a summary as a step
@@ -57,12 +55,13 @@ import 'package:is_airlock_api/is_airlock_api.dart'
         ModelRequestEntryId,
         PlaceInTrajectory,
         Program,
-        ProposedForAnIntent,
         ProposedForTheModelCall,
         ProposedForTheReply,
         Result;
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_logbook_client/is_logbook_client.dart' show LogbookReader;
+import 'package:is_pool_user_vocabulary/is_pool_user_vocabulary.dart'
+    show LoopUser;
 import 'package:is_shapes/is_shapes.dart' show EntryId;
 import 'package:is_tool_definition_vocabulary/is_tool_definition_vocabulary.dart'
     show OneActionTool;
@@ -119,7 +118,8 @@ Future<void> main(List<String> args) async {
 /// Follows the trajectory and answers it until a feed ends or something
 /// fails: it never returns, only throws.
 Future<Never> _run(_Options options) async {
-  final loopUser = Process.runSync('id', ['-un']).stdout.toString().trim();
+  final name = Process.runSync('id', ['-un']).stdout.toString().trim();
+  final loopUser = LoopUser.parse(name) ?? (throw NotALoopUser(name));
   stdout.writeln(
     'agent_loop: ready loopUser=$loopUser '
     'read=${options.logbookRead} write=${options.logbookWrite}',
@@ -148,7 +148,7 @@ Future<Never> _run(_Options options) async {
   PlaceInTrajectory? latestOwn;
 
   Map<ToolName, OneActionTool> tools() =>
-      admittedMakeup(history).makeup?.givenTools ?? const {};
+      runnableTools(admittedMakeup(history).makeup?.givenTools ?? const {});
 
   // Says [text] back to whoever started the trajectory, as [step]'s reply,
   // footered with [turnAndStep] and with [usage] when the model call
@@ -197,7 +197,7 @@ Future<Never> _run(_Options options) async {
       );
       return;
     }
-    final given = makeup.givenTools;
+    final given = runnableTools(makeup.givenTools);
     final window = requestWindow(history);
     final request = ModelRequest(
       tools: offeredTools(given.values),
@@ -258,7 +258,7 @@ Future<Never> _run(_Options options) async {
   // leaves the window whole.
   Future<void> summarize(ObjectId upTo, int? markedStep) async {
     final makeup = admittedMakeup(history).makeup;
-    final given = makeup?.givenTools ?? const <ToolName, OneActionTool>{};
+    final given = runnableTools(makeup?.givenTools ?? const {});
     final summary = summaryRequest(history, upTo, tools: given);
     if (makeup == null || summary == null) {
       stderr.writeln(
@@ -307,15 +307,6 @@ Future<Never> _run(_Options options) async {
     }
   }
 
-  // Proposes [tool]'s action at [place]; its outcome arrives in history.
-  Future<void> runTool(ProposedForAnIntent place, OneActionTool tool) async {
-    final ProposedForAnIntent(:step, :intent) = place;
-    latestOwn = place;
-    stdout.writeln('agent_loop: running tool ${tool.name} at $place');
-    await toolAction(tool)
-        .next(ProposesAtNextPlace.forIntent(link, step: step, intent: intent));
-  }
-
   // Does whatever the history owes now, if anything.
   Future<void> doOwed() async {
     switch (stepOwed(
@@ -328,8 +319,10 @@ Future<Never> _run(_Options options) async {
         return;
       case ModelCallOwed(:final after):
         await askTheModel(after);
-      case ToolActionOwed(:final place, :final tool):
-        await runTool(place, tool);
+      case ToolActionOwed(:final tool):
+        // stepOwed owes a tool's action only for one in tools(), and
+        // runnableTools gives none.
+        throw StateError('owed ${tool.name}, which this loop cannot run');
       case ModelCallsSpent(:final step):
         await sayBack(
           step,
@@ -362,6 +355,16 @@ Future<Never> _run(_Options options) async {
           nextStep = (last?.step ?? -1) + 1;
           latestOwn = last;
           stdout.writeln('agent_loop: caught up at place ${last ?? 'none'}');
+          final given = admittedMakeup(history).makeup?.givenTools ?? const {};
+          final runnable = runnableTools(given);
+          for (final name in given.keys.where(
+            (n) => !runnable.containsKey(n),
+          )) {
+            stderr.writeln(
+              'agent_loop: not offering given tool $name: this loop cannot '
+              'run its proposal',
+            );
+          }
           await doOwed();
         case TrajectoryEvent event:
           history.add(event);
