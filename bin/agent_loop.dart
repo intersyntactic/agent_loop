@@ -211,7 +211,6 @@ Future<Never> _run(_Options options) async {
     );
     stdout.writeln('agent_loop: recorded model-request ${requestHash.hex}');
 
-    final turnAndStep = turnAndStepOfNextCall(history);
     final step = nextStep++;
     latestOwn = ProposedForTheModelCall.at(step);
     final asked = Program.askTheModel.runOrFail<ModelReply>(
@@ -221,27 +220,14 @@ Future<Never> _run(_Options options) async {
     final Result<ModelReply> outcome = await asked.next(
       ProposesAtNextPlace.forTheModelCall(link, step: step),
     );
+    // What is said back, if anything, is owed by the history once the
+    // outcome arrives there (ReplyOwed, FailureNoticeOwed), so a loop that
+    // restarts in between still says it.
     switch (outcome) {
       case Done(:final value):
         stdout.writeln('agent_loop: model replied: ${value.text}');
-        // Calls are run, and their results asked about, before anyone is
-        // answered.
-        if (value is ProposedToolCalls) return;
-        await sayBack(
-          step,
-          shownText(value),
-          'answer to ${after.hex}',
-          turnAndStep: turnAndStep,
-          usage: value.usage,
-        );
       case Failed(:final why):
         stdout.writeln('agent_loop: model call failed: $why');
-        await sayBack(
-          step,
-          'The model call failed: $why',
-          'failure notice',
-          turnAndStep: turnAndStep,
-        );
       case Action():
         // runOrFail's own then never returns one: it is called only with
         // the output, never asked to propose a further action.
@@ -319,6 +305,21 @@ Future<Never> _run(_Options options) async {
         return;
       case ModelCallOwed(:final after):
         await askTheModel(after);
+      case ReplyOwed(:final step, :final reply, :final turnAndStep):
+        await sayBack(
+          step,
+          shownText(reply.reply),
+          'answer at step $step',
+          turnAndStep: turnAndStep,
+          usage: reply.reply.usage,
+        );
+      case FailureNoticeOwed(:final step, :final why, :final turnAndStep):
+        await sayBack(
+          step,
+          'The model call failed: $why',
+          'failure notice',
+          turnAndStep: turnAndStep,
+        );
       case ToolActionOwed(:final tool):
         // stepOwed owes a tool's action only for one in tools(), and
         // runnableTools gives none.

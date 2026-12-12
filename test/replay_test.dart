@@ -127,7 +127,11 @@ final _callsListDocuments = [_call('toolu_1', 'list_documents')];
 const _threeFiles = ToolRan('3 files');
 
 ModelCallEndedUnanswered _unanswered(String seed, String call) =>
-    ModelCallEndedUnanswered(hash: _id(seed), proposed: _id(call));
+    ModelCallEndedUnanswered(
+      hash: _id(seed),
+      proposed: _id(call),
+      why: 'rate limited',
+    );
 
 /// [step]'s model call, its reply calling list_documents, and the fetch
 /// that ran for it.
@@ -351,12 +355,58 @@ void main() {
       );
     });
 
-    test('a reply that answers owes nothing', () {
+    test('a reply that answers is owed until it is proposed, so a loop '
+        'that restarted in between still says it', () {
+      final answered = [_user('u1'), _proposed('p1', 0), _agent('a1', 'p1')];
+
       expect(
         stepOwed(
-          [_user('u1'), _proposed('p1', 0), _agent('a1', 'p1')],
+          answered,
           tools: _tools,
           latestOwn: ProposedForTheModelCall.at(0),
+        ),
+        isA<ReplyOwed>()
+            .having((s) => s.step, 'step', 0)
+            .having((s) => s.reply.hash, 'reply', _id('a1'))
+            .having((s) => s.turnAndStep, 'turnAndStep', (turn: 0, step: 0)),
+      );
+      final said = [...answered, _proposed('r1', 0, model: false)];
+      expect(
+        stepOwed(said, tools: _tools, latestOwn: ProposedForTheReply.at(0, 0)),
+        isNull,
+      );
+    });
+
+    test('the answer is said before a message that arrived meanwhile is '
+        'asked about', () {
+      expect(
+        stepOwed(
+          [_user('u1'), _proposed('p1', 0), _agent('a1', 'p1'), _user('u2')],
+          tools: _tools,
+          latestOwn: ProposedForTheModelCall.at(0),
+        ),
+        isA<ReplyOwed>(),
+      );
+    });
+
+    test('a call that ended unanswered owes a notice saying why, once', () {
+      final ended = [_user('u1'), _proposed('p1', 0), _unanswered('x1', 'p1')];
+
+      expect(
+        stepOwed(
+          ended,
+          tools: _tools,
+          latestOwn: ProposedForTheModelCall.at(0),
+        ),
+        isA<FailureNoticeOwed>()
+            .having((s) => s.step, 'step', 0)
+            .having((s) => s.why, 'why', 'rate limited'),
+      );
+      expect(
+        stepOwed(
+          [...ended, _proposed('r1', 0, model: false)],
+          tools: _tools,
+          latestOwn: ProposedForTheReply.at(0, 0),
         ),
         isNull,
       );
