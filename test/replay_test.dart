@@ -29,6 +29,8 @@ import 'package:is_model_vocabulary/is_model_vocabulary.dart'
         ToolRefused,
         ToolResult,
         UserSaid;
+import 'package:is_docking_station_api/is_docking_station_api.dart'
+    show WhetherSaidByAPerson;
 import 'package:is_shapes/is_shapes.dart' show ActorId;
 import 'package:is_web_address_vocabulary/is_web_address_vocabulary.dart'
     show WebPath;
@@ -53,12 +55,24 @@ String _show(ModelTurn turn) => switch (turn) {
 
 ObjectId _id(String seed) => ObjectId.of(Uint8List.fromList(seed.codeUnits));
 
-SaidByUser _user(String seed, {bool startsTurn = true}) => SaidByUser(
+SaidByUser _user(
+  String seed, {
+  bool startsTurn = true,
+  WhetherSaidByAPerson byAPerson = WhetherSaidByAPerson.saidByAPerson,
+}) => SaidByUser(
   hash: _id(seed),
   author: ActorId.parse('teams:u1')!,
   text: seed,
   startsTurn: startsTurn,
   address: AddressInExternalSystem.parse('teams:c1')!,
+  byAPerson: byAPerson,
+);
+
+/// [seed] said by a bot.
+SaidByUser _bot(String seed, {bool startsTurn = true}) => _user(
+  seed,
+  startsTurn: startsTurn,
+  byAPerson: WhetherSaidByAPerson.saidByABot,
 );
 
 /// A model call at [step], or with [model] false, [action] of its reply.
@@ -791,6 +805,142 @@ void main() {
         stepOwed(both, tools: _tools, latestOwn: lastPlace(both)),
         isA<ModelCallOwed>().having((s) => s.after, 'after', _id('a1')),
       );
+    });
+  });
+
+  group('ending a turn without replying', () {
+    final endsTurn = _call('toolu_9', 'end_turn_without_replying');
+
+    test('is offered only when every message since the latest turn began '
+        'was said by a bot', () {
+      expect(mayEndTurnWithoutReplying([]), isFalse);
+      expect(mayEndTurnWithoutReplying([_bot('b1')]), isTrue);
+      expect(mayEndTurnWithoutReplying([_user('u1')]), isFalse);
+      expect(
+        mayEndTurnWithoutReplying([
+          _user('u1', byAPerson: WhetherSaidByAPerson.notKnown),
+        ]),
+        isFalse,
+        reason: 'a message that may be a person\'s counts as a person\'s',
+      );
+      expect(
+        mayEndTurnWithoutReplying([_bot('b1'), _user('u1', startsTurn: false)]),
+        isFalse,
+        reason: 'a person spoke since the turn began',
+      );
+      expect(
+        mayEndTurnWithoutReplying([_user('u1'), _bot('b1', startsTurn: false)]),
+        isFalse,
+        reason: 'the turn was begun by a person',
+      );
+      expect(mayEndTurnWithoutReplying([_user('u1'), _bot('b1')]), isTrue);
+    });
+
+    test('offeredTools adds it last only when asked to', () {
+      List<String> names(bool may) => [
+        for (final t in offeredTools(
+          _tools.values,
+          mayEndTurnWithoutReplying: may,
+        ))
+          t.name.value,
+      ];
+      expect(names(false), ['list_documents']);
+      expect(names(true), ['list_documents', 'end_turn_without_replying']);
+    });
+
+    test(
+      'a given tool by its name is not run, so the name means one thing',
+      () {
+        final impostor = givenTool('end_turn_without_replying');
+        expect(runnableTools({impostor.name: impostor, ..._tools}).keys, [
+          _listDocuments.name,
+        ]);
+      },
+    );
+
+    final ended = [
+      _bot('b1'),
+      _proposed('p1', 0),
+      _agent('a1', 'p1', calls: [endsTurn]),
+    ];
+
+    test('called alone when offered, the step is over: nothing is owed, '
+        'not even after a restart, until another message starts a turn', () {
+      expect(
+        stepOwed(ended, tools: _tools, latestOwn: lastPlace(ended)),
+        isNull,
+      );
+      expect(
+        stepOwed(
+          [...ended, _bot('b2', startsTurn: false)],
+          tools: _tools,
+          latestOwn: lastPlace(ended),
+        ),
+        isNull,
+      );
+      final next = [...ended, _bot('b2')];
+      expect(
+        stepOwed(next, tools: _tools, latestOwn: lastPlace(next)),
+        isA<ModelCallOwed>().having((s) => s.after, 'after', _id('b2')),
+      );
+    });
+
+    test('the model is told its turn ended', () {
+      expect(trajectoryInput(ended, tools: _tools).map(_show), [
+        'user:b1',
+        'calls:toolu_9 end_turn_without_replying',
+        'answer:toolu_9 ran ${turnEndedWithoutReply.text}',
+      ]);
+    });
+
+    test(
+      'called on a person\'s turn, where it was never offered, it ends '
+      'nothing: the model hears there is no such tool and is asked again',
+      () {
+        final history = [
+          _user('u1'),
+          _proposed('p1', 0),
+          _agent('a1', 'p1', calls: [endsTurn]),
+        ];
+        expect(
+          stepOwed(history, tools: _tools, latestOwn: lastPlace(history)),
+          isA<ModelCallOwed>().having((s) => s.after, 'after', _id('a1')),
+        );
+        expect(
+          trajectoryInput(history, tools: _tools).map(_show).last,
+          'answer:toolu_9 failed no tool named "end_turn_without_replying"',
+        );
+      },
+    );
+
+    test('called beside another tool, it ends nothing: the other runs, the '
+        'model hears to call it alone, and is asked again', () {
+      final asked = [
+        _bot('b1'),
+        _proposed('p1', 0),
+        _agent('a1', 'p1', calls: [endsTurn, ..._callsListDocuments]),
+      ];
+      expect(
+        stepOwed(asked, tools: _tools, latestOwn: lastPlace(asked)),
+        isA<ToolActionOwed>().having(
+          (s) => s.place,
+          'place',
+          ProposedForAnIntent.at(0, 1, 0),
+        ),
+      );
+      final ran = [
+        ...asked,
+        _fetch('f1', 0, call: 1),
+        _fetched(_threeFiles, 'f1'),
+      ];
+      expect(
+        stepOwed(ran, tools: _tools, latestOwn: lastPlace(ran)),
+        isA<ModelCallOwed>().having((s) => s.after, 'after', _id('a1')),
+      );
+      expect(trajectoryInput(ran, tools: _tools).map(_show).skip(2), [
+        'answer:toolu_9 failed ${endTurnNotAlone.text}',
+        'answer:toolu_1 ran 3 files',
+      ]);
     });
   });
 

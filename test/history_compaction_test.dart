@@ -22,6 +22,8 @@ import 'package:is_model_vocabulary/is_model_vocabulary.dart'
         ModelUsage,
         ToolAnswered,
         UserSaid;
+import 'package:is_docking_station_api/is_docking_station_api.dart'
+    show WhetherSaidByAPerson;
 import 'package:is_shapes/is_shapes.dart' show ActorId;
 import 'package:test/test.dart';
 
@@ -41,6 +43,7 @@ SaidByUser _user(String seed) => SaidByUser(
   text: seed,
   startsTurn: true,
   address: AddressInExternalSystem.parse('teams:c1')!,
+  byAPerson: WhetherSaidByAPerson.saidByAPerson,
 );
 
 /// The model call answering at [step].
