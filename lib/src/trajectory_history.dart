@@ -42,6 +42,7 @@ import 'package:is_docking_station_api/is_docking_station_api.dart'
         MessageSaidAdmitted,
         SaidOnTrajectory,
         SaidStartsTrajectory,
+        WhetherSaidByAPerson,
         decodeDecision;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show AddressInExternalSystem;
@@ -120,11 +121,17 @@ final class SaidByUser extends TrajectoryEvent {
     required this.text,
     required this.startsTurn,
     required this.address,
+    required this.byAPerson,
   });
 
   final ActorId author;
   final String text;
   final bool startsTurn;
+
+  /// Whether a person or a bot said it, as the module that translated it
+  /// could tell. The loop counts [WhetherSaidByAPerson.notKnown] as a
+  /// person.
+  final WhetherSaidByAPerson byAPerson;
 
   /// Where this was said, in the external system it came from: a reply to
   /// this turn goes back here.
@@ -447,6 +454,7 @@ Stream<TrajectoryFeedItem> followTrajectoryHistory(
         translatedEvent: MessageSaid(
           :final node,
           :final addressInExternalSystem,
+          :final byAPerson,
         ),
         :final startsTurn,
       ))
@@ -456,6 +464,7 @@ Stream<TrajectoryFeedItem> followTrajectoryHistory(
           text: node.text,
           startsTurn: startsTurn,
           address: addressInExternalSystem,
+          byAPerson: byAPerson,
         ),
     ];
   });
@@ -594,7 +603,18 @@ List<ModelTurn> trajectoryInput(
         proposed: reply,
   };
   final sentInAnEarlierTurn = _fetchesSentInAnEarlierTurn(history);
-  ToolResult answer(int step, int index, ToolCall call) {
+  final endingOfferedAt = _endingTheTurnOffered(history).offeredAt;
+  ToolResult answer(
+    ObjectId proposal,
+    int step,
+    List<ToolCall> calls,
+    int index,
+  ) {
+    final call = calls[index];
+    if (callsEndTurnWithoutReplying(call) &&
+        endingOfferedAt.contains(proposal)) {
+      return calls.length == 1 ? turnEndedWithoutReply : endTurnNotAlone;
+    }
     final result = _answerTo(history, step, index, call, tools);
     final ended = switch (_fetchAt(history, _callPlace(step, index))) {
       final fetch? => _fetchEnd(history, fetch),
@@ -627,7 +647,7 @@ List<ModelTurn> trajectoryInput(
                   for (final (i, call) in calls.indexed)
                     ToolAnswered(
                       callId: call.id,
-                      result: answer(place.step, i, call),
+                      result: answer(hash, place.step, calls, i),
                     ),
                 ],
             },
@@ -725,6 +745,44 @@ ToolResult _answerTo(
     final fetch => _fetchEnd(history, fetch)?.result ?? notRun,
   },
 };
+
+/// Whether the loop's next model call on [history] offers
+/// [endTurnWithoutReplying]: only when the latest message that starts a
+/// turn, and every message since, was said by a bot. A message that may
+/// be a person's ([WhetherSaidByAPerson.notKnown]) counts as one, so an
+/// agent never goes quiet on a person.
+bool mayEndTurnWithoutReplying(List<TrajectoryEvent> history) =>
+    _endingTheTurnOffered(history).next;
+
+/// The model calls in [history], by their proposal's hash, that were
+/// offered [endTurnWithoutReplying], read as [mayEndTurnWithoutReplying]
+/// read the history up to each one; and whether the next call would be.
+({Set<ObjectId> offeredAt, bool next}) _endingTheTurnOffered(
+  List<TrajectoryEvent> history,
+) {
+  var offered = false;
+  final offeredAt = <ObjectId>{};
+  for (final event in history) {
+    switch (event) {
+      case SaidByUser(startsTurn: true, :final byAPerson):
+        offered = byAPerson == WhetherSaidByAPerson.saidByABot;
+      case SaidByUser(:final byAPerson):
+        if (byAPerson != WhetherSaidByAPerson.saidByABot) offered = false;
+      case ActionProposed(asksTheModel: true, :final hash):
+        if (offered) offeredAt.add(hash);
+      case ActionProposed() ||
+          SaidByAgent() ||
+          ModelCallEndedUnanswered() ||
+          FetchEnded() ||
+          ReplyEnded() ||
+          SummaryByAgent() ||
+          SummaryAsked() ||
+          TrajectoryStarted():
+        continue;
+    }
+  }
+  return (offeredAt: offeredAt, next: offered);
+}
 
 /// The calls [reply] makes, or null when it makes none.
 List<ToolCall>? _callsIn(ModelReply reply) => switch (reply) {
@@ -958,6 +1016,14 @@ StepOwed? _conversationStepOwed(
             .where((e) => e.proposed == call.hash)
             .firstOrNull;
   final calls = reply == null ? null : _callsIn(reply.reply);
+  // The model ended its turn without replying: the step is over, as one
+  // whose reply was said, until another message starts a turn.
+  final endedWithoutReply =
+      call != null &&
+      calls != null &&
+      calls.length == 1 &&
+      callsEndTurnWithoutReplying(calls.single) &&
+      _endingTheTurnOffered(history).offeredAt.contains(call.hash);
   final spent = _modelCallsSinceMessage(history) >= maxModelCallsPerMessage;
   if (call != null && calls != null && !spent) {
     for (final (i, toolCall) in calls.indexed) {
@@ -996,6 +1062,7 @@ StepOwed? _conversationStepOwed(
     return ModelCallOwed(after: message.hash);
   }
   if (call == null || reply == null || calls == null) return null;
+  if (endedWithoutReply) return null;
   if (spent) return ModelCallsSpent(step: call.place.step);
   return ModelCallOwed(after: reply.hash);
 }

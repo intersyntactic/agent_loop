@@ -33,6 +33,10 @@
 /// always read from the history ([stepOwed]), so a restarted loop picks up
 /// its calls where it left off.
 ///
+/// On a turn every message of which a bot said, the model is also offered
+/// [endTurnWithoutReplying]: called alone, the step ends with nothing
+/// posted, read from its answer in the history like any other step.
+///
 /// When a final reply leaves less than `--compact-margin` tokens of the
 /// model's context window, the loop asks the model for a summary as a step
 /// of its own, once nothing else is owed, and later requests send the
@@ -208,7 +212,10 @@ Future<Never> _run(_Options options) async {
     final given = runnableTools(makeup.givenTools);
     final window = requestWindow(history);
     final request = ModelRequest(
-      tools: offeredTools(given.values),
+      tools: offeredTools(
+        given.values,
+        mayEndTurnWithoutReplying: mayEndTurnWithoutReplying(history),
+      ),
       turns: trajectoryInput(window, tools: given),
     ).encode();
     final requestHash = await recordModelRequestOnTrajectory(
@@ -274,7 +281,10 @@ Future<Never> _run(_Options options) async {
       chain,
       systemPrompt: _systemPrompt,
       request: ModelRequest(
-        tools: offeredTools(given.values),
+        tools: offeredTools(
+          given.values,
+          mayEndTurnWithoutReplying: mayEndTurnWithoutReplying(history),
+        ),
         turns: summary.input,
       ).encode(),
       builtFrom: [for (final e in summary.covered) e.hash],
@@ -395,8 +405,11 @@ Future<Never> _run(_Options options) async {
             (n) => !runnable.containsKey(n),
           )) {
             stderr.writeln(
-              'agent_loop: not offering given tool $name: this loop cannot '
-              'run its proposal',
+              name == endTurnWithoutReplying.name
+                  ? 'agent_loop: not offering given tool $name: the loop '
+                        'offers its own tool by that name'
+                  : 'agent_loop: not offering given tool $name: this loop '
+                        'cannot run its proposal',
             );
           }
           await doOwed();

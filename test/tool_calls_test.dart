@@ -69,7 +69,9 @@ ToolCall _call(String name, {String input = '{}'}) => ToolCall(
 void main() {
   group('offeredTools', () {
     test('shows a tool by its name, description and input schema', () {
-      final [offered] = offeredTools([_tool('list_documents')]);
+      final [offered] = offeredTools([
+        _tool('list_documents'),
+      ], mayEndTurnWithoutReplying: false);
 
       expect(offered.name.value, 'list_documents');
       expect(offered.description, 'Lists the channel folder.');

@@ -148,6 +148,7 @@ void main() {
           text: 'hey are you there',
         ),
         conversationKind: ConversationKind.oneToOne,
+        byAPerson: WhetherSaidByAPerson.saidByABot,
         forTheAgent: WhetherForTheAgent.mentionsTheAgent,
       ),
       trajectory: TrajectoryId.parse('a1' * 32)!,
@@ -181,6 +182,7 @@ void main() {
     expect((found[0] as SaidByUser).hash, admittedHash);
     expect((found[0] as SaidByUser).text, 'hey are you there');
     expect((found[0] as SaidByUser).startsTurn, isTrue);
+    expect((found[0] as SaidByUser).byAPerson, WhetherSaidByAPerson.saidByABot);
     expect(
       (found[0] as SaidByUser).address,
       AddressInExternalSystem.parse('teams:c1'),
@@ -265,6 +267,7 @@ void main() {
           text: text,
         ),
         conversationKind: ConversationKind.oneToOne,
+        byAPerson: WhetherSaidByAPerson.saidByAPerson,
         forTheAgent: WhetherForTheAgent.mentionsTheAgent,
       );
       final event = (raw as client.Written).entry;
@@ -344,6 +347,7 @@ void main() {
             text: text,
           ),
           conversationKind: ConversationKind.oneToOne,
+          byAPerson: WhetherSaidByAPerson.saidByAPerson,
           forTheAgent: WhetherForTheAgent.mentionsTheAgent,
         );
         final (kind, body) = encodeDecision(switch (rules) {
@@ -518,6 +522,7 @@ void main() {
               text: 'are you there',
             ),
             conversationKind: ConversationKind.oneToOne,
+            byAPerson: WhetherSaidByAPerson.saidByAPerson,
             forTheAgent: WhetherForTheAgent.mentionsTheAgent,
           ),
           trajectory: trajectory,

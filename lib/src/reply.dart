@@ -11,10 +11,14 @@ import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show PostedMessage, ReplyContent, ReplyText;
 import 'package:is_model_vocabulary/is_model_vocabulary.dart' show ModelUsage;
 
+import 'tool_calls.dart' show endTurnWithoutReplying;
+
 /// The action of a reply saying [text], such as the model's answer or why
 /// its call was refused, footered as [replyFooter] says [turnAndStep] and
 /// [usage], and opened by [notice] when there is one. Blank [text] is said
-/// as [emptyReplyNotice], so a turn never ends in silence. Done with how
+/// as [emptyReplyNotice]: a blank answer is more often a failure than a
+/// choice, and the model chooses silence by calling
+/// [endTurnWithoutReplying]. Done with how
 /// many messages were posted; [Failed] when the airlock refuses it or it
 /// doesn't post.
 Action<int> replyAction({
