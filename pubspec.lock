@@ -313,8 +313,16 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.11.0"
+  is_tool_expression_language:
+    dependency: "direct main"
+    description:
+      name: is_tool_expression_language
+      sha256: "91375985c4f019a379a99bf4ff9f8251fd9795e2941fdad5f45d928ef2fe241d"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.2.0"
   is_tool_expression_vocabulary:
-    dependency: "direct dev"
+    dependency: "direct main"
     description:
       name: is_tool_expression_vocabulary
       sha256: e966cd16fb3ae1677addd9e40807bae64d7036767ee7143c0e88d130198e1ca3
@@ -329,6 +337,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.1.0"
+  is_unicode_text:
+    dependency: transitive
+    description:
+      name: is_unicode_text
+      sha256: "418eec4c47bd11a3ccab683a453921654439a55224ff8bd88a691dbd86c041a0"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.1.1"
   is_unix_socket_user_check:
     dependency: transitive
     description:
@@ -610,4 +626,4 @@ packages:
     source: hosted
     version: "3.1.4"
 sdks:
-  dart: ">=3.13.0 <4.0.0"
+  dart: ">=3.14.0 <4.0.0"

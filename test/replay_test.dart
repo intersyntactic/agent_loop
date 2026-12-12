@@ -30,6 +30,8 @@ import 'package:is_model_vocabulary/is_model_vocabulary.dart'
         ToolResult,
         UserSaid;
 import 'package:is_shapes/is_shapes.dart' show ActorId;
+import 'package:is_web_address_vocabulary/is_web_address_vocabulary.dart'
+    show WebPath;
 import 'package:test/test.dart';
 
 import 'given_tool.dart';
@@ -311,7 +313,12 @@ void main() {
         step,
         isA<ToolActionOwed>()
             .having((s) => s.place, 'place', ProposedForAnIntent.at(0, 0, 0))
-            .having((s) => s.tool, 'tool', same(_listDocuments)),
+            .having((s) => s.tool, 'tool', same(_listDocuments))
+            .having(
+              (s) => s.fetch.path,
+              'fetch path',
+              WebPath.parse(listChannelFolder['path']!),
+            ),
       );
     });
 
@@ -451,6 +458,29 @@ void main() {
           [...told, _user('u2')],
           tools: _tools,
           latestOwn: lastPlace(told),
+        ),
+        isA<ModelCallOwed>(),
+      );
+    });
+
+    test('the calls of a step stopped for its spent model calls never run, '
+        'even after a new message starts a fresh count', () {
+      const last = maxModelCallsPerMessage - 1;
+      final told = [
+        _user('u1'),
+        for (var step = 0; step < last; step++) ..._fetchedOnce(step),
+        _proposed('p$last', last),
+        _agent('a$last', 'p$last', calls: _callsListDocuments),
+        _proposed('notice', last, model: false),
+        _replied('notice'),
+        _user('u2'),
+      ];
+
+      expect(
+        stepOwed(
+          told,
+          tools: _tools,
+          latestOwn: ProposedForTheReply.at(last, 0),
         ),
         isA<ModelCallOwed>(),
       );

@@ -9,7 +9,7 @@ repository: https://github.com/intersyntactic/agent_loop
 publish_to: none
 
 environment:
-  sdk: ^3.13.0
+  sdk: ^3.14.0
 
 dependencies:
   checked_json: ^0.6.0
@@ -27,6 +27,8 @@ dependencies:
   is_program_request_vocabulary: ^0.4.0
   is_sign_in_vocabulary: ^0.1.4
   is_tool_definition_vocabulary: ^0.11.0
+  is_tool_expression_language: ^0.2.0
+  is_tool_expression_vocabulary: ^0.2.1
   is_trajectory_runner_api: ^0.1.0
   is_web_address_vocabulary: ^0.3.0
   is_web_request_vocabulary: ^0.7.0
@@ -39,6 +41,5 @@ dev_dependencies:
   is_file_request_vocabulary: ^0.6.0
   is_relative_path_vocabulary: ^0.2.1
   is_relayed_event_vocabulary: ^0.6.0
-  is_tool_expression_vocabulary: ^0.2.1
   lints: ^6.1.0
   test: ^1.33.0
