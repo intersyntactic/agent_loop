@@ -33,7 +33,9 @@ dependencies:
 
 dev_dependencies:
   # Tests start a real LogbookService; nothing outside test/ may import it.
-  is_logbook: ^0.10.0
+  is_logbook: ^0.12.0
+  # The model driver's version, which a test's take runs.
+  is_driver_version_check: ^0.5.0
   is_file_request_vocabulary: ^0.6.0
   is_relative_path_vocabulary: ^0.2.1
   is_relayed_event_vocabulary: ^0.6.0

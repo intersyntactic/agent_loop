@@ -13,16 +13,19 @@ import 'package:is_logbook/service.dart' show SenderTable;
 /// It may read every kind the loop reads, plus [readsAlso]: kinds a test
 /// reads back to check what the loop wrote. With [oneUser], the table is a
 /// one-person box's, where every trajectory is assigned that user.
+/// [lines] are added as they are, such as a `driver:` line.
 SenderTable loopSenderTable(
   String uid, {
   List<String> standIns = const [],
   List<String> readsAlso = const [],
   String? oneUser,
+  List<String> lines = const [],
 }) => SenderTable.parse(
   Uint8List.fromList(
     ('$uid ${[for (final k in KindTheLoopWrites.values) k.wireName, ...standIns].join(' ')}\n'
             'reads: $uid ${[for (final k in kindsTheLoopReads) k.name, ...readsAlso].join(' ')}\n'
-            '${oneUser == null ? '' : 'one-user: $oneUser\n'}')
+            '${oneUser == null ? '' : 'one-user: $oneUser\n'}'
+            '${[for (final line in lines) '$line\n'].join()}')
         .codeUnits,
   ),
 );

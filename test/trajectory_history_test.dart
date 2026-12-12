@@ -91,11 +91,13 @@ void main() {
           'users-assigned-to-trajectory',
           'event-admitted-to-mission',
           'event',
-          ...airlockStandIns,
+          ...airlockAndDriverStandIns,
         ],
+        lines: [modelDriverLine(uid)],
       ),
       File('${tmp.path}/logbook.sock'),
       readSocket: File('${tmp.path}/logbook.read.sock'),
+      readDriverProcess: readModelDriverProcess,
     );
     rawWriter = client.LogbookWriter('${tmp.path}/logbook.sock');
     reader = LogbookReader('${tmp.path}/logbook.read.sock');
@@ -619,8 +621,9 @@ void main() {
           outcome.toJson((reply) => reply.toJson()),
         ),
       );
-      final entry = await writeOutcomeAsTheAirlock(
+      final entry = await writeOutcomeAsTheModelDriver(
         rawWriter,
+        uid,
         chain.tip!,
         utf8.encode(body),
       );
@@ -760,8 +763,9 @@ void main() {
       }
       final proposed = EntryId.parse(chain.tip!.hex)!;
       final body = jsonEncode(outcomeOfProposedActionToJson(proposed, result));
-      final written = await writeOutcomeAsTheAirlock(
+      final written = await writeOutcomeAsTheModelDriver(
         rawWriter,
+        uid,
         chain.tip!,
         utf8.encode(body),
       );
@@ -869,8 +873,9 @@ void main() {
           outcome.toJson(encodeWebResponse),
         ),
       );
-      final written = await writeOutcomeAsTheAirlock(
+      final written = await writeOutcomeAsTheModelDriver(
         rawWriter,
+        uid,
         proposedEntry,
         utf8.encode(body),
       );

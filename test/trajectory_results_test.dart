@@ -24,19 +24,21 @@ void main() {
   late LogbookService service;
   late client.LogbookWriter writer;
   late client.LogbookReader reader;
+  final uid = Process.runSync('id', ['-u']).stdout.toString().trim();
 
   setUp(() async {
     tmp = Directory.systemTemp.createTempSync('agent_loop_results_test_');
-    final uid = Process.runSync('id', ['-u']).stdout.toString().trim();
     service = await LogbookService.start(
       Logbook.open(Directory('${tmp.path}/logbook')..createSync())!,
       loopSenderTable(
         uid,
-        standIns: ['users-assigned-to-trajectory', ...airlockStandIns],
+        standIns: ['users-assigned-to-trajectory', ...airlockAndDriverStandIns],
         readsAlso: ['outcome-of-proposed-action'],
+        lines: [modelDriverLine(uid)],
       ),
       File('${tmp.path}/logbook.sock'),
       readSocket: File('${tmp.path}/logbook.read.sock'),
+      readDriverProcess: readModelDriverProcess,
     );
     writer = client.LogbookWriter('${tmp.path}/logbook.sock');
     reader = client.LogbookReader('${tmp.path}/logbook.read.sock');
@@ -50,7 +52,6 @@ void main() {
   test('decodes a result entry, and skips one of another shape', () async {
     // The logbook takes an outcome only after a decision on a proposal on
     // a trajectory's chain, so each outcome gets a proposal of its own.
-    final uid = Process.runSync('id', ['-u']).stdout.toString().trim();
     var tip = await _written(
       writer.write(
         Kind.usersAssignedToTrajectory,
@@ -68,15 +69,17 @@ void main() {
       ),
     );
 
-    await writeOutcomeAsTheAirlock(
+    await writeOutcomeAsTheModelDriver(
       writer,
+      uid,
       await propose('first'),
       utf8.encode(jsonEncode({'not': 'a result'})),
     );
     final proposal = await propose('second');
     final proposed = EntryId.parse(proposal.hex)!;
-    await writeOutcomeAsTheAirlock(
+    await writeOutcomeAsTheModelDriver(
       writer,
+      uid,
       proposal,
       utf8.encode(
         jsonEncode({
