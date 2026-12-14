@@ -85,7 +85,8 @@ const summaryInstruction =
     'Summarize this conversation so far, so that you can carry on from your '
     'summary alone: who is involved, what was asked and decided, what is '
     'still open, and any names, numbers or wording that must be kept '
-    'exactly. Reply with the summary only.';
+    'exactly. Reply with the summary only, and do not call any tools: a '
+    'reply that calls one is not used as a summary.';
 
 /// What the model is shown of [history]: everything, until a summary has
 /// come back; after that, the latest finished summary in place of every
