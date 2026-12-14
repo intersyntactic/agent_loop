@@ -738,11 +738,13 @@ ToolResult _answerTo(
   int index,
   ToolCall call,
   Map<ToolName, OneActionTool> tools,
-) => switch (toolCalled(call, tools)) {
-  CallCannotRun(:final result) => result,
-  CallRuns() => switch (_fetchAt(history, _callPlace(step, index))) {
-    null => notRun,
-    final fetch => _fetchEnd(history, fetch)?.result ?? notRun,
+) => switch (_fetchAt(history, _callPlace(step, index))) {
+  // A call that was proposed is answered by what the log says it did, so a
+  // tool dropped from the kit since never rewrites a call that ran.
+  final fetch? => _fetchEnd(history, fetch)?.result ?? notRun,
+  null => switch (toolCalled(call, tools)) {
+    CallCannotRun(:final result) => result,
+    CallRuns() => notRun,
   },
 };
 
