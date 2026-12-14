@@ -714,6 +714,28 @@ void main() {
       );
     });
 
+    test('a call that ran keeps its result after its tool leaves the kit, '
+        'so the model is never told a fetch it made did not happen', () {
+      final input = trajectoryInput([
+        _user('u1'),
+        ..._fetchedOnce(0),
+      ], tools: const {});
+
+      expect(_show(input.last), 'answer:toolu_1 ran 3 files');
+    });
+
+    test('a proposed call whose tool left the kit before it ended is '
+        'answered as not run, never as no such tool', () {
+      final input = trajectoryInput([
+        _user('u1'),
+        _proposed('p1', 0),
+        _agent('a1', 'p1', calls: _callsListDocuments),
+        _fetch('f1', 0),
+      ], tools: const {});
+
+      expect(_show(input.last), 'answer:toolu_1 failed ${notRun.text}');
+    });
+
     test('a call whose fetch has not ended is still answered, so no call '
         'is ever left without one', () {
       final input = trajectoryInput([
