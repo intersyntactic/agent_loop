@@ -161,6 +161,39 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.2.1"
+  is_conversation_vocabulary:
+    dependency: "direct main"
+    description:
+      name: is_conversation_vocabulary
+      sha256: "02f68ab14ffa3cf72108b9c36aa9f81c1089b3ab2953b361e96b2b38aff0ded6"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.11.0"
+  is_file_request_vocabulary:
+    dependency: "direct main"
+    description:
+      name: is_file_request_vocabulary
+      sha256: dc43c2fab361bcb4cb256307e52d771368d632968e8ef97224dbbb94c2af2822
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.6.1"
+  is_flight_rules:
+    dependency: "direct main"
+    description:
+      path: "."
+      ref: eede2b51315923b8870b957cc506f729c023410b
+      resolved-ref: eede2b51315923b8870b957cc506f729c023410b
+      url: "https://github.com/intersyntactic/flight_rules.git"
+    source: git
+    version: "0.27.0"
+  is_model_vocabulary:
+    dependency: "direct main"
+    description:
+      name: is_model_vocabulary
+      sha256: "64e0f294fedd937dc98919e85ec249c6305d46dee1dd422321040ce7f19fd254"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.7.2"
   is_outcome_vocabulary:
     dependency: "direct main"
     description:
@@ -169,6 +202,30 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.4.0"
+  is_pool_user_vocabulary:
+    dependency: transitive
+    description:
+      name: is_pool_user_vocabulary
+      sha256: "33b3e4ccb5c489ffa2e9d3f27cebe459cb099ccede51fbada4be543128d6f9dc"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.2.0"
+  is_program_request_vocabulary:
+    dependency: "direct main"
+    description:
+      name: is_program_request_vocabulary
+      sha256: "171c548331261047630843a77f2fa7f8d6ecc28a2a1edad436d2a2090d347497"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.4.2"
+  is_relative_path_vocabulary:
+    dependency: "direct main"
+    description:
+      name: is_relative_path_vocabulary
+      sha256: "909494ba5d1a00d54bcbc64b5430509a93f69c143c1bf666e27eedf5bc37e6df"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.2.1"
   is_shapes:
     dependency: "direct main"
     description:
@@ -177,6 +234,46 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.8.0"
+  is_sign_in_vocabulary:
+    dependency: "direct dev"
+    description:
+      name: is_sign_in_vocabulary
+      sha256: "8506316d3a2356cf451f6f2bfaeca94ce1b634243783f5de0a43e7d5a29e0ca9"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.1.4"
+  is_tool_definition_vocabulary:
+    dependency: transitive
+    description:
+      name: is_tool_definition_vocabulary
+      sha256: "247e7722af7c0c40fbd7f512564f5e4191c43ca09d9f88f1be8607498303c987"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.11.0"
+  is_tool_expression_vocabulary:
+    dependency: transitive
+    description:
+      name: is_tool_expression_vocabulary
+      sha256: e966cd16fb3ae1677addd9e40807bae64d7036767ee7143c0e88d130198e1ca3
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.2.1"
+  is_web_address_vocabulary:
+    dependency: "direct dev"
+    description:
+      name: is_web_address_vocabulary
+      sha256: ad51baece8479550ba49b313c88298319186286677278137248d3225d63664ef
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.3.0"
+  is_web_request_vocabulary:
+    dependency: "direct main"
+    description:
+      name: is_web_request_vocabulary
+      sha256: "5c31309faadf9bfa8b16abcd6b1a5f438f7598ba23bcd218dfe73c1a1be08746"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.11.0"
   lints:
     dependency: "direct dev"
     description:
