@@ -5,7 +5,7 @@ part of 'entries.dart';
 ///
 /// A closed set: [ReadFile], [ReadFileBytes], [WriteFile], [Executable],
 /// [MakeWebRequests], [FetchFromWeb], [AskTheModel] and
-/// [ReplyToOwnConversation]. Whoever carries one out implements
+/// [PostToTrajectoryConversation]. Whoever carries one out implements
 /// [CarriesOutEachProgram], which names each, so a new kind of action is a
 /// new program here and a new method there.
 ///
@@ -20,7 +20,7 @@ sealed class Program<I, O extends Object> {
   static const makeWebRequests = MakeWebRequests();
   static const fetch = FetchFromWeb();
   static const askTheModel = AskTheModel();
-  static const replyToOwnConversation = ReplyToOwnConversation();
+  static const postToTrajectoryConversation = PostToTrajectoryConversation();
 
   /// For the model and the logbook; an [Executable] is compared by it.
   String get name;
@@ -223,28 +223,29 @@ final class FetchFromWeb extends Program<WebFetch, WebResponse> {
   );
 }
 
-/// Replies to the conversation the trajectory was started from: posts the
-/// [ReplyContent] there and nowhere else, as the sign-in the airlock chose.
+/// Posts into the trajectory's conversation, the one its starting message
+/// came from: the [ReplyContent] goes there and nowhere else, as the
+/// sign-in the flight director chose.
 ///
-/// The model gives the content alone. Where it goes and as whom are
-/// [AllowedReply.granted]: the endpoint the docking station recorded when it
-/// admitted the event that started the trajectory, and the sign-in the
-/// rules let a reply to it go as. The outcome is each [PostedMessage],
+/// The model gives the content alone. Where it goes and as whom are the
+/// flight director's grant: the endpoint the docking station recorded when
+/// it admitted the event that started the trajectory, and the sign-in the
+/// rules let a post to it go as. The outcome is each [PostedMessage],
 /// answering the granted endpoint, so the conversation the logbook records
 /// is the grant's.
-final class ReplyToOwnConversation
+final class PostToTrajectoryConversation
     extends Program<ReplyContent, List<PostedMessage>> {
-  const ReplyToOwnConversation();
+  const PostToTrajectoryConversation();
 
   @override
-  String get name => 'reply-to-own-conversation';
+  String get name => 'post-to-trajectory-conversation';
 
   @override
   Reach reachOf(ReplyContent content) => RepliesToOwnConversation(content);
 
   @override
   _Wire<ReplyContent, List<PostedMessage>> get _wire => _Wire(
-    {'program': 'reply-to-own-conversation'},
+    {'program': 'post-to-trajectory-conversation'},
     inputToJson: encodeReplyContent,
     inputFromJson: _namingField(_fromPlain(decodeReplyContent)),
     outputToJson: _postedMessagesToJson,
@@ -256,7 +257,7 @@ final class ReplyToOwnConversation
 /// request its [ModelRequestFromPieces] entry holds.
 ///
 /// The one action the loop proposes for itself rather than drawing from an
-/// intent in the model's reply: the loop holds no sign-in and has no
+/// intent in the model's output: the loop holds no sign-in and has no
 /// network, so this is its only way to reach the model. It names no
 /// sign-in, model or effort: the airlock allows it as an
 /// [AllowedModelCall], with the settings the person's newest allowed
@@ -479,7 +480,8 @@ Program<Object?, Object>? _parseProgram(String name, Object? executable) =>
       ('make-web-requests', null) => Program.makeWebRequests,
       ('fetch', null) => Program.fetch,
       ('model', null) => Program.askTheModel,
-      ('reply-to-own-conversation', null) => Program.replyToOwnConversation,
+      ('post-to-trajectory-conversation', null) =>
+        Program.postToTrajectoryConversation,
       ('run', final String program) => Executable.parse(program),
       _ => null,
     };
@@ -538,7 +540,7 @@ Object? reachToJson(Reach reach) {
     FetchesFromWeb(:final fetch) => as(Program.fetch, fetch),
     CallsTheModel(:final call) => as(Program.askTheModel, call),
     RepliesToOwnConversation(:final content) => as(
-      Program.replyToOwnConversation,
+      Program.postToTrajectoryConversation,
       content,
     ),
   };

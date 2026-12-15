@@ -8,20 +8,19 @@ part of 'entries.dart';
 // loop. The airlock has no door of its own.
 
 /// Where in its trajectory a loop proposed an action. A trajectory is a run
-/// of steps, each one model call and what it caused, or one airlock ruling
-/// on a settings choice and the reply that tells the person, with no model
-/// call; a place names the [step], counted across the whole trajectory, and
-/// within it either the model call, an action of one of the intents the
-/// model's reply holds, or an action of the reply the loop makes from the
-/// model's final text or from the ruling. A
-/// turn, a user's message through to its final reply, may take several
-/// steps; a place never counts turns. Each is fixed by what the logbook
+/// of steps, each one model call and what it caused, or one flight director
+/// ruling on a settings choice and the post that tells the person, with no
+/// model call; a place names the [step], counted across the whole
+/// trajectory, and within it either the model call, an action of one of the
+/// intents the model's output holds, or an action of the post the loop makes
+/// from the model's final text or from the ruling. A turn, a user's message
+/// through to the agent's last post in answer, may take several steps; a place never counts turns. Each is fixed by what the logbook
 /// already holds, never by the order things ran in, so a loop that restarts
 /// proposes the same actions at the same places, and a place the logbook
 /// already answers is one it need not propose again.
 ///
 /// Written `[step, "model-call"]`, `[step, intent, action]` or
-/// `[step, "reply", action]`, in that order within a step.
+/// `[step, "post", action]`, in that order within a step.
 sealed class PlaceInTrajectory implements Comparable<PlaceInTrajectory> {
   const PlaceInTrajectory._(this.step);
 
@@ -32,9 +31,9 @@ sealed class PlaceInTrajectory implements Comparable<PlaceInTrajectory> {
     [final int step, final int intent, final int action]
         when step >= 0 && intent >= 0 && action >= 0 =>
       ProposedForAnIntent._(step, intent, action),
-    [final int step, ProposedForTheReply._wire, final int action]
+    [final int step, ProposedForThePost._wire, final int action]
         when step >= 0 && action >= 0 =>
-      ProposedForTheReply._(step, action),
+      ProposedForThePost._(step, action),
     _ => null,
   };
 
@@ -43,7 +42,7 @@ sealed class PlaceInTrajectory implements Comparable<PlaceInTrajectory> {
 
   Object? toJson();
 
-  /// Where this sits within its step: model call, intents, reply.
+  /// Where this sits within its step: model call, intents, post.
   (int, int, int) get _withinStep;
 
   @override
@@ -91,20 +90,20 @@ final class ProposedForTheModelCall extends PlaceInTrajectory {
   String toString() => '$step.$_wire';
 }
 
-/// The place of [action] of [step]'s reply, which the loop makes from the
-/// model's final text, or from an airlock ruling at a step with no model
-/// call, and no intent draws, such as running the program that builds the
+/// The place of [action] of [step]'s post, which the loop makes from the
+/// model's final text, or from a flight director ruling at a step with no
+/// model call, and no intent draws, such as running the program that builds the
 /// message and then sending what it built; the last of the step.
-final class ProposedForTheReply extends PlaceInTrajectory {
-  const ProposedForTheReply._(super.step, this.action) : super._();
+final class ProposedForThePost extends PlaceInTrajectory {
+  const ProposedForThePost._(super.step, this.action) : super._();
 
   /// Both counted from 0.
-  factory ProposedForTheReply.at(int step, int action) =>
+  factory ProposedForThePost.at(int step, int action) =>
       step >= 0 && action >= 0
-      ? ProposedForTheReply._(step, action)
+      ? ProposedForThePost._(step, action)
       : throw ArgumentError('a place is counted from 0: $step, $action');
 
-  static const _wire = 'reply';
+  static const _wire = 'post';
 
   final int action;
 
@@ -116,7 +115,7 @@ final class ProposedForTheReply extends PlaceInTrajectory {
 
   @override
   bool operator ==(Object other) =>
-      other is ProposedForTheReply &&
+      other is ProposedForThePost &&
       other.step == step &&
       other.action == action;
 
@@ -128,7 +127,7 @@ final class ProposedForTheReply extends PlaceInTrajectory {
 }
 
 /// The place of [action] of [intent] in [step]: the intent is a tool call
-/// the model's reply holds, by its place in that reply, and the action is
+/// the model's output holds, by its place in that output, and the action is
 /// one the tool's propose expressions propose, in the order they propose
 /// them.
 final class ProposedForAnIntent extends PlaceInTrajectory {

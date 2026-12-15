@@ -55,7 +55,7 @@ final _each =
         ModelRequestEntryId(request: fixtureEntryId('the request')),
       ),
       _one(
-        Program.replyToOwnConversation,
+        Program.postToTrajectoryConversation,
         ReplyContent(text: ReplyText.parse('done')!),
       ),
     ];
@@ -153,7 +153,7 @@ void main() {
     );
   });
 
-  test('a reply a driver sent reads back as posted to its address', () {
+  test('a post a driver sent reads back as posted to its address', () {
     final to = RepliesThroughDriverToAddress(
       AddressInExternalSystem.parse('whatsapp:61400000000@s.whatsapp.net')!,
     );
@@ -161,7 +161,7 @@ void main() {
       to,
       SourceMessageId.parse('3EB0C767D26A1D9B')!,
     );
-    final program = Program.replyToOwnConversation;
+    final program = Program.postToTrajectoryConversation;
     final json = JsonValue.decode(
       jsonEncode(program.outcomeToJson(Ran([posted]))),
     );
@@ -172,7 +172,7 @@ void main() {
     expect(back, [posted]);
   });
 
-  test('a posted reply that does not read is refused by its field, never '
+  test('a post that does not read is refused by its field, never '
       'by a key the sender chose', () {
     final posted = PostedThroughDriverToAddress.answering(
       RepliesThroughDriverToAddress(
@@ -180,7 +180,7 @@ void main() {
       ),
       SourceMessageId.parse('3EB0C767D26A1D9B')!,
     );
-    final program = Program.replyToOwnConversation;
+    final program = Program.postToTrajectoryConversation;
     final written = jsonEncode(program.outcomeToJson(Ran([posted])));
     String refusal(String json) {
       try {
@@ -240,7 +240,7 @@ void main() {
 
   test('a fetch proposal is written to these bytes, and they read back', () {
     const written =
-        '{"place":[0,"reply",1],"program":"fetch","input":{"origin":'
+        '{"place":[0,"post",1],"program":"fetch","input":{"origin":'
         '"https://smba.trafficmanager.net","path":"/v3/conversations/c/'
         'activities","signIn":"hart-bot","keep":"text"}}';
     expect(
@@ -251,7 +251,7 @@ void main() {
           keep: BodyToKeep.text,
           signIn: hart,
         ),
-        at: ProposedForTheReply.at(0, 1),
+        at: ProposedForThePost.at(0, 1),
       ),
       written,
     );
@@ -390,7 +390,7 @@ void main() {
     final proposal = ActionProposedByAgentLoop.read(
       Program.makeWebRequests.proposal(
         ChangingRequests.of([teamsPost('open')])!,
-        at: ProposedForTheReply.at(0, 1),
+        at: ProposedForThePost.at(0, 1),
       ),
     );
     expect(
@@ -437,18 +437,18 @@ void main() {
   });
 
   test('a place is the model call, an action of an intent, or an action of '
-      'the reply, read back strictly', () {
+      'the post, read back strictly', () {
     final places = [
       ProposedForTheModelCall.at(2),
       ProposedForAnIntent.at(2, 1, 5),
-      ProposedForTheReply.at(2, 1),
+      ProposedForThePost.at(2, 1),
     ];
     expect(
       [for (final p in places) p.toJson()],
       [
         [2, 'model-call'],
         [2, 1, 5],
-        [2, 'reply', 1],
+        [2, 'post', 1],
       ],
     );
     for (final place in places) {
@@ -469,8 +469,8 @@ void main() {
       [0, -1, 0],
       [0, 0, -1],
       [-1, 'model-call'],
-      [0, 'reply'],
-      [0, 'reply', -1],
+      [0, 'post'],
+      [0, 'post', -1],
       [0, 'model-call', 0],
       [0, 'open-card'],
       [0, 'modelCall'],
@@ -480,24 +480,24 @@ void main() {
     }
     expect(() => ProposedForAnIntent.at(0, -1, 0), throwsArgumentError);
     expect(() => ProposedForTheModelCall.at(-1), throwsArgumentError);
-    expect(() => ProposedForTheReply.at(0, -1), throwsArgumentError);
+    expect(() => ProposedForThePost.at(0, -1), throwsArgumentError);
     expect(
       ProposedForAnIntent.at(1, 0, 0),
       isNot(ProposedForAnIntent.at(1, 1, 0)),
     );
-    expect(ProposedForTheReply.at(1, 0), isNot(ProposedForTheReply.at(1, 1)));
+    expect(ProposedForThePost.at(1, 0), isNot(ProposedForThePost.at(1, 1)));
     expect(ProposedForTheModelCall.at(1), isNot(ProposedForTheModelCall.at(2)));
   });
 
   test('within a step the model call comes first, then each intent, then the '
-      "reply's actions", () {
+      "post's actions", () {
     final inOrder = <PlaceInTrajectory>[
       ProposedForTheModelCall.at(1),
       ProposedForAnIntent.at(1, 0, 0),
       ProposedForAnIntent.at(1, 0, 9),
       ProposedForAnIntent.at(1, 1, 0),
-      ProposedForTheReply.at(1, 0),
-      ProposedForTheReply.at(1, 1),
+      ProposedForThePost.at(1, 0),
+      ProposedForThePost.at(1, 1),
       ProposedForTheModelCall.at(2),
     ];
     expect(inOrder.reversed.toList()..sort(), inOrder);
@@ -510,7 +510,7 @@ void main() {
   test('withInput writes the same proposal and reach as the program does', () {
     final fetch = WebFetch(teams, keep: BodyToKeep.text, signIn: hart);
     final work = Program.fetch.withInput(fetch);
-    final at = ProposedForTheReply.at(2, 0);
+    final at = ProposedForThePost.at(2, 0);
 
     expect(work.program, Program.fetch);
     expect(work.proposal(at: at), Program.fetch.proposal(fetch, at: at));
@@ -518,7 +518,7 @@ void main() {
   });
 
   group('ProgramWithInput.read', () {
-    final place = ProposedForTheReply.at(2, 0);
+    final place = ProposedForThePost.at(2, 0);
 
     test('reads a program and its input as the airlock reads a proposal', () {
       final read = ProgramWithInput.read('read', 'reports/q3.txt');
