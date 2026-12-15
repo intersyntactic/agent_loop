@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:checked_json/checked_json.dart';
-import 'package:is_agent_loop_format/is_agent_loop_format.dart';
+import 'package:is_agent_loop_entries/is_agent_loop_entries.dart';
 import 'package:is_flight_rules/is_flight_rules.dart'
     show
         ChangingRequests,

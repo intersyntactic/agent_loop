@@ -1,4 +1,4 @@
-part of 'format.dart';
+part of 'entries.dart';
 
 /// A program an action may run: what it takes, [I], and what it gives
 /// back, [O].

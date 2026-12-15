@@ -1,6 +1,6 @@
 import 'dart:typed_data' show Uint8List;
 
-import 'package:is_agent_loop_format/is_agent_loop_format.dart';
+import 'package:is_agent_loop_entries/is_agent_loop_entries.dart';
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:test/test.dart';
 

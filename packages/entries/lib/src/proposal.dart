@@ -1,4 +1,4 @@
-part of 'format.dart';
+part of 'entries.dart';
 
 // An agent loop writes an [ActionProposedByAgentLoop] logbook entry on its
 // trajectory's chain, which the logbook service takes only from that path's

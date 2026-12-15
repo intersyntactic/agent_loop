@@ -7,5 +7,5 @@
 /// proposal and decides it; a driver carries an allowed one out.
 library;
 
-export 'src/format.dart';
+export 'src/entries.dart';
 export 'src/history_summary_asked.dart';

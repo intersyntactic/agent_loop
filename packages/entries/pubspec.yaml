@@ -1,4 +1,4 @@
-name: is_agent_loop_format
+name: is_agent_loop_entries
 description: >-
   The logbook entries agent_loop writes on its trajectory's chain: model
   requests and their pieces, the summary it asked for, and the actions it

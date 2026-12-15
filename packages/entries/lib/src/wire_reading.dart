@@ -1,4 +1,4 @@
-part of 'format.dart';
+part of 'entries.dart';
 
 /// What [read] reads from an object at [field], a field of the wrong shape
 /// named by its dotted path from [field]: checked_json names it by its key

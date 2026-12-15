@@ -1,4 +1,4 @@
-part of 'format.dart';
+part of 'entries.dart';
 
 // A model call is an action the loop proposes for itself, decided by the
 // airlock like any other (https://github.com/enspyrco/intersyntactic/pull/1168).

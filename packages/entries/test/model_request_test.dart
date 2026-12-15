@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:checked_json/checked_json.dart';
-import 'package:is_agent_loop_format/is_agent_loop_format.dart';
+import 'package:is_agent_loop_entries/is_agent_loop_entries.dart';
 import 'package:is_content_id/is_content_id.dart';
 import 'package:is_shapes/testing.dart';
 import 'package:is_outcome_vocabulary/is_outcome_vocabulary.dart';
