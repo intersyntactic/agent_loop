@@ -1,0 +1,11 @@
+/// The logbook entries agent_loop writes on its trajectory's chain, as
+/// types and their JSON: the model request and its pieces, the record that
+/// it asked for a summary, and each action it proposes, at its place in the
+/// trajectory.
+///
+/// Only agent_loop writes these kinds. The flight director reads a
+/// proposal and decides it; a driver carries an allowed one out.
+library;
+
+export 'src/format.dart';
+export 'src/history_summary_asked.dart';
