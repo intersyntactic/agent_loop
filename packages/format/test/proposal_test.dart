@@ -507,6 +507,16 @@ void main() {
     expect(ActionProposedByAgentLoop.kind, 'action-proposed-by-agent-loop');
   });
 
+  test('withInput writes the same proposal and reach as the program does', () {
+    final fetch = WebFetch(teams, keep: BodyToKeep.text, signIn: hart);
+    final work = Program.fetch.withInput(fetch);
+    final at = ProposedForTheReply.at(2, 0);
+
+    expect(work.program, Program.fetch);
+    expect(work.proposal(at: at), Program.fetch.proposal(fetch, at: at));
+    expect(work.reach, isA<FetchesFromWeb>());
+  });
+
   group('ProgramWithInput.read', () {
     final place = ProposedForTheReply.at(2, 0);
 

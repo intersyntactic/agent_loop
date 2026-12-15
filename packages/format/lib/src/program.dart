@@ -29,6 +29,10 @@ sealed class Program<I, O extends Object> {
   /// what the airlock decides and the logbook keeps.
   Reach reachOf(I input);
 
+  /// This program with [input], typed by the program it is called on, so
+  /// `Program.write.withInput('text')` doesn't compile.
+  ProgramWithInput<I, O> withInput(I input) => ProgramWithInput._(this, input);
+
   /// The body of an [ActionProposedByAgentLoop.kind] logbook entry
   /// proposing this program on [input] at [at].
   String proposal(I input, {required PlaceInTrajectory at}) => jsonEncode({
