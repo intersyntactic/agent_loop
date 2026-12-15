@@ -18,7 +18,7 @@ dependencies:
   is_flight_rules:
     git:
       url: https://github.com/intersyntactic/flight_rules.git
-      ref: eede2b51315923b8870b957cc506f729c023410b
+      ref: a864a1a469883b73f7135bb2583c64fd8bdec3ac
   is_model_vocabulary: ^0.7.1
   is_outcome_vocabulary: ^0.4.0
   is_program_request_vocabulary: ^0.4.1

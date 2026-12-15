@@ -160,6 +160,3 @@ List<EntryId> _entryIds(String field, List<String> hexes) => [
     EntryId.parse(hex) ??
         (throw FormatException('$field[$i]: not an entry id')),
 ];
-
-/// One of the two texts a [ModelRequestFromPieces] names.
-enum TextOfModelRequest { systemPrompt, request }

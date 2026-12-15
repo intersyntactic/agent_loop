@@ -181,8 +181,8 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: eede2b51315923b8870b957cc506f729c023410b
-      resolved-ref: eede2b51315923b8870b957cc506f729c023410b
+      ref: a864a1a469883b73f7135bb2583c64fd8bdec3ac
+      resolved-ref: a864a1a469883b73f7135bb2583c64fd8bdec3ac
       url: "https://github.com/intersyntactic/flight_rules.git"
     source: git
     version: "0.27.0"
