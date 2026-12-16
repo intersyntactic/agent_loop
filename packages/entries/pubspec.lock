@@ -180,11 +180,10 @@ packages:
   is_flight_rules:
     dependency: "direct main"
     description:
-      path: "."
-      ref: "2286e28cfb8e78091a245c211c2c02ac7220983a"
-      resolved-ref: "2286e28cfb8e78091a245c211c2c02ac7220983a"
-      url: "https://github.com/intersyntactic/flight_rules.git"
-    source: git
+      name: is_flight_rules
+      sha256: "08fb6954eead51e87a6378b384caaa7dadcd2008748f1b161b67428abd6ae4d0"
+      url: "https://pub.dev"
+    source: hosted
     version: "0.27.0"
   is_model_vocabulary:
     dependency: "direct main"
@@ -246,10 +245,10 @@ packages:
     dependency: transitive
     description:
       name: is_tool_definition_vocabulary
-      sha256: "247e7722af7c0c40fbd7f512564f5e4191c43ca09d9f88f1be8607498303c987"
+      sha256: "34068d8abdbade4b08dcee7d0cec392e05121f4e71a5371d143a55923de5c0dc"
       url: "https://pub.dev"
     source: hosted
-    version: "0.11.0"
+    version: "0.12.0"
   is_tool_expression_vocabulary:
     dependency: transitive
     description:
