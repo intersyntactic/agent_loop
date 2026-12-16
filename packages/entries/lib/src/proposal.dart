@@ -2,10 +2,10 @@ part of 'entries.dart';
 
 // An agent loop writes an [ActionProposedByAgentLoop] logbook entry on its
 // trajectory's chain, which the logbook service takes only from that path's
-// loop user. The airlock reads it, decides, and keeps its decision and then
+// loop user. The flight director reads it, decides, and keeps its decision and then
 // an [outcomeOfProposedActionKind] logbook entry naming the proposal, with
-// what the action came to. trajectory_runner hands that entry to the path's
-// loop. The airlock has no door of its own.
+// what the action came to. The deck chief hands that entry to the path's
+// loop. The flight director has no door of its own.
 
 /// Where in its trajectory a loop proposed an action. A trajectory is a run
 /// of steps, each one model call and what it caused, or one flight director

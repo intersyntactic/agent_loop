@@ -1,11 +1,11 @@
 part of 'entries.dart';
 
 // A model call is an action the loop proposes for itself, decided by the
-// airlock like any other (https://github.com/enspyrco/intersyntactic/pull/1168).
+// flight director like any other (https://github.com/enspyrco/intersyntactic/pull/1168).
 // What a step sends is in the logbook before it is sent: the loop writes
 // each text it drew from its messages, the system prompt and the request, as
 // pieces, byte ranges of the exact bytes sent, whole when a text won't
-// split, then a [ModelRequestFromPieces] naming them. The airlock joins each text's
+// split, then a [ModelRequestFromPieces] naming them. The flight director joins each text's
 // pieces, checks the join against its sha256, and hands the model driver
 // exactly those bytes, so what it allows is what is sent.
 
@@ -78,7 +78,7 @@ final class TextFromPieces {
   final ObjectId sha256;
 
   /// The text, from [texts], the text of each of [pieces] in order, joined;
-  /// or [NothingRan] with why it is not the text this names. The airlock gives
+  /// or [NothingRan] with why it is not the text this names. The flight director gives
   /// the model driver nothing else.
   Outcome<String> join(List<String> texts) {
     if (texts.length != pieces.length) {

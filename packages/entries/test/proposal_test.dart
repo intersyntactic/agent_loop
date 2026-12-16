@@ -8,7 +8,6 @@ import 'package:is_flight_rules/is_flight_rules.dart'
         FetchesFromWeb,
         MakesWebRequests,
         ModelRequestEntryId,
-        Reach,
         Reads,
         WebFetch;
 import 'package:is_shapes/testing.dart';
@@ -39,106 +38,94 @@ ProposedRequest teamsPost(String text) => ProposedRequest.change(
 String teamsMessageOf(String text) =>
     jsonEncode({'type': 'message', 'text': text});
 
-/// One input for every program.
-final _each =
-    <
-      ({String Function(PlaceInTrajectory at) proposal, Reach Function() reach})
-    >[
-      _one(Program.read, RelativePath('a.dart')),
-      _one(Program.readBytes, RelativePath('a.docx')),
-      _one(Program.write, FileText(RelativePath('a'), 'x')),
-      _one(Executable.parse('git')!, const Args(['status'])),
-      _one(Program.makeWebRequests, ChangingRequests.of([teamsPost('hi')])!),
-      _one(Program.fetch, WebFetch(teams, keep: BodyToKeep.text, signIn: hart)),
-      _one(
-        Program.askTheModel,
-        ModelRequestEntryId(request: fixtureEntryId('the request')),
-      ),
-      _one(
-        Program.postToTrajectoryConversation,
-        PostContent(text: PostText.parse('done')!),
-      ),
-    ];
+final git = ProgramName.parse('git')!;
+final aWrite = WriteAction(FileText(RelativePath('a'), 'x'));
 
-/// [program] on [input], kept typed together: the pair a tool would build.
-({String Function(PlaceInTrajectory at) proposal, Reach Function() reach})
-_one<I, O extends Object>(Program<I, O> program, I input) => (
-  proposal: (at) => program.proposal(input, at: at),
-  reach: () => program.reachOf(input),
-);
+/// One action of every case.
+final _each = <Action<Object>>[
+  ReadAction(RelativePath('a.dart')),
+  ReadBytesAction(RelativePath('a.docx')),
+  aWrite,
+  RunAction(git, const Args(['status'])),
+  MakeWebRequestsAction(ChangingRequests.of([teamsPost('hi')])!),
+  FetchAction(WebFetch(teams, keep: BodyToKeep.text, signIn: hart)),
+  AskTheModelAction(
+    ModelRequestEntryId(request: fixtureEntryId('the request')),
+  ),
+  PostAction(PostContent(text: PostText.parse('done')!)),
+];
 
 void main() {
-  test(
-    'a proposal reads back as the same program on the same input, typed',
-    () {
-      final at = ProposedForAnIntent.at(1, 0, 2);
-      for (final p in _each) {
-        final written = p.proposal(at);
-        final proposal = switch (ActionProposedByAgentLoop.read(written)) {
-          final ActionProposedByAgentLoop proposal => proposal,
-          Rejected(:final why) => fail('$written rejected: $why'),
-        };
-        expect(proposal.place, at);
-        expect(
-          proposal.open(
-            <I, O extends Object>(program, input) =>
-                program.proposal(input, at: at),
-          ),
-          written,
-        );
-        expect(proposal.reach.runtimeType, p.reach().runtimeType);
-      }
-    },
-  );
+  test('a proposal reads back as the same action, of the same case', () {
+    final at = ProposedForAnIntent.at(1, 0, 2);
+    expect(
+      {for (final a in _each) a.actionCase},
+      ActionCase.values.toSet(),
+      reason: 'one of every case',
+    );
+    for (final a in _each) {
+      final written = a.proposal(at: at);
+      final proposal = switch (ActionProposedByAgentLoop.read(written)) {
+        final ActionProposedByAgentLoop proposal => proposal,
+        Rejected(:final why) => fail('$written rejected: $why'),
+      };
+      expect(proposal.place, at);
+      expect(proposal.action.runtimeType, a.runtimeType);
+      expect(proposal.action.proposal(at: at), written);
+      expect(proposal.action.reach.runtimeType, a.reach.runtimeType);
+    }
+  });
 
-  test('an outcome reads back with the program that was proposed', () {
+  test('open hands the action over with its own output type', () {
+    final proposal = switch (ActionProposedByAgentLoop.read(
+      aWrite.proposal(at: ProposedForAnIntent.at(0, 0, 0)),
+    )) {
+      final ActionProposedByAgentLoop proposal => proposal,
+      Rejected(:final why) => fail(why),
+    };
+    expect(proposal.action.open(<O extends Object>(_) => O), Wrote);
+  });
+
+  test('an outcome reads back with the action that was proposed', () {
     final outcomes = <Outcome<Wrote>>[
       const Ran(Wrote(replaced: true)),
       const NothingRan('denied'),
       const StoppedPartway(why: 'disk full', done: null),
     ];
     for (final outcome in outcomes) {
-      final json = JsonValue.decode(
-        jsonEncode(Program.write.outcomeToJson(outcome)),
-      );
+      final json = JsonValue.decode(jsonEncode(aWrite.outcomeToJson(outcome)));
       expect(
-        jsonEncode(
-          Program.write.outcomeToJson(Program.write.outcomeFromJson(json)),
-        ),
-        jsonEncode(Program.write.outcomeToJson(outcome)),
+        jsonEncode(aWrite.outcomeToJson(aWrite.outcomeFromJson(json))),
+        jsonEncode(aWrite.outcomeToJson(outcome)),
       );
     }
     expect(
-      () => Program.write.outcomeFromJson(JsonValue.decode('{"kind":"maybe"}')),
+      () => aWrite.outcomeFromJson(JsonValue.decode('{"kind":"maybe"}')),
       throwsFormatException,
     );
   });
 
   test('a bad output is refused by the field it was read from, named once', () {
-    String refusal(Program<Object?, Object> program, String json) {
+    String refusal(Action<Object> action, String json) {
       try {
-        program.outcomeFromJson(JsonValue.decode(json));
+        action.outcomeFromJson(JsonValue.decode(json));
       } on FormatException catch (e) {
         return e.message;
       }
       return 'read';
     }
 
-    final git = Executable.parse('git')!;
     expect(
       [
-        refusal(Program.write, '{"kind":"ran","output":7}'),
+        refusal(aWrite, '{"kind":"ran","output":7}'),
+        refusal(aWrite, '{"kind":"stoppedPartway","why":"disk full","done":7}'),
+        refusal(aWrite, '{"kind":"ran","output":{"replaced":7}}'),
         refusal(
-          Program.write,
-          '{"kind":"stoppedPartway","why":"disk full","done":7}',
-        ),
-        refusal(Program.write, '{"kind":"ran","output":{"replaced":7}}'),
-        refusal(
-          Program.write,
+          aWrite,
           '{"kind":"stoppedPartway","why":"disk full","done":{"replaced":7}}',
         ),
         refusal(
-          git,
+          RunAction(git, const Args([])),
           '{"kind":"ran","output":{"kind":"exited","exitCode":"x",'
           '"stdout":"","stderr":""}}',
         ),
@@ -161,11 +148,11 @@ void main() {
       to,
       SourceMessageId.parse('3EB0C767D26A1D9B')!,
     );
-    final program = Program.postToTrajectoryConversation;
+    final post = PostAction(PostContent(text: PostText.parse('done')!));
     final json = JsonValue.decode(
-      jsonEncode(program.outcomeToJson(Ran([posted]))),
+      jsonEncode(post.outcomeToJson(Ran([posted]))),
     );
-    final back = switch (program.outcomeFromJson(json)) {
+    final back = switch (post.outcomeFromJson(json)) {
       Ran(:final output) => output,
       NothingRan() || StoppedPartway() => null,
     };
@@ -180,11 +167,11 @@ void main() {
       ),
       SourceMessageId.parse('3EB0C767D26A1D9B')!,
     );
-    final program = Program.postToTrajectoryConversation;
-    final written = jsonEncode(program.outcomeToJson(Ran([posted])));
+    final post = PostAction(PostContent(text: PostText.parse('done')!));
+    final written = jsonEncode(post.outcomeToJson(Ran([posted])));
     String refusal(String json) {
       try {
-        program.outcomeFromJson(JsonValue.decode(json));
+        post.outcomeFromJson(JsonValue.decode(json));
       } on FormatException catch (e) {
         return e.message;
       }
@@ -229,9 +216,9 @@ void main() {
       [
         'not a proposal',
         'not a proposal',
-        'not a program',
-        'not a program',
-        'not a program',
+        'not an action',
+        'not an action',
+        'not an action',
         'not a place',
         'not a place',
       ],
@@ -244,21 +231,20 @@ void main() {
         '"https://smba.trafficmanager.net","path":"/v3/conversations/c/'
         'activities","signIn":"hart-bot","keep":"text"}}';
     expect(
-      Program.fetch.proposal(
+      FetchAction(
         WebFetch(
           teams,
           path: conversation,
           keep: BodyToKeep.text,
           signIn: hart,
         ),
-        at: ProposedForThePost.at(0, 1),
-      ),
+      ).proposal(at: ProposedForThePost.at(0, 1)),
       written,
     );
     expect(
       ActionProposedByAgentLoop.read(written),
       isA<ActionProposedByAgentLoop>().having(
-        (p) => p.reach,
+        (p) => p.action.reach,
         'reach',
         isA<FetchesFromWeb>(),
       ),
@@ -388,15 +374,13 @@ void main() {
   test('a proposal to make web requests read back says exactly what it would '
       'send', () {
     final proposal = ActionProposedByAgentLoop.read(
-      Program.makeWebRequests.proposal(
-        ChangingRequests.of([teamsPost('open')])!,
-        at: ProposedForThePost.at(0, 1),
-      ),
+      MakeWebRequestsAction(ChangingRequests.of([teamsPost('open')])!)
+          .proposal(at: ProposedForThePost.at(0, 1)),
     );
     expect(
       proposal,
       isA<ActionProposedByAgentLoop>().having(
-        (p) => p.reach,
+        (p) => p.action.reach,
         'reach',
         isA<MakesWebRequests>().having(
           (r) => r.requests.single.body?.text,
@@ -417,7 +401,7 @@ void main() {
       'input': input,
     });
     expect(switch (ActionProposedByAgentLoop.read(wire(input))) {
-      ActionProposedByAgentLoop(program: AskTheModel()) => 'a model call',
+      ActionProposedByAgentLoop(action: AskTheModelAction()) => 'a model call',
       _ => 'not one',
     }, 'a model call');
     for (final bad in <Object?>[
@@ -507,100 +491,92 @@ void main() {
     expect(ActionProposedByAgentLoop.kind, 'action-proposed-by-agent-loop');
   });
 
-  test('withInput writes the same proposal and reach as the program does', () {
-    final fetch = WebFetch(teams, keep: BodyToKeep.text, signIn: hart);
-    final work = Program.fetch.withInput(fetch);
-    final at = ProposedForThePost.at(2, 0);
-
-    expect(work.program, Program.fetch);
-    expect(work.proposal(at: at), Program.fetch.proposal(fetch, at: at));
-    expect(work.reach, isA<FetchesFromWeb>());
-  });
-
-  group('ProgramWithInput.read', () {
+  group('Action.read', () {
     final place = ProposedForThePost.at(2, 0);
 
-    test('reads a program and its input as the airlock reads a proposal', () {
-      final read = ProgramWithInput.read('read', 'reports/q3.txt');
+    test('reads an action as the flight director reads a proposal', () {
+      final read = Action.read('read', 'reports/q3.txt');
       expect(
         read,
-        isA<ProgramWithInput<Object?, Object>>()
-            .having((w) => w.program, 'program', Program.read)
-            .having((w) => w.reach, 'reach', isA<Reads>()),
+        isA<ReadAction>().having((a) => a.reach, 'reach', isA<Reads>()),
       );
       final body = switch (read) {
-        final ProgramWithInput<Object?, Object> work => work.proposal(
-          at: place,
-        ),
-        NotAProgramWithInput(:final why) => fail(why),
+        final Action<Object> action => action.proposal(at: place),
+        NotAnAction(:final why) => fail(why),
       };
       expect(switch (ActionProposedByAgentLoop.read(body)) {
-        ActionProposedByAgentLoop(:final place, program: ReadFile()) => place,
+        ActionProposedByAgentLoop(:final place, action: ReadAction()) => place,
         _ => null,
       }, place);
     });
 
     test('reads `run` by its executable', () {
       expect(
-        ProgramWithInput.read('run', {
+        Action.read('run', {
           'args': ['--version'],
         }, executable: 'dart'),
-        isA<ProgramWithInput<Object?, Object>>().having(
-          (w) => w.program,
+        isA<RunAction>().having(
+          (a) => a.program,
           'program',
-          Executable.parse('dart'),
+          ProgramName.parse('dart'),
         ),
       );
       expect(
-        ProgramWithInput.read('run', {
+        Action.read('run', {
           'args': ['--version'],
         }),
-        isA<NotAProgramWithInput>(),
+        isA<NotAnAction>(),
         reason: 'run without an executable',
       );
       expect(
-        ProgramWithInput.read('run', ['--version'], executable: 'dart'),
-        isA<NotAProgramWithInput>(),
+        Action.read('run', ['--version'], executable: 'dart'),
+        isA<NotAnAction>(),
       );
       expect(
-        ProgramWithInput.read('start', {
+        Action.read('read', 'a.dart', executable: 'dart'),
+        isA<NotAnAction>(),
+        reason: 'only run names an executable',
+      );
+      expect(
+        Action.read('start', {
           'args': ['--version'],
         }, executable: 'dart'),
-        isA<NotAProgramWithInput>(),
-        reason: '`start` is no longer a program',
+        isA<NotAnAction>(),
+        reason: '`start` is not an action',
       );
     });
 
-    test('writes a program it runs under `run`', () {
+    test('writes a run with its executable beside the case', () {
       final written = JsonValue.decode(
-        Executable.parse('dart')!.proposal(
+        RunAction(
+          ProgramName.parse('dart')!,
           const Args(['--version']),
-          at: ProposedForAnIntent.at(1, 0, 2),
-        ),
+        ).proposal(at: ProposedForAnIntent.at(1, 0, 2)),
       ).asObject();
       expect(written.string('program'), 'run');
       expect(written.string('executable'), 'dart');
     });
 
-    test('says why what it was given is not one, as the airlock would', () {
-      String? why(String program, Object? input) =>
-          switch (ProgramWithInput.read(program, input)) {
-            NotAProgramWithInput(:final why) => why,
-            ProgramWithInput() => null,
+    test('says why what it was given is not one, as the flight director '
+        'would', () {
+      String? why(String actionCase, Object? input) =>
+          switch (Action.read(actionCase, input)) {
+            NotAnAction(:final why) => why,
+            Action() => null,
           };
       final unknown = why('delete', 'x');
-      expect(unknown, 'not a program');
-      expect(why('marker-SENTINEL', 'x'), 'not a program');
+      expect(unknown, 'not an action');
+      expect(why('marker-SENTINEL', 'x'), 'not an action');
       final badInput = why('fetch', {'origin': 'https://example.com'});
       expect(badInput, isNotNull);
-      for (final (program, input, reason) in [
+      for (final (actionCase, input, reason) in [
         ('delete', 'x', unknown),
         ('fetch', {'origin': 'https://example.com'}, badInput),
       ]) {
         expect(
           _rejected(
             jsonEncode({
-              'program': program,
+              'program': actionCase,
               'place': place.toJson(),
               'input': input,
             }),
@@ -611,13 +587,25 @@ void main() {
     });
   });
 
-  test('names are checked once, at the boundary', () {
+  test('a reach goes to the wire and back as the action that makes it', () {
+    for (final a in _each) {
+      final json = JsonValue.decode(jsonEncode(reachToJson(a.reach)))
+          .asObject();
+      expect(reachFromJson(json, 'reach').runtimeType, a.reach.runtimeType);
+    }
     expect(
-      ['', ' ', 'git status', 'git\tlog'].map(Executable.parse),
-      everyElement(isNull),
+      () => reachFromJson(
+        JsonValue.decode('{"program":"delete","input":"x"}').asObject(),
+        'reach',
+      ),
+      throwsA(
+        isA<FormatException>().having(
+          (e) => e.message,
+          'message',
+          'reach.program: not an action',
+        ),
+      ),
     );
-    expect(Executable.parse('git'), Executable.parse('git'));
-    expect(Executable.parse('git'), isNot(Executable.parse('dart')));
   });
 }
 
