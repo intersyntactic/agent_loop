@@ -180,11 +180,12 @@ packages:
   is_flight_rules:
     dependency: "direct main"
     description:
-      name: is_flight_rules
-      sha256: "08fb6954eead51e87a6378b384caaa7dadcd2008748f1b161b67428abd6ae4d0"
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.27.0"
+      path: "."
+      ref: "3464097f72f10f490cefcb257b0fff879c386055"
+      resolved-ref: "3464097f72f10f490cefcb257b0fff879c386055"
+      url: "https://github.com/intersyntactic/flight_rules.git"
+    source: git
+    version: "0.28.0"
   is_model_vocabulary:
     dependency: "direct main"
     description:
@@ -213,10 +214,10 @@ packages:
     dependency: "direct main"
     description:
       name: is_program_request_vocabulary
-      sha256: "171c548331261047630843a77f2fa7f8d6ecc28a2a1edad436d2a2090d347497"
+      sha256: "6ffb9a7e1828cf13a0b55f6295da2123d62e4f342c197826f9ad13a9dc5fcb3e"
       url: "https://pub.dev"
     source: hosted
-    version: "0.4.2"
+    version: "0.5.0"
   is_relative_path_vocabulary:
     dependency: "direct main"
     description:

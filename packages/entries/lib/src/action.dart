@@ -234,7 +234,7 @@ final class WriteAction extends Action<Wrote> {
 
 /// Starts [program], such as `git`, as a process with [args]; it reaches
 /// whatever the process can.
-final class RunAction extends Action<ExecResult> {
+final class RunAction extends Action<RunResult> {
   const RunAction(this.program, this.args) : super._();
 
   final ProgramName program;
@@ -250,11 +250,11 @@ final class RunAction extends Action<ExecResult> {
   Object? _inputToJson() => args.toJson();
 
   @override
-  Object? _outputToJson(ExecResult output) => output.toJson();
+  Object? _outputToJson(RunResult output) => output.toJson();
 
   @override
-  ExecResult _outputFromJson(Object? json, String field) =>
-      _namingField(_fromPlain(ExecResult.fromJson))(json, field);
+  RunResult _outputFromJson(Object? json, String field) =>
+      _namingField(_fromPlain(RunResult.fromJson))(json, field);
 }
 
 /// Makes [requests] to the web, exactly these, in order, each to its origin
