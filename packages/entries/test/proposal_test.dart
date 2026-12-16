@@ -201,19 +201,21 @@ void main() {
         for (final request in <Object?>[
           null,
           'read a.dart',
-          {...proposal, 'program': 'delete'},
-          {...proposal, 'program': 'run'},
-          {...proposal, 'program': 'start', 'executable': 'dart'},
-          {...proposal, 'program': 'read', 'place': 'first'},
+          {...proposal, 'program': 'read'},
+          {...proposal, 'action': 'delete'},
+          {...proposal, 'action': 'run'},
+          {...proposal, 'action': 'start', 'executable': 'dart'},
+          {...proposal, 'action': 'read', 'place': 'first'},
           {
             ...proposal,
-            'program': 'read',
+            'action': 'read',
             'place': [1, 0],
           },
         ])
           _rejected(request is String ? request : jsonEncode(request)),
       ],
       [
+        'not a proposal',
         'not a proposal',
         'not a proposal',
         'not an action',
@@ -227,7 +229,7 @@ void main() {
 
   test('a fetch proposal is written to these bytes, and they read back', () {
     const written =
-        '{"place":[0,"post",1],"program":"fetch","input":{"origin":'
+        '{"place":[0,"post",1],"action":"fetch","input":{"origin":'
         '"https://smba.trafficmanager.net","path":"/v3/conversations/c/'
         'activities","signIn":"hart-bot","keep":"text"}}';
     expect(
@@ -270,7 +272,7 @@ void main() {
           _rejected(
             jsonEncode({
               'place': [1, 0, 0],
-              'program': 'fetch',
+              'action': 'fetch',
               'input': {...fetch, ...extra},
             }),
           ),
@@ -301,7 +303,7 @@ void main() {
         _rejected(
           jsonEncode({
             'place': [1, 0, 0],
-            'program': 'fetch',
+            'action': 'fetch',
             'input': {...fetch, ...bad},
           }),
         ),
@@ -318,7 +320,7 @@ void main() {
       'is rejected, naming the part', () {
     String propose(Object? input) => jsonEncode({
       'place': [1, 0, 0],
-      'program': 'make-web-requests',
+      'action': 'make-web-requests',
       'input': input,
     });
     final post = switch (encodeProposedRequest(teamsPost('hi'))) {
@@ -396,7 +398,7 @@ void main() {
     final request = fixtureEntryId('the request');
     final input = {'request': request.hex};
     String wire(Object? input) => jsonEncode({
-      'program': 'model',
+      'action': 'model',
       'place': [1, 'model-call'],
       'input': input,
     });
@@ -553,7 +555,7 @@ void main() {
           const Args(['--version']),
         ).proposal(at: ProposedForAnIntent.at(1, 0, 2)),
       ).asObject();
-      expect(written.string('program'), 'run');
+      expect(written.string('action'), 'run');
       expect(written.string('executable'), 'dart');
     });
 
@@ -576,7 +578,7 @@ void main() {
         expect(
           _rejected(
             jsonEncode({
-              'program': actionCase,
+              'action': actionCase,
               'place': place.toJson(),
               'input': input,
             }),
@@ -595,14 +597,14 @@ void main() {
     }
     expect(
       () => reachFromJson(
-        JsonValue.decode('{"program":"delete","input":"x"}').asObject(),
+        JsonValue.decode('{"action":"delete","input":"x"}').asObject(),
         'reach',
       ),
       throwsA(
         isA<FormatException>().having(
           (e) => e.message,
           'message',
-          'reach.program: not an action',
+          'reach.action: not an action',
         ),
       ),
     );

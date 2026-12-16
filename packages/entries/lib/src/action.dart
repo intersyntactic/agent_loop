@@ -98,7 +98,7 @@ enum ActionCase {
   final String wire;
 }
 
-const _caseKey = 'program';
+const _caseKey = 'action';
 const _executableKey = 'executable';
 const _inputKey = 'input';
 
