@@ -56,7 +56,7 @@ final _each =
       ),
       _one(
         Program.postToTrajectoryConversation,
-        ReplyContent(text: ReplyText.parse('done')!),
+        PostContent(text: PostText.parse('done')!),
       ),
     ];
 
@@ -154,7 +154,7 @@ void main() {
   });
 
   test('a post a driver sent reads back as posted to its address', () {
-    final to = RepliesThroughDriverToAddress(
+    final to = PostsThroughDriverToAddress(
       AddressInExternalSystem.parse('whatsapp:61400000000@s.whatsapp.net')!,
     );
     final posted = PostedThroughDriverToAddress.answering(
@@ -175,7 +175,7 @@ void main() {
   test('a post that does not read is refused by its field, never '
       'by a key the sender chose', () {
     final posted = PostedThroughDriverToAddress.answering(
-      RepliesThroughDriverToAddress(
+      PostsThroughDriverToAddress(
         AddressInExternalSystem.parse('whatsapp:61400000000@s.whatsapp.net')!,
       ),
       SourceMessageId.parse('3EB0C767D26A1D9B')!,

@@ -224,7 +224,7 @@ final class FetchFromWeb extends Program<WebFetch, WebResponse> {
 }
 
 /// Posts into the trajectory's conversation, the one its starting message
-/// came from: the [ReplyContent] goes there and nowhere else, as the
+/// came from: the [PostContent] goes there and nowhere else, as the
 /// sign-in the flight director chose.
 ///
 /// The model gives the content alone. Where it goes and as whom are the
@@ -234,20 +234,20 @@ final class FetchFromWeb extends Program<WebFetch, WebResponse> {
 /// answering the granted endpoint, so the conversation the logbook records
 /// is the grant's.
 final class PostToTrajectoryConversation
-    extends Program<ReplyContent, List<PostedMessage>> {
+    extends Program<PostContent, List<PostedMessage>> {
   const PostToTrajectoryConversation();
 
   @override
   String get name => 'post-to-trajectory-conversation';
 
   @override
-  Reach reachOf(ReplyContent content) => RepliesToOwnConversation(content);
+  Reach reachOf(PostContent content) => PostsToTrajectoryConversation(content);
 
   @override
-  _Wire<ReplyContent, List<PostedMessage>> get _wire => _Wire(
+  _Wire<PostContent, List<PostedMessage>> get _wire => _Wire(
     {'program': 'post-to-trajectory-conversation'},
-    inputToJson: encodeReplyContent,
-    inputFromJson: _namingField(_fromPlain(decodeReplyContent)),
+    inputToJson: encodePostContent,
+    inputFromJson: _namingField(_fromPlain(decodePostContent)),
     outputToJson: _postedMessagesToJson,
     outputFromJson: _postedMessagesFromJson,
   );
@@ -539,7 +539,7 @@ Object? reachToJson(Reach reach) {
     ),
     FetchesFromWeb(:final fetch) => as(Program.fetch, fetch),
     CallsTheModel(:final call) => as(Program.askTheModel, call),
-    RepliesToOwnConversation(:final content) => as(
+    PostsToTrajectoryConversation(:final content) => as(
       Program.postToTrajectoryConversation,
       content,
     ),

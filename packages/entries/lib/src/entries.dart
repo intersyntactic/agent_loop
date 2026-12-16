@@ -14,7 +14,7 @@ import 'package:is_flight_rules/is_flight_rules.dart'
         Reach,
         Reads,
         ReadsAs,
-        RepliesToOwnConversation,
+        PostsToTrajectoryConversation,
         Runs,
         WebFetch,
         Writes;

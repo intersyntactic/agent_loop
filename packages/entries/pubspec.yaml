@@ -12,13 +12,13 @@ environment:
 dependencies:
   checked_json: ^0.6.0
   is_content_id: ^0.2.1
-  is_conversation_vocabulary: ^0.11.0
+  is_conversation_vocabulary: ^0.12.0
   is_file_request_vocabulary: ^0.6.1
   # Until is_flight_rules 0.27.0 is published.
   is_flight_rules:
     git:
       url: https://github.com/intersyntactic/flight_rules.git
-      ref: a864a1a469883b73f7135bb2583c64fd8bdec3ac
+      ref: 2286e28cfb8e78091a245c211c2c02ac7220983a
   is_model_vocabulary: ^0.7.1
   is_outcome_vocabulary: ^0.4.0
   is_program_request_vocabulary: ^0.4.1
