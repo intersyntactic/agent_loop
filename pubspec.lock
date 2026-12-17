@@ -299,13 +299,12 @@ packages:
     source: hosted
     version: "0.1.4"
   is_tool_call_handler:
-    dependency: "direct overridden"
+    dependency: transitive
     description:
-      path: "."
-      ref: b6e7efed5b4f5abe8babc71516b281809aa780c7
-      resolved-ref: b6e7efed5b4f5abe8babc71516b281809aa780c7
-      url: "https://github.com/intersyntactic/tool_call_handler.git"
-    source: git
+      name: is_tool_call_handler
+      sha256: "50f37102d18deae5d97c68db4db2fd612257792d174dfac80aecf034119445d4"
+      url: "https://pub.dev"
+    source: hosted
     version: "0.3.0"
   is_tool_definition_vocabulary:
     dependency: transitive
