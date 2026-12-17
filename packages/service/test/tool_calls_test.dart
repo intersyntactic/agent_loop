@@ -31,7 +31,7 @@ import 'package:is_web_address_vocabulary/is_web_address_vocabulary.dart'
     show Origin, WebPath;
 import 'package:is_model_vocabulary/is_model_vocabulary.dart'
     show ToolFailed, ToolName, ToolRan, ToolRefused, ToolResult;
-import 'package:is_sign_in_vocabulary/is_sign_in_vocabulary.dart' show SignIn;
+import 'package:is_account_vocabulary/is_account_vocabulary.dart' show Account;
 import 'package:is_tool_definition_vocabulary/is_tool_definition_vocabulary.dart'
     show Expression, Input, OneActionTool;
 import 'package:is_tool_expression_vocabulary/is_tool_expression_vocabulary.dart'
@@ -170,16 +170,16 @@ void main() {
               WebFetch(
                 :final origin,
                 :final path,
-                :final signIn,
+                :final account,
                 :final keep,
               ) =>
-                (origin, path, signIn, keep),
+                (origin, path, account, keep),
             },
             'fetch',
             (
               Origin.parse('https://graph.microsoft.com')!,
               WebPath.parse('/v1.0/me/drive')!,
-              SignIn.parse('enspyr-test')!,
+              Account.parse('enspyr-test')!,
               BodyToKeep.text,
             ),
           ),

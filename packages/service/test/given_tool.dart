@@ -10,7 +10,7 @@ import 'package:is_tool_expression_vocabulary/is_tool_expression_vocabulary.dart
 const listChannelFolder = {
   'origin': 'https://graph.microsoft.com',
   'path': '/v1.0/drives/b!xyz/items/01F/children',
-  'signIn': 'enspyr-test',
+  'account': 'enspyr-test',
   'keep': 'text',
 };
 

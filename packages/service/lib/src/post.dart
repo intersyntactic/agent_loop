@@ -1,8 +1,8 @@
 /// A post into the trajectory's conversation, as one action through
 /// [ProposesAtNextPlace.forThePost]: a [PostAction] with its text and
 /// footer. The flight director grants the trajectory's own post endpoint
-/// and the sign-in it goes as, and its surface's writer draws the requests,
-/// so the loop names neither a place nor a sign-in.
+/// and the account it goes as, and its surface's writer draws the requests,
+/// so the loop names neither a place nor an account.
 library;
 
 import 'package:checked_json/checked_json.dart'

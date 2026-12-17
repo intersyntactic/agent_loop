@@ -1,5 +1,5 @@
 // Proves a post is one PostAction proposal at the step's first post place,
-// carrying its text and footer and naming no sign-in or place, and that a
+// carrying its text and footer and naming no account or place, and that a
 // refused post fails and a blank one says why.
 import 'dart:convert';
 
@@ -110,7 +110,7 @@ void main() {
 
   group('postAction', () {
     test('proposes the text and footer at the step\'s first post place, '
-        'naming no sign-in or place', () async {
+        'naming no account or place', () async {
       final link = _FakeLink([(_) => _posted(2)]);
 
       final result = await runToEnd(
