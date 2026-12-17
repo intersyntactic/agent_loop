@@ -157,8 +157,8 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: "6b14e4ab1723dbb63aa32898a0928648167ad5c4"
-      resolved-ref: "6b14e4ab1723dbb63aa32898a0928648167ad5c4"
+      ref: "0730b96f22c86966db4754834b7b4d56f2641c19"
+      resolved-ref: "0730b96f22c86966db4754834b7b4d56f2641c19"
       url: "https://github.com/intersyntactic/action_vocabulary.git"
     source: git
     version: "0.1.0"
@@ -182,11 +182,10 @@ packages:
   is_file_request_vocabulary:
     dependency: "direct dev"
     description:
-      path: "."
-      ref: "0d7844ecc7bd2f1035801d5f674502d111a9fb22"
-      resolved-ref: "0d7844ecc7bd2f1035801d5f674502d111a9fb22"
-      url: "https://github.com/intersyntactic/file_request_vocabulary.git"
-    source: git
+      name: is_file_request_vocabulary
+      sha256: "232605bd39d6df8a6d2f900db3e1563edc4fafd4e09b505435054a1cd3b2a226"
+      url: "https://pub.dev"
+    source: hosted
     version: "0.7.0"
   is_model_vocabulary:
     dependency: "direct dev"
