@@ -156,11 +156,10 @@ packages:
   is_action_vocabulary:
     dependency: "direct main"
     description:
-      path: "."
-      ref: "4fb35f139871e59efcd72a6f9b471039061ecffc"
-      resolved-ref: "4fb35f139871e59efcd72a6f9b471039061ecffc"
-      url: "https://github.com/intersyntactic/action_vocabulary.git"
-    source: git
+      name: is_action_vocabulary
+      sha256: "9fb478b3e2bd920b81eb0cab2c6262490cd1f8bf3af61fa8427a595d7ff62a58"
+      url: "https://pub.dev"
+    source: hosted
     version: "0.1.0"
   is_content_id:
     dependency: "direct main"

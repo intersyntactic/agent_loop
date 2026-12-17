@@ -11,11 +11,7 @@ environment:
 
 dependencies:
   checked_json: ^0.7.5
-  # Until is_action_vocabulary 0.1.0 is published.
-  is_action_vocabulary:
-    git:
-      url: https://github.com/intersyntactic/action_vocabulary.git
-      ref: 4fb35f139871e59efcd72a6f9b471039061ecffc
+  is_action_vocabulary: ^0.1.0
   is_content_id: ^0.2.1
   is_node_vocabulary: ^0.1.0
   is_outcome_vocabulary: ^0.5.0
