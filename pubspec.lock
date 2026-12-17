@@ -221,10 +221,10 @@ packages:
     dependency: transitive
     description:
       name: is_logbook
-      sha256: "8f8b168c0180a1c04c1508f517af601fbe57f82ecda83244f8a1a2fbb1d0f885"
+      sha256: b4d0fe5aa8474932c8a80a9ad0d641d96101f1183359615c2e75d9c75f2f162f
       url: "https://pub.dev"
     source: hosted
-    version: "0.17.0"
+    version: "0.17.1"
   is_logbook_client:
     dependency: transitive
     description:
