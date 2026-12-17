@@ -2,10 +2,10 @@ part of 'entries.dart';
 
 // An agent loop writes an [ActionProposedByAgentLoop] logbook entry on its
 // trajectory's chain, which the logbook service takes only from that path's
-// loop user. The flight director reads it, decides, and keeps its decision and then
-// an [outcomeOfProposedActionKind] logbook entry naming the proposal, with
-// what the action came to. The deck chief hands that entry to the path's
-// loop. The flight director has no door of its own.
+// loop user. The flight director reads it, decides, and keeps its decision
+// and then a `Kind.outcomeOfProposedAction` logbook entry naming the
+// proposal, with what the action came to. The deck chief hands that entry
+// to the path's loop. The flight director has no door of its own.
 
 /// Where in its trajectory a loop proposed an action. A trajectory is a run
 /// of steps, each one model call and what it caused, or one flight director
@@ -14,8 +14,9 @@ part of 'entries.dart';
 /// trajectory, and within it either the model call, an action of one of the
 /// intents the model's output holds, or an action of the post the loop makes
 /// from the model's final text or from the ruling. A turn, a user's message
-/// through to the agent's last post in answer, may take several steps; a place never counts turns. Each is fixed by what the logbook
-/// already holds, never by the order things ran in, so a loop that restarts
+/// through to the agent's last post in answer, may take several steps; a
+/// place never counts turns. Each is fixed by what the logbook already
+/// holds, never by the order things ran in, so a loop that restarts
 /// proposes the same actions at the same places, and a place the logbook
 /// already answers is one it need not propose again.
 ///

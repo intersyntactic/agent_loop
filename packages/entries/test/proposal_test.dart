@@ -196,7 +196,10 @@ void main() {
   });
 
   test('the logbook kinds name what they hold', () {
-    expect(ActionProposedByAgentLoop.kind, 'action-proposed-by-agent-loop');
+    expect(
+      ActionProposedByAgentLoop.kind.name,
+      'action-proposed-by-agent-loop',
+    );
   });
 }
 

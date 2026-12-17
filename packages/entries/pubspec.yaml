@@ -13,6 +13,7 @@ dependencies:
   checked_json: ^0.7.5
   is_action_vocabulary: ^0.1.0
   is_content_id: ^0.2.1
+  is_logbook_vocabulary: ^0.11.0
   is_node_vocabulary: ^0.1.0
   is_outcome_vocabulary: ^0.5.0
 

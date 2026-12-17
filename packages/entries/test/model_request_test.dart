@@ -9,13 +9,23 @@ import 'package:test/test.dart';
 
 /// [texts] as the logbook would keep them, each a piece entry, and the
 /// [TextFromPieces] naming them.
-TextFromPieces piecesOf(List<String> texts) => TextFromPieces(
+TextFromPieces piecesOf(List<String> texts) => TextFromPieces.of(
   pieces: [
     for (final (i, text) in texts.indexed)
-      fixtureEntryId('$i ${jsonEncode(ModelRequestPiece(text))}'),
+      fixtureEntryId('$i ${jsonEncode(ModelRequestPiece.of(text)!.toJson())}'),
   ],
   sha256: ObjectId.of(utf8.encode(texts.join())),
-);
+)!;
+
+/// What [read] refuses [json] with: the refusal's path and what it wanted.
+String refusal(Object? Function() read) {
+  try {
+    read();
+  } on JsonFieldException catch (e) {
+    return '${e.path}: ${e.wanted}';
+  }
+  return 'read';
+}
 
 void main() {
   // A request cut where it won't split mid-message: the history so far,
@@ -31,12 +41,14 @@ void main() {
     builtFrom: [fixtureEntryId('message 1')],
   );
 
+  String? joined(Outcome<String> outcome) => switch (outcome) {
+    Ran(:final output) => output,
+    NothingRan() || StoppedPartway() => null,
+  };
+
   test('each text joins only as its pieces hold it, in order', () {
-    expect((request.request.join(asked) as Ran<String>).output, asked.join());
-    expect(
-      (request.systemPrompt.join(system) as Ran<String>).output,
-      system.join(),
-    );
+    expect(joined(request.request.join(asked)), asked.join());
+    expect(joined(request.systemPrompt.join(system)), system.join());
     for (final wrong in [
       [asked[0], '${asked[1]} '],
       asked.reversed.toList(),
@@ -62,53 +74,92 @@ void main() {
     expect(back.request.join(asked), isA<Ran<String>>());
     expect(
       ModelRequestPiece.fromJson(
-        JsonObject.decode(jsonEncode(ModelRequestPiece(asked[1]).toJson())),
+        JsonObject.decode(jsonEncode(ModelRequestPiece.of(asked[1])!.toJson())),
       ).text,
       asked[1],
     );
-    expect(ModelRequestFromPieces.kind, 'model-request');
-    expect(ModelRequestPiece.kind, 'model-request-piece');
+    expect(ModelRequestFromPieces.kind.name, 'model-request');
+    expect(ModelRequestPiece.kind.name, 'model-request-piece');
   });
 
-  test('a model request and its pieces are read strictly', () {
-    final good =
-        jsonDecode(jsonEncode(request.toJson())) as Map<String, Object?>;
-    final text = good['request']! as Map<String, Object?>;
-    for (final json in [
-      null,
-      <String, Object?>{},
-      {...good, 'trajectory': 'x'},
-      {...good, 'systemPrompt': null},
-      {...good, 'builtFrom': null},
-      for (final bad in <Object?>[
-        {...text, 'pieces': <Object?>[]},
-        {
-          ...text,
-          'pieces': ['nope'],
-        },
-        {...text, 'sha256': 'nope'},
-        {...text, 'body': text['sha256']},
-        {'pieces': text['pieces']},
-      ])
-        {...good, 'request': bad},
-    ]) {
-      expect(
-        () => ModelRequestFromPieces.fromJson(
-          JsonObject.decode(jsonEncode(json)),
+  test('what JSON cannot carry is never a piece, and no text has none', () {
+    expect(ModelRequestPiece.of('a\u{FFFE}b'), isNull);
+    expect(ModelRequestPiece.of('cut 😀'.substring(0, 5)), isNull);
+    expect(
+      TextFromPieces.of(pieces: const [], sha256: ObjectId.of(utf8.encode(''))),
+      isNull,
+    );
+  });
+
+  test('a model request is refused at the path of its bad part, named '
+      'once', () {
+    final good = request.toJson();
+    final text = good.object('request');
+    ModelRequestFromPieces read(Map<String, Object?> fields) =>
+        ModelRequestFromPieces.fromJson(
+          JsonObject.decode(jsonEncode(good.withFields(fields))),
+        );
+    expect(
+      [
+        refusal(() => read({'trajectory': 'x'})),
+        refusal(() => read({'systemPrompt': null})),
+        refusal(() => read({'builtFrom': null})),
+        refusal(
+          () => read({
+            'builtFrom': ['nope'],
+          }),
         ),
-        throwsFormatException,
-        reason: '$json',
-      );
-    }
+        refusal(
+          () => read({
+            'request': text.withFields({'pieces': <Object?>[]}),
+          }),
+        ),
+        refusal(
+          () => read({
+            'request': text.withFields({
+              'pieces': ['nope'],
+            }),
+          }),
+        ),
+        refusal(
+          () => read({
+            'request': text.withFields({'pieces': 7}),
+          }),
+        ),
+        refusal(
+          () => read({
+            'request': text.withFields({'sha256': 'nope'}),
+          }),
+        ),
+        refusal(
+          () => read({
+            'request': text.withFields({'body': 'x'}),
+          }),
+        ),
+      ],
+      [
+        ': limited to the fields its decoder reads (1 more)',
+        'systemPrompt: an object',
+        'builtFrom: a list of strings',
+        'builtFrom[0]: an entry id',
+        'request.pieces: a list of one piece or more',
+        'request.pieces[0]: an entry id',
+        startsWith('request.pieces:'),
+        'request.sha256: a sha256',
+        'request: limited to the fields its decoder reads (1 more)',
+      ],
+    );
+  });
+
+  test('a piece is read strictly', () {
     for (final json in [
-      null,
       <String, Object?>{},
       {'text': 7},
       {'text': 'x', 'role': 'user'},
     ]) {
       expect(
         () => ModelRequestPiece.fromJson(JsonObject.decode(jsonEncode(json))),
-        throwsFormatException,
+        throwsA(isA<JsonFieldException>()),
         reason: '$json',
       );
     }

@@ -27,7 +27,7 @@ final class ActionProposedByAgentLoop implements Received {
   ActionProposedByAgentLoop._(this.place, this.action);
 
   /// The entry's kind in the logbook.
-  static const kind = 'action-proposed-by-agent-loop';
+  static final kind = Kind.parse('action-proposed-by-agent-loop')!;
 
   /// [body], a [kind] logbook entry's body, read as a proposal, or
   /// [Rejected] with why it is not one; never a throw, so the loop that
