@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0
+
+- On `is_action_vocabulary` ^0.3.0 and `is_file_request_vocabulary` ^0.9.0,
+  which are on `is_trajectory_os_user_vocabulary` ^0.4.0: every OS user name
+  starts with its agency. No type here names an OS user, so the entries,
+  their JSON and what `ActionProposedByAgentLoop.read` accepts are unchanged.
+
 ## 0.2.0
 
 - On `is_action_vocabulary` ^0.2.0, `is_program_request_vocabulary` ^0.7.0
