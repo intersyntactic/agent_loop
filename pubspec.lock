@@ -157,10 +157,10 @@ packages:
     dependency: transitive
     description:
       name: is_action_vocabulary
-      sha256: "9fb478b3e2bd920b81eb0cab2c6262490cd1f8bf3af61fa8427a595d7ff62a58"
+      sha256: "69d39a073b61c3269538b953ee80b8bb16fe993e1ce37861132ff2d25ab58141"
       url: "https://pub.dev"
     source: hosted
-    version: "0.1.0"
+    version: "0.2.0"
   is_content_id:
     dependency: transitive
     description:
@@ -173,16 +173,16 @@ packages:
     dependency: transitive
     description:
       name: is_conversation_vocabulary
-      sha256: "1da23ff270f295260ca19133548b6aab83bf1bbda109f2a7e47cc3d03ef1e286"
+      sha256: "45f0371b302e7c93833d35088b9c01fc6025dc68d602d694f9c21ac8eca005bd"
       url: "https://pub.dev"
     source: hosted
-    version: "0.13.0"
+    version: "0.13.1"
   is_deck_chief_entries:
     dependency: "direct overridden"
     description:
       path: "packages/entries"
-      ref: "76753978c9645ade7adea695a879f16004cd7f54"
-      resolved-ref: "76753978c9645ade7adea695a879f16004cd7f54"
+      ref: f70975a961bc82eed6d63f57bb2aa804a32e0878
+      resolved-ref: f70975a961bc82eed6d63f57bb2aa804a32e0878
       url: "https://github.com/intersyntactic/deck_chief.git"
     source: git
     version: "0.3.0"
@@ -206,18 +206,18 @@ packages:
     dependency: transitive
     description:
       name: is_file_request_vocabulary
-      sha256: c6bc372a55b22063f5960ebe493059d61e28f3bf661a46086273d281875e3681
+      sha256: "559a33d8b7170f6b4a161330c6b105028cc6eba1aaeabc173f3e47954f0ba47e"
       url: "https://pub.dev"
     source: hosted
-    version: "0.7.1"
+    version: "0.8.0"
   is_flight_rules:
     dependency: transitive
     description:
       name: is_flight_rules
-      sha256: d581b7ac3a407e3027da7eedd30d2a64712b9ee2e15ed985b7d71f7abaf295c6
+      sha256: "2eeb9cf5029b08d147362f49dcdf587a49b742d5daf4833ced4c6e0c63da8db4"
       url: "https://pub.dev"
     source: hosted
-    version: "0.28.0"
+    version: "0.29.0"
   is_logbook:
     dependency: transitive
     description:
@@ -266,30 +266,22 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.5.0"
-  is_pool_user_vocabulary:
-    dependency: transitive
-    description:
-      name: is_pool_user_vocabulary
-      sha256: "33b3e4ccb5c489ffa2e9d3f27cebe459cb099ccede51fbada4be543128d6f9dc"
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.2.0"
   is_program_request_vocabulary:
     dependency: transitive
     description:
       name: is_program_request_vocabulary
-      sha256: "44c837d1a57a85fea8c30c92fcebbfbff793e5dbe477dd9be453de2fa21d10b2"
+      sha256: acc18a99bdfdd5fcf50dd852cd15b44f202e45fa4a9689243d7511615e332405
       url: "https://pub.dev"
     source: hosted
-    version: "0.6.0"
+    version: "0.7.0"
   is_relative_path_vocabulary:
     dependency: transitive
     description:
       name: is_relative_path_vocabulary
-      sha256: "909494ba5d1a00d54bcbc64b5430509a93f69c143c1bf666e27eedf5bc37e6df"
+      sha256: "5f3ae5b68ac257101702dcda01ea5b9136620c6ad7c479520744782326f6ead4"
       url: "https://pub.dev"
     source: hosted
-    version: "0.2.1"
+    version: "0.2.2"
   is_relayed_event_vocabulary:
     dependency: transitive
     description:
@@ -307,13 +299,14 @@ packages:
     source: hosted
     version: "0.1.4"
   is_tool_call_handler:
-    dependency: transitive
+    dependency: "direct overridden"
     description:
-      name: is_tool_call_handler
-      sha256: "7332476d6048e16ce7de086ec137405a3a258ab4ea225e852c1267021574172e"
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.2.0"
+      path: "."
+      ref: b6e7efed5b4f5abe8babc71516b281809aa780c7
+      resolved-ref: b6e7efed5b4f5abe8babc71516b281809aa780c7
+      url: "https://github.com/intersyntactic/tool_call_handler.git"
+    source: git
+    version: "0.3.0"
   is_tool_definition_vocabulary:
     dependency: transitive
     description:
@@ -335,6 +328,14 @@ packages:
     description:
       name: is_tool_expression_vocabulary
       sha256: "7d99fdf846e9b0ac43eeb5283b4ef00f3a8e87e476a43520171d97ce281725c1"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.3.0"
+  is_trajectory_os_user_vocabulary:
+    dependency: transitive
+    description:
+      name: is_trajectory_os_user_vocabulary
+      sha256: "57a527b5ecd9ae8caa081e84e028fb3029aac4b50e21108591f407dfbd895483"
       url: "https://pub.dev"
     source: hosted
     version: "0.3.0"

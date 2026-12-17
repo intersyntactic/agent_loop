@@ -9,7 +9,7 @@ import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_logbook/is_logbook.dart';
 import 'package:is_logbook/service.dart';
 import 'package:is_logbook_vocabulary/is_logbook_vocabulary.dart' show Kind;
-import 'package:is_pool_user_vocabulary/is_pool_user_vocabulary.dart'
+import 'package:is_trajectory_os_user_vocabulary/is_trajectory_os_user_vocabulary.dart'
     show LoopUser;
 import 'package:is_node_vocabulary/is_node_vocabulary.dart' show TrajectoryId;
 import 'package:is_logbook_client/is_logbook_client.dart'
