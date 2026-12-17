@@ -1,6 +1,6 @@
 // Proves which exit code each way the loop fails ends with, so the service
 // manager restarts only a write whose fate is unknown.
-import 'package:agent_loop/agent_loop.dart';
+import 'package:is_agent_loop_service/is_agent_loop_service.dart';
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_logbook_client/is_logbook_client.dart'
     show

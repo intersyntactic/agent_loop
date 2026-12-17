@@ -8,6 +8,7 @@ repository: https://github.com/intersyntactic/agent_loop
 
 environment:
   sdk: ^3.14.0
+resolution: workspace
 
 dependencies:
   checked_json: ^0.7.5

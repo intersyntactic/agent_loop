@@ -45,7 +45,7 @@ library;
 
 import 'dart:io';
 
-import 'package:agent_loop/agent_loop.dart';
+import 'package:is_agent_loop_service/is_agent_loop_service.dart';
 import 'package:is_model_vocabulary/is_model_vocabulary.dart'
     show
         CutOffReply,

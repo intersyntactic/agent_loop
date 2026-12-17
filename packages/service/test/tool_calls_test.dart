@@ -4,7 +4,7 @@
 // ToolRefused comes only from NothingRan.
 import 'dart:typed_data' show Uint8List;
 
-import 'package:agent_loop/agent_loop.dart';
+import 'package:is_agent_loop_service/is_agent_loop_service.dart';
 import 'package:checked_json/checked_json.dart' show JsonObject;
 import 'package:is_outcome_vocabulary/is_outcome_vocabulary.dart'
     show NothingRan, Outcome, Ran, StoppedPartway;

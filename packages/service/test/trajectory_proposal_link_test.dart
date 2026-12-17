@@ -6,7 +6,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:agent_loop/agent_loop.dart';
+import 'package:is_agent_loop_service/is_agent_loop_service.dart';
 import 'package:is_airlock_api/is_airlock_api.dart'
     show ModelRequestEntryId, Program, ProposedForTheModelCall;
 import 'package:is_content_id/is_content_id.dart' show ObjectId;

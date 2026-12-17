@@ -1,6 +1,6 @@
 import 'dart:convert' show jsonEncode;
 
-import 'package:agent_loop/agent_loop.dart';
+import 'package:is_agent_loop_service/is_agent_loop_service.dart';
 import 'package:is_airlock_api/is_airlock_api.dart'
     show
         ActionProposedByAgentLoop,

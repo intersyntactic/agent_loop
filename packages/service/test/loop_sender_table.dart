@@ -3,7 +3,7 @@
 // table doesn't.
 import 'dart:typed_data';
 
-import 'package:agent_loop/agent_loop.dart'
+import 'package:is_agent_loop_service/is_agent_loop_service.dart'
     show KindTheLoopWrites, kindsTheLoopReads;
 import 'package:is_logbook/service.dart' show SenderTable;
 

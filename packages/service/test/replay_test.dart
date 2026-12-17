@@ -3,7 +3,7 @@
 // never asks the model, or posts, twice for the same message.
 import 'dart:typed_data';
 
-import 'package:agent_loop/agent_loop.dart';
+import 'package:is_agent_loop_service/is_agent_loop_service.dart';
 import 'package:is_airlock_api/is_airlock_api.dart'
     show ProposedForAnIntent, ProposedForTheModelCall, ProposedForTheReply;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
