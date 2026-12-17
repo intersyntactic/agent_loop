@@ -1,6 +1,6 @@
 // Proves followTrajectoryHistory and trajectoryInput against a
 // real LogbookService: a docking-station-shaped event-admitted-to-mission
-// entry (built with is_docking_station_api's own encodeDecision, not
+// entry (built with is_docking_station_entries' own encodeDecision, not
 // hand-written JSON) interleaves correctly with the loop's own turns, in
 // logbook order, and becomes one input item per event.
 import 'dart:async';
@@ -9,26 +9,36 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:is_agent_loop_service/is_agent_loop_service.dart';
-import 'package:is_airlock_api/is_airlock_api.dart'
+import 'package:is_action_vocabulary/is_action_vocabulary.dart'
+    show AskTheModelAction, FetchAction, ModelRequestEntryId, PostAction;
+import 'package:is_agent_loop_entries/is_agent_loop_entries.dart'
     show
         ActionProposedByAgentLoop,
-        Done,
-        ModelRequestEntryId,
-        ProposedForTheModelCall,
-        Program,
-        Result,
-        WebFetch,
-        outcomeOfProposedActionToJson;
+        HistorySummaryAsked,
+        ProposedForTheModelCall;
 import 'package:is_outcome_vocabulary/is_outcome_vocabulary.dart'
-    show Outcome, NothingRan, Ran, StoppedPartway;
+    show
+        Outcome,
+        NothingRan,
+        Ran,
+        StoppedPartway,
+        outcomeOfProposedActionToJson;
 import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart'
-    show EventKey;
+    show
+        ChosenInDialog,
+        EventKey,
+        MessageSaid,
+        PersonChoseCallSettings,
+        WhetherForTheAgent,
+        WhetherSaidByAPerson;
+import 'package:is_tool_call_handler/is_tool_call_handler.dart' show Result;
 import 'package:is_web_request_vocabulary/is_web_request_vocabulary.dart'
     show
         BodyToKeep,
         SuccessfulResponse,
         TextBody,
         UnsuccessfulResponse,
+        WebFetch,
         WebResponse,
         encodeWebResponse;
 import 'package:is_model_vocabulary/is_model_vocabulary.dart'
@@ -40,8 +50,11 @@ import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show
         AddressInExternalSystem,
         ConversationKind,
+        PostContent,
+        PostText,
         PostedMessage,
-        RepliesUnderWebAddress,
+        PostsUnderWebAddress,
+        ReceivedText,
         SourceMessageId,
         UserSaid;
 import 'package:is_model_vocabulary/is_model_vocabulary.dart'
@@ -54,7 +67,7 @@ import 'package:is_model_vocabulary/is_model_vocabulary.dart'
         ToolRan,
         ToolRefused;
 import 'package:checked_json/checked_json.dart' show JsonObject;
-import 'package:is_docking_station_api/is_docking_station_api.dart';
+import 'package:is_docking_station_entries/is_docking_station_entries.dart';
 import 'package:is_flight_rules/is_flight_rules.dart'
     show ProgramsNetwork, TrajectoryMakeup;
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
@@ -67,9 +80,18 @@ import 'package:is_node_vocabulary/is_node_vocabulary.dart'
     show ActorId, DecidedBy, EntryId, TrajectoryId;
 import 'package:test/test.dart';
 
-import 'fake_airlock.dart';
+import 'fake_flight_director.dart';
+
 import 'loop_sender_table.dart';
 import 'response_statuses.dart';
+
+/// A model call, whose outcome every model call's codec writes alike.
+final _aModelCall = AskTheModelAction(
+  ModelRequestEntryId(request: EntryId.parse('ab' * 32)!),
+);
+
+/// A post, whose outcome every post's codec writes alike.
+final _aPost = PostAction(PostContent(text: PostText.parse('hi')!));
 
 void main() {
   late Directory tmp;
@@ -91,7 +113,7 @@ void main() {
           'users-assigned-to-trajectory',
           'event-admitted-to-mission',
           'event',
-          ...airlockAndDriverStandIns,
+          ...flightDirectorAndDriverStandIns,
         ],
         lines: [modelDriverLine(uid)],
       ),
@@ -134,18 +156,18 @@ void main() {
     // The admission that admits the user's message, exactly as the
     // docking station would encode it.
     final admission = SaidOnTrajectory(
-      rawEventEntry,
+      DeliveryItem.first(rawEventEntry),
       by: DecidedBy.rules,
       translatedEvent: MessageSaid(
         addressInExternalSystem: AddressInExternalSystem.parse('teams:c1')!,
         containingAddress: null,
-        replyEndpoint: null,
+        postEndpoint: null,
         key: EventKey.parse('k1')!,
         addressedTo: ActorId.parse('teams:cam')!,
         node: UserSaid(
           author: ActorId.parse('teams:u1')!,
           source: SourceMessageId.parse('m1')!,
-          text: 'hey are you there',
+          text: ReceivedText.withBadCharactersReplaced('hey are you there'),
         ),
         conversationKind: ConversationKind.oneToOne,
         byAPerson: WhetherSaidByAPerson.saidByABot,
@@ -164,7 +186,7 @@ void main() {
     );
     final markerHash = await chain.appendEntry(
       KindTheLoopWrites.historySummaryAsked,
-      HistorySummaryAsked(step: 0, upTo: admittedHash).encode(),
+      HistorySummaryAsked.at(step: 0, upTo: admittedHash)!.encode(),
     );
 
     final items = <TrajectoryFeedItem>[];
@@ -194,7 +216,7 @@ void main() {
           .having((s) => s.asked.upTo, 'upTo', admittedHash),
     );
 
-    expect(_turnsOf(found), [
+    expect(_itemsOf(found), [
       {'kind': 'user', 'text': 'hey are you there'},
     ]);
   });
@@ -214,10 +236,10 @@ void main() {
       writer: LogbookWriter('${tmp.path}/logbook.sock'),
       tip: (rootResult as client.Written).entry,
     );
-    final asked = HistorySummaryAsked(
+    final asked = HistorySummaryAsked.at(
       step: 0,
       upTo: ObjectId.of(Uint8List.fromList('u'.codeUnits)),
-    );
+    )!;
     await chain.appendEntry(
       KindTheLoopWrites.historySummaryAsked,
       utf8.encode(jsonEncode({...asked.toJson(), 'stepp': 0})),
@@ -258,13 +280,13 @@ void main() {
       final said = MessageSaid(
         addressInExternalSystem: AddressInExternalSystem.parse('teams:c1')!,
         containingAddress: null,
-        replyEndpoint: null,
+        postEndpoint: null,
         key: EventKey.parse('k$n')!,
         addressedTo: null,
         node: UserSaid(
           author: ActorId.parse('teams:u1')!,
           source: SourceMessageId.parse('m$n')!,
-          text: text,
+          text: ReceivedText.withBadCharactersReplaced(text),
         ),
         conversationKind: ConversationKind.oneToOne,
         byAPerson: WhetherSaidByAPerson.saidByAPerson,
@@ -273,7 +295,7 @@ void main() {
       final event = (raw as client.Written).entry;
       final (kind, body) = encodeDecision(switch (on) {
         null => SaidStartsTrajectory(
-          event,
+          DeliveryItem.first(event),
           by: DecidedBy.rules,
           translatedEvent: said,
           mission: const StartsMission(),
@@ -281,7 +303,7 @@ void main() {
           trajectoryMakeup: JsonObject.of({'programsNetwork': 'nowhere'}),
         ),
         final trajectory => SaidOnTrajectory(
-          event,
+          DeliveryItem.first(event),
           by: DecidedBy.rules,
           translatedEvent: said,
           trajectory: trajectory,
@@ -313,8 +335,8 @@ void main() {
   });
 
   group('the makeup a trajectory was admitted with', () {
-    // Where every admitted message says replies go.
-    final endpoint = RepliesUnderWebAddress(
+    // Where every admitted message says posts go.
+    final endpoint = PostsUnderWebAddress(
       AddressPrefix.of(
         Origin.parse('https://smba.trafficmanager.net')!,
         PathPrefix.parse('/amer/v3/conversations/c1/')!,
@@ -338,13 +360,13 @@ void main() {
         final said = MessageSaid(
           addressInExternalSystem: AddressInExternalSystem.parse('teams:c1')!,
           containingAddress: null,
-          replyEndpoint: endpoint,
+          postEndpoint: endpoint,
           key: EventKey.parse('k$i')!,
           addressedTo: null,
           node: UserSaid(
             author: ActorId.parse('teams:u1')!,
             source: SourceMessageId.parse('m$i')!,
-            text: text,
+            text: ReceivedText.withBadCharactersReplaced(text),
           ),
           conversationKind: ConversationKind.oneToOne,
           byAPerson: WhetherSaidByAPerson.saidByAPerson,
@@ -352,14 +374,14 @@ void main() {
         );
         final (kind, body) = encodeDecision(switch (rules) {
           null => SaidOnTrajectory(
-            event,
+            DeliveryItem.first(event),
             by: DecidedBy.rules,
             translatedEvent: said,
             trajectory: trajectory,
             startsTurn: true,
           ),
           final makeup => SaidStartsTrajectory(
-            event,
+            DeliveryItem.first(event),
             by: DecidedBy.rules,
             translatedEvent: said,
             mission: const StartsMission(),
@@ -421,7 +443,7 @@ void main() {
       final started = found.first as TrajectoryStarted;
       expect(started.trajectory.hex, started.hash.hex);
       // The makeup is not part of the conversation.
-      expect(_turnsOf(found), [
+      expect(_itemsOf(found), [
         {'kind': 'user', 'text': 'first'},
         {'kind': 'user', 'text': 'follow-up'},
       ]);
@@ -508,18 +530,18 @@ void main() {
       final asked = await rawEvent(0);
       final (saidKind, saidBody) = encodeDecision(
         SaidOnTrajectory(
-          asked,
+          DeliveryItem.first(asked),
           by: DecidedBy.rules,
           translatedEvent: MessageSaid(
             addressInExternalSystem: AddressInExternalSystem.parse('teams:c1')!,
             containingAddress: null,
-            replyEndpoint: endpoint,
+            postEndpoint: endpoint,
             key: EventKey.parse('k0')!,
             addressedTo: null,
             node: UserSaid(
               author: ActorId.parse('teams:u1')!,
               source: SourceMessageId.parse('m0')!,
-              text: 'are you there',
+              text: ReceivedText.withBadCharactersReplaced('are you there'),
             ),
             conversationKind: ConversationKind.oneToOne,
             byAPerson: WhetherSaidByAPerson.saidByAPerson,
@@ -535,13 +557,13 @@ void main() {
       final chose = await rawEvent(1);
       final (choiceKind, choiceBody) = encodeDecision(
         EventAboutEarlierMessageOnTrajectory(
-          chose,
+          DeliveryItem.first(chose),
           by: DecidedBy.rules,
           translatedEvent: PersonChoseCallSettings(
             addressInExternalSystem: AddressInExternalSystem.parse('teams:c1')!,
             containingAddress: null,
             addressedTo: null,
-            replyEndpoint: endpoint,
+            postEndpoint: endpoint,
             from: ActorId.parse('teams:u1')!,
             key: EventKey.parse('k1')!,
             on: SourceMessageId.parse('m0')!,
@@ -574,7 +596,7 @@ void main() {
     });
   });
 
-  test('a cut-off reply is shown with its note, to the person as to the '
+  test('a cut-off answer is shown with its note, to the person as to the '
       'model', () {
     expect(
       shownText(const CutOffModelOutput(text: 'half a')),
@@ -583,8 +605,8 @@ void main() {
     expect(shownText(const FinishedModelOutput(text: 'whole')), 'whole');
   });
 
-  test('a model call the airlock ran comes back as the agent\'s reply; a '
-      'call that did not run ends with nothing said; each names its call', () async {
+  test('a model call the flight director ran comes back as the agent\'s '
+      'answer; a call that did not run ends with nothing said; each names its call', () async {
     final rootResult = await rawWriter.write(
       Kind.usersAssignedToTrajectory,
       Uint8List.fromList(
@@ -600,7 +622,7 @@ void main() {
       tip: root,
     );
 
-    // Each call is proposed through the loop's real link; the airlock's
+    // Each call is proposed through the loop's real link; the flight director's
     // answer is written as it would write it, then handed back to the link.
     final returned = StreamController<ReturnedResult>();
     final link = TrajectoryProposalLink(
@@ -608,14 +630,11 @@ void main() {
       returned: returned.stream,
     );
     Future<ObjectId> answer(int step, Outcome<ModelOutput> outcome) async {
-      final asked = Program.askTheModel.runOrFail<ModelOutput>(
-        ModelRequestEntryId(request: EntryId.parse('ab' * 32)!),
-        then: (ModelOutput reply) => Done(reply),
-      );
       final before = chain.tip;
-      final done = asked.next(
-        ProposesAtNextPlace.forTheModelCall(link, step: step),
-      );
+      final done = ProposesAtNextPlace.forTheModelCall(
+        link,
+        step: step,
+      ).carryOut(_aModelCall);
       while (chain.tip == before) {
         await Future<void>.delayed(const Duration(milliseconds: 10));
       }
@@ -623,7 +642,7 @@ void main() {
       final body = jsonEncode(
         outcomeOfProposedActionToJson(
           proposed,
-          outcome.toJson((reply) => reply.toJson()),
+          outcome.toJson((output) => output.toJson()),
         ),
       );
       final entry = await writeOutcomeAsTheModelDriver(
@@ -646,11 +665,14 @@ void main() {
       const Ran(FinishedModelOutput(text: 'yes, here')),
     );
     await answer(2, const NothingRan('no sign-in'));
-    final cutHash = await answer(3, const Ran(CutOffModelOutput(text: 'half an')));
+    final cutHash = await answer(
+      3,
+      const Ran(CutOffModelOutput(text: 'half an')),
+    );
     // A summary call: its marker on the chain first, then its own step.
     await chain.appendEntry(
       KindTheLoopWrites.historySummaryAsked,
-      HistorySummaryAsked(step: 4, upTo: ranHash).encode(),
+      HistorySummaryAsked.at(step: 4, upTo: ranHash)!.encode(),
     );
     await answer(4, const Ran(FinishedModelOutput(text: 'they asked where')));
 
@@ -664,9 +686,10 @@ void main() {
     await returned.close();
     final found = items.whereType<TrajectoryEvent>().toList();
 
-    // Every proposal comes back with its place, then its call's end: a reply
-    // for a call that ran, an unanswered end for one that didn't. A call whose step a
-    // summary marker named first is a summary call, and its reply a summary.
+    // Every proposal comes back with its place, then its call's end: an answer
+    // for a call that ran, an unanswered end for one that didn't. A call whose
+    // step a summary marker named first is a summary call, and its output a
+    // summary.
     expect(
       [
         for (final e in found)
@@ -674,7 +697,7 @@ void main() {
             ActionProposed(:final place, :final asksTheModel) =>
               'proposed $place model=$asksTheModel',
             SaidByAgent(:final hash) =>
-              'reply ${hash == ranHash
+              'answer ${hash == ranHash
                   ? 'ran'
                   : hash == cutHash
                   ? 'cut'
@@ -683,8 +706,8 @@ void main() {
             SummaryAsked(:final asked) =>
               'summary asked at ${asked.step} '
                   'up to ${asked.upTo == ranHash ? 'ran' : '?'}',
-            SummaryByAgent(:final reply, :final upTo) =>
-              'summary "${reply.text}" '
+            SummaryByAgent(:final output, :final upTo) =>
+              'summary "${output.text}" '
                   'up to ${upTo == ranHash ? 'ran' : '?'}',
             FetchEnded() ||
             PostEnded() ||
@@ -694,11 +717,11 @@ void main() {
       ],
       [
         'proposed 1.model-call model=true',
-        'reply ran',
+        'answer ran',
         'proposed 2.model-call model=true',
         'unanswered',
         'proposed 3.model-call model=true',
-        'reply cut',
+        'answer cut',
         'summary asked at 4 up to ran',
         'proposed 4.model-call model=false',
         'summary "they asked where" up to ran',
@@ -718,9 +741,9 @@ void main() {
       isTrue,
     );
     expect(lastPlace(found), ProposedForTheModelCall.at(4));
-    // A cut-off reply reaches the model marked as cut off, never as finished;
-    // the summary stands in for the reply it covers.
-    expect(_turnsOf(requestWindow(found)), [
+    // A cut-off answer reaches the model marked as cut off, never as finished;
+    // the summary stands in for the answer it covers.
+    expect(_itemsOf(requestWindow(found)), [
       {
         'kind': 'user',
         'text':
@@ -729,12 +752,12 @@ void main() {
       },
       {
         'kind': 'agent',
-        'text': 'half an\n\n(This reply was cut off before it finished.)',
+        'text': 'half an\n\n(This answer was cut off before it finished.)',
       },
     ]);
   });
 
-  test('a reply\'s outcome comes back as how far it got: in full, maybe '
+  test('a post\'s outcome comes back as how far it got: in full, maybe '
       'partway (stopped, or unreadable), or not sent', () async {
     final rootResult = await rawWriter.write(
       Kind.usersAssignedToTrajectory,
@@ -754,10 +777,10 @@ void main() {
       chain: chain,
       returned: returned.stream,
     );
-    // Proposes a reply at [step] through the loop's real link, then writes
-    // [result] as the airlock's outcome for it. Returns the live loop's
+    // Proposes a post at [step] through the loop's real link, then writes
+    // [result] as the flight director's outcome for it. Returns the live loop's
     // own wait for that outcome.
-    Future<Result<int>> reply(int step, Object? result) async {
+    Future<Result<int>> post(int step, Object? result) async {
       final before = chain.tip;
       final done = runToEnd(
         postAction(text: 'hi', usage: null, turnAndStep: null),
@@ -782,9 +805,9 @@ void main() {
       return done;
     }
 
-    final asJson = Program.replyToOwnConversation.outcomeToJson;
-    await reply(0, asJson(const Ran<List<PostedMessage>>([])));
-    await reply(
+    final asJson = _aPost.outcomeToJson;
+    await post(0, asJson(const Ran<List<PostedMessage>>([])));
+    await post(
       1,
       asJson(
         const StoppedPartway<List<PostedMessage>>(
@@ -793,11 +816,11 @@ void main() {
         ),
       ),
     );
-    await reply(2, asJson(const NothingRan('no driver for the endpoint')));
+    await post(2, asJson(const NothingRan('no driver for the endpoint')));
     // The live loop's own wait can't read it either, and ends so it is
-    // restarted; its replay reads it as a reply that may not have arrived.
+    // restarted; its replay reads it as a post that may not have arrived.
     await expectLater(
-      reply(3, {'unreadable': true}),
+      post(3, {'unreadable': true}),
       throwsA(isA<OutcomeUnreadable>()),
     );
 
@@ -812,7 +835,7 @@ void main() {
     final events = items.whereType<TrajectoryEvent>().toList();
 
     expect([
-      for (final e in events.whereType<ActionProposed>()) e.program,
+      for (final e in events.whereType<ActionProposed>()) e.purpose,
     ], List.filled(4, ProposalPurpose.post));
     expect(
       [for (final e in events.whereType<PostEnded>()) e.arrival],
@@ -851,22 +874,24 @@ void main() {
       chain: chain,
       returned: returned.stream,
     );
-    final fetch = Program.fetch.run(
+    final fetch = FetchAction(
       WebFetch(
         Origin.parse('https://graph.microsoft.com')!,
         path: WebPath.parse('/v1.0/drives/b!xyz/items/01F/children')!,
         signIn: SignIn.parse('enspyr-test')!,
         keep: BodyToKeep.text,
       ),
-      then: (_) => const Done(()),
     );
 
-    // Proposes the fetch at [step]'s intent, answering as the airlock would.
+    // Proposes the fetch at [step]'s intent, answering as the flight director
+    // would.
     Future<String> run(int step, Outcome<WebResponse> outcome) async {
       final before = chain.tip;
-      final done = fetch.next(
-        ProposesAtNextPlace.forIntent(link, step: step, intent: 0),
-      );
+      final done = ProposesAtNextPlace.forIntent(
+        link,
+        step: step,
+        intent: 0,
+      ).carryOut(fetch);
       while (chain.tip == before) {
         await Future<void>.delayed(const Duration(milliseconds: 10));
       }
@@ -923,8 +948,8 @@ void main() {
       [
         for (final e in found)
           switch (e) {
-            ActionProposed(:final place, :final program) =>
-              'proposed $place ${program.name}',
+            ActionProposed(:final place, :final purpose) =>
+              'proposed $place ${purpose.name}',
             FetchEnded(result: ToolRan(:final text)) => 'ran: $text',
             FetchEnded(result: ToolFailed(:final text)) => 'failed: $text',
             FetchEnded(result: ToolRefused(:final why)) => 'refused: $why',
@@ -955,7 +980,7 @@ void main() {
     final entry = await _entryBody(reader, proposal.hash);
     expect(jsonDecode(entry), {
       'place': [0, 0, 0],
-      'program': 'fetch',
+      'action': 'fetch',
       'input': {
         'origin': 'https://graph.microsoft.com',
         'path': '/v1.0/drives/b!xyz/items/01F/children',
@@ -966,16 +991,16 @@ void main() {
   });
 }
 
-/// The turns a model request built from [found] carries, as their JSON.
-List<Map<String, Object?>> _turnsOf(List<TrajectoryEvent> found) => [
-  for (final turn in trajectoryInput(found, tools: const {}))
-    turn.toJson().asUncheckedMap(),
+/// The items a model request built from [found] carries, as their JSON.
+List<Map<String, Object?>> _itemsOf(List<TrajectoryEvent> found) => [
+  for (final item in trajectoryInput(found, tools: const {}))
+    item.toJson().asUncheckedMap(),
 ];
 
 /// The body of [id]'s entry, read from [reader]'s backlog.
 Future<String> _entryBody(LogbookReader reader, ObjectId id) async {
   await for (final item in reader.subscribe(
-    kinds: {Kind.parse(ActionProposedByAgentLoop.kind)!},
+    kinds: {ActionProposedByAgentLoop.kind},
   )) {
     if (item case client.Entry(id: final entryId, :final body)
         when entryId == id) {

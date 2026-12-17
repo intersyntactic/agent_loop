@@ -1,6 +1,6 @@
 /// Each trajectory's own agent loop: it writes its model requests and
 /// proposals straight to the logbook and proposes each model call through
-/// it as a [ProposesAtNextPlace]; the airlock makes the call.
+/// it as a [ProposesAtNextPlace]; the flight director makes the call.
 ///
 /// [TrajectoryChain] is one trajectory's sequence of the loop's own
 /// entries in the logbook (the live logbook service, `is_logbook`), each of
@@ -11,10 +11,10 @@
 /// [TrajectoryChain] sends its entries through it.
 ///
 /// [recordModelRequestOnTrajectory] is the write side of a model call as an
-/// action: it records the exact rendered body as pieces, then a request
-/// naming them, before the airlock ever sees it, so the airlock's own
+/// action: it records the exact rendered body as pieces, then a request naming
+/// them, before the flight director ever sees it, so the flight director's own
 /// logbook entry for what the step sent can point at it by hash rather than
-/// duplicate it. [trajectoryInput] gives a request's turns, as
+/// duplicate it. [trajectoryInput] gives a request's items, as
 /// is_model_vocabulary's `ModelInputItem`s every model driver reads, and
 /// [offeredTools] the tools beside them.
 library;

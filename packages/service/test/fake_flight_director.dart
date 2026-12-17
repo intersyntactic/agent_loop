@@ -1,7 +1,7 @@
-// Writes an outcome the way it arrives live: the airlock's decision on the
-// proposal, then the model driver's take of that decision, then the driver's
-// outcome after its take, the only place the logbook takes one before the
-// decision expires.
+// Writes an outcome the way it arrives live: the flight director's decision on
+// the proposal, then the model driver's take of that decision, then the
+// driver's outcome after its take, the only place the logbook takes one before
+// the decision expires.
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -18,10 +18,10 @@ import 'package:is_logbook/service.dart'
 import 'package:is_logbook_client/is_logbook_client.dart' as client;
 import 'package:is_logbook_vocabulary/is_logbook_vocabulary.dart';
 
-/// The kinds a test writes in place of the airlock and the model driver, for
-/// `standIns`.
-const airlockAndDriverStandIns = [
-  'airlock-decision-on-action',
+/// The kinds a test writes in place of the flight director and the model
+/// driver, for `standIns`.
+const flightDirectorAndDriverStandIns = [
+  'flight-director-decision-on-action',
   'driver-version-expected',
   'take',
   'outcome-of-proposed-action',
@@ -39,8 +39,8 @@ final _modelVersion = DriverVersion.parse(
 String modelDriverLine(String uid) => 'driver: model $uid=$_modelUnit';
 
 /// Reads every socket's process as the model driver's, running and at the
-/// expected version: the test's one user is the loop, the airlock and the
-/// driver at once.
+/// expected version: the test's one user is the loop, the flight director and
+/// the driver at once.
 DriverProcessReading readModelDriverProcess(Socket _) =>
     DriverProcessRead.of(const _RunningProcess(), _modelVersion)!;
 
@@ -54,8 +54,8 @@ final class _RunningProcess implements DriverProcess {
   void close() {}
 }
 
-/// Allows [proposal] as the airlock, takes the decision as the model driver's
-/// user [uid], and writes [body] after the take: the outcome's id.
+/// Allows [proposal] as the flight director, takes the decision as the model
+/// driver's user [uid], and writes [body] after the take: the outcome's id.
 Future<ObjectId> writeOutcomeAsTheModelDriver(
   client.LogbookWriter writer,
   String uid,
@@ -69,10 +69,10 @@ Future<ObjectId> writeOutcomeAsTheModelDriver(
   );
   _entryOf(expected, 'expected version');
   final decided = await writer.write(
-    Kind.airlockDecisionOnAction,
+    Kind.flightDirectorDecisionOnAction,
     DecisionBody(
       proposal,
-      AllowHead(_model, DateTime.utc(2100)),
+      AllowHead(_model, DateTime.utc(2100), reads: const {}),
       Uint8List(0),
     ).encode(),
   );

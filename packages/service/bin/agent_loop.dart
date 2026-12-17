@@ -1,32 +1,32 @@
-/// The loop's entry point: run as `agent-loop@<loop-user>`, one per
-/// trajectory, with no arguments beyond the two logbook sockets — the loop
-/// itself gets no sign-in and no network of its own; the airlock makes the
-/// model call, choosing its sign-in, model and effort from the live rules
-/// and the person's choice, so a call names only its request. It finds
-/// its own assignment in the logbook rather than being told its trajectory
-/// (infra's polkit can start only named template units, so trajectory_runner
-/// can pass no per-trajectory argument), follows its trajectory's history
-/// live (the docking station's admissions and its own chain, merged),
-/// and, whenever the turn rule says the agent should answer, records a
-/// model request and proposes [AskTheModel] through the logbook, naming it.
+/// The loop's entry point: run as `agent-loop@<loop-user>`, one per trajectory,
+/// with no arguments beyond the two logbook sockets — the loop itself gets no
+/// sign-in and no network of its own; the flight director makes the model call,
+/// choosing its sign-in, model and effort from the live rules and the person's
+/// choice, so a call names only its request. It finds its own assignment in the
+/// logbook rather than being told its trajectory (infra's polkit can start only
+/// named template units, so trajectory_runner can pass no per-trajectory
+/// argument), follows its trajectory's history live (the docking station's
+/// admissions and its own chain, merged), and, whenever the turn rule says the
+/// agent should answer, records a model request and proposes [AskTheModel]
+/// through the logbook, naming it.
 ///
 /// Each model call is one step, counted from 0: the call through
-/// [ProposesAtNextPlace.forTheModelCall], then, when it answers, its reply
-/// through [ProposesAtNextPlace.forThePost] at the same step. A
+/// [ProposesAtNextPlace.forTheModelCall], then, when the model answers, a post
+/// of its answer through [ProposesAtNextPlace.forThePost] at the same step. A
 /// restarted loop's next step follows the latest place in its history.
 ///
-/// A reply is one action ([postAction]): its text and footer, which the
-/// airlock posts to the reply endpoint the trajectory's starting admission
+/// A post is one action ([postAction]): its text and footer, which the flight
+/// director posts to the post endpoint the trajectory's starting admission
 /// recorded, as the sign-in the live rules grant, drawn by that surface's
 /// writer. So the loop knows no external system and holds no sign-in.
 ///
-/// When the model call is refused, the step's reply says why, so its sender
-/// decides what to do. A refused reply is only logged: the way back to the
+/// When the model call is refused, the step's post says why, so its sender
+/// decides what to do. A refused post is only logged: the way back to the
 /// person is what failed.
 ///
 /// The model is offered the tools among those the trajectory was admitted
 /// with that the loop can run ([runnableTools]), inside the request
-/// ([offeredTools]); it logs the rest once it has caught up. A reply that
+/// ([offeredTools]); it logs the rest once it has caught up. An answer that
 /// calls tools ends its step with each call's fetch, worked out by TEL from
 /// the call ([toolCalled]), one at a time, each at its own intent; the next
 /// step asks the model again with every call's result. What to do next is
@@ -37,7 +37,7 @@
 /// [endTurnWithoutPosting]: called alone, the step ends with nothing
 /// posted, read from its answer in the history like any other step.
 ///
-/// When a final reply leaves less than `--compact-margin` tokens of the
+/// When a final answer leaves less than `--compact-margin` tokens of the
 /// model's context window, the loop asks the model for a summary as a step
 /// of its own, once nothing else is owed, and later requests send the
 /// summary in place of what it covers (lib/src/history_compaction.dart).
@@ -95,9 +95,9 @@ const _systemPrompt =
     'you propose an action: the flight director checks it against what '
     'this conversation allows, then carries it out or refuses it, and you '
     'are told which. What you post goes back to the conversation you were '
-    'asked in, through the flight director too. Every request to you, and every action '
-    'and its outcome, is written to a logbook, so what you do here is seen '
-    'and kept. You have only the tools offered to you, and none when none '
+    'asked in, through the flight director too. Every request to you, and '
+    'every action and its outcome, is written to a logbook, so what you do '
+    'here is seen and kept. You have only the tools offered to you, and none when none '
     'are offered. In a long conversation, earlier parts may come back to '
     'you as your own summary of them.\n'
     '\n'
@@ -420,8 +420,8 @@ Future<Never> _run(_Options options) async {
   return Future.any([follow(), link.ended]);
 }
 
-/// The context, in tokens, a final reply may leave before the loop
-/// summarizes: room for the summary call's own reply, the next message and
+/// The context, in tokens, a final answer may leave before the loop
+/// summarizes: room for the summary call's own output, the next message and
 /// its answer.
 const _defaultCompactMargin = 40000;
 

@@ -23,11 +23,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: dart-lang/setup-dart@v1
+      # One get for the workspace: the service and its entries share a lock.
       - run: dart pub get
-      # packages/entries resolves on its own until the service joins it in a
-      # pub workspace, so the root analyze can read its imports.
-      - run: dart pub get --directory packages/entries
       - run: dart analyze --fatal-infos
-      - run: dart test
+        working-directory: packages/entries
+      - run: dart analyze --fatal-infos
+        working-directory: packages/service
       - run: dart test
         working-directory: packages/entries
+      - run: dart test
+        working-directory: packages/service

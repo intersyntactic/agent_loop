@@ -15,10 +15,10 @@ import 'kind_the_loop_writes.dart';
 import 'trajectory_chain.dart';
 
 /// Records [systemPrompt] and [request] on [chain] as a model request: one
-/// [ModelRequestPiece] entry per text, then a [ModelRequestFromPieces] entry naming
-/// each as a [TextFromPieces] and [builtFrom], the history entries they
-/// were rendered from. All land on [chain]'s own tip, in order. Returns the request
-/// entry's id.
+/// [ModelRequestPiece] entry per text, then a [ModelRequestFromPieces] entry
+/// naming each as a [TextFromPieces] and [builtFrom], the history entries they
+/// were rendered from. All land on [chain]'s own tip, in order. Returns the
+/// request entry's id.
 Future<ObjectId> recordModelRequestOnTrajectory(
   TrajectoryChain chain, {
   required String systemPrompt,

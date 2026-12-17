@@ -1,39 +1,38 @@
-// Proves a reply is one replyToOwnConversation proposal at the step's
-// first reply place, carrying its text and footer and naming no sign-in or
-// place, and that a refused or blank reply sends nothing.
+// Proves a post is one PostAction proposal at the step's first post place,
+// carrying its text and footer and naming no sign-in or place, and that a
+// refused post fails and a blank one says why.
 import 'dart:convert';
 
-import 'package:is_agent_loop_service/is_agent_loop_service.dart';
-import 'package:is_airlock_api/is_airlock_api.dart'
+import 'package:is_action_vocabulary/is_action_vocabulary.dart'
+    show Action, PostAction;
+import 'package:is_agent_loop_entries/is_agent_loop_entries.dart'
     show
         ActionProposedByAgentLoop,
-        Done,
-        Failed,
         PlaceInTrajectory,
-        Program,
-        ProposedForThePost,
-        RepliesToOwnConversation,
-        ReplyToOwnConversation,
-        outcomeOfProposedActionToJson;
+        ProposalOfAction,
+        ProposedForThePost;
+import 'package:is_agent_loop_service/is_agent_loop_service.dart';
+import 'package:is_tool_call_handler/is_tool_call_handler.dart'
+    show Done, Failed;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show
         PostedMessage,
         PostedUnderWebAddress,
-        RepliesUnderWebAddress,
+        PostsUnderWebAddress,
         PostContent,
         PostText,
         ServerAssignedMessageId,
         encodePostedMessage;
 import 'package:is_model_vocabulary/is_model_vocabulary.dart' show ModelUsage;
 import 'package:is_outcome_vocabulary/is_outcome_vocabulary.dart'
-    show NothingRan, Ran;
+    show NothingRan, Ran, outcomeOfProposedActionToJson;
 import 'package:is_node_vocabulary/is_node_vocabulary.dart' show EntryId;
 import 'package:is_node_vocabulary/testing.dart' show fixtureEntryId;
 import 'package:is_web_address_vocabulary/is_web_address_vocabulary.dart'
     show AddressPrefix, Origin, PathPrefix;
 import 'package:test/test.dart';
 
-final _endpoint = RepliesUnderWebAddress(
+final _endpoint = PostsUnderWebAddress(
   AddressPrefix.of(
     Origin.parse('https://smba.trafficmanager.net')!,
     PathPrefix.parse('/amer/v3/conversations/c1/')!,
@@ -49,12 +48,11 @@ final class _FakeLink implements ProposesActionsThroughTheLogbook {
   final proposals = <ActionProposedByAgentLoop>[];
 
   @override
-  Future<EntryId> writeProposal<I, O extends Object>(
-    Program<I, O> program,
-    I input, {
+  Future<EntryId> writeProposal(
+    Action<Object> action, {
     required PlaceInTrajectory at,
   }) async {
-    switch (ActionProposedByAgentLoop.read(program.proposal(input, at: at))) {
+    switch (ActionProposedByAgentLoop.read(action.proposal(at: at))) {
       case final ActionProposedByAgentLoop proposal:
         proposals.add(proposal);
       case final other:
@@ -111,7 +109,7 @@ void main() {
   });
 
   group('postAction', () {
-    test('proposes the text and footer at the step\'s first reply place, '
+    test('proposes the text and footer at the step\'s first post place, '
         'naming no sign-in or place', () async {
       final link = _FakeLink([(_) => _posted(2)]);
 
@@ -123,11 +121,10 @@ void main() {
       expect(result, isA<Done<int>>().having((d) => d.value, 'posted', 2));
       final [proposal] = link.proposals;
       expect(proposal.place, ProposedForThePost.at(4, 0));
-      expect(proposal.program, isA<ReplyToOwnConversation>());
       expect(
-        proposal.reach,
-        isA<RepliesToOwnConversation>().having(
-          (r) => r.content,
+        proposal.action,
+        isA<PostAction>().having(
+          (a) => a.content,
           'content',
           PostContent(
             text: PostText.parse('hi')!,
@@ -137,10 +134,10 @@ void main() {
       );
     });
 
-    test('a refused reply is the reply failing', () async {
+    test('a refused post is the post failing', () async {
       final link = _FakeLink([
         (_) =>
-            const NothingRan('allowed with no reply granted')
+            const NothingRan('allowed with no post granted')
                 .toJson((_) => null),
       ]);
 
@@ -151,7 +148,7 @@ void main() {
 
       expect(
         result,
-        isA<Failed>().having((f) => f.why, 'why', contains('reply granted')),
+        isA<Failed>().having((f) => f.why, 'why', contains('post granted')),
       );
     });
 
@@ -175,9 +172,9 @@ void main() {
       expect(
         [
           for (final p in link.proposals)
-            switch (p.reach) {
-              RepliesToOwnConversation(:final content) => content,
-              final other => throw StateError('not a reply: $other'),
+            switch (p.action) {
+              PostAction(:final content) => content,
+              final other => throw StateError('not a post: $other'),
             },
         ],
         [
@@ -203,9 +200,9 @@ void main() {
       );
 
       expect(
-        link.proposals.single.reach,
-        isA<RepliesToOwnConversation>().having(
-          (r) => r.content.text,
+        link.proposals.single.action,
+        isA<PostAction>().having(
+          (a) => a.content.text,
           'text',
           emptyPostNotice,
         ),

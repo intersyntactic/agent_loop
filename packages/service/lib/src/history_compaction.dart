@@ -1,13 +1,13 @@
 /// Keeping a trajectory's request inside the model's context window: once
-/// a final reply says the context left has fallen below a margin, the loop
+/// a final answer says the context left has fallen below a margin, the loop
 /// asks the model to summarize, and later requests send that summary in
 /// place of everything it covers.
 ///
 /// The summary call is a step of its own (one model call and what it
 /// caused): the model call
-/// at [ProposedForTheModelCall], with no intents and no reply. It sends the
+/// at [ProposedForTheModelCall], with no intents and no post. It sends the
 /// same system prompt, tools and input as the answer that crossed the line,
-/// plus that answer's reply and one final user item asking for the
+/// plus that answer's output and one final user item asking for the
 /// summary, so the provider's cache of that prefix carries over. Its
 /// outcome entry is the summary; nothing else holds it.
 library;
@@ -33,7 +33,7 @@ const summaryInstruction =
 /// What the model is shown of [history]: everything, until a summary has
 /// come back; after that, the latest finished summary in place of every
 /// event it covers, then the events after its boundary. Summary calls' own
-/// markers, proposals and replies are never part of the conversation (one
+/// markers, proposals and outputs are never part of the conversation (one
 /// that ended unanswered shows nothing anyway), so they are left out either
 /// way. A summary whose boundary [history] does
 /// not hold is passed over rather than trusted to drop what it cannot
@@ -65,12 +65,12 @@ bool _isSummaryCall(TrajectoryEvent event) => switch (event) {
   TrajectoryStarted() => false,
 };
 
-/// The latest reply in [history]'s [requestWindow] when it left less than
+/// The latest answer in [history]'s [requestWindow] when it left less than
 /// [margin] tokens of the model's context window and no summary has been
 /// asked for up to it yet: the next request would carry its context, its
 /// own output and whatever is said next. Null when there is room, or when
 /// the driver did not report the counts to tell, which it does only on a
-/// reply that calls no tools.
+/// model output that calls no tools.
 SaidByAgent? outputOverTheLine(List<TrajectoryEvent> history, int margin) {
   final latest = requestWindow(history).whereType<SaidByAgent>().lastOrNull;
   if (latest == null) return null;
@@ -85,7 +85,7 @@ SaidByAgent? outputOverTheLine(List<TrajectoryEvent> history, int margin) {
 }
 
 /// The summary call's input: [history]'s window up to and including
-/// [upTo], as the answer that produced [upTo] sent it plus its reply, then
+/// [upTo], as the answer that produced [upTo] sent it plus its output, then
 /// [summaryInstruction]. Null when [upTo] is not in the window.
 ({List<TrajectoryEvent> covered, List<ModelInputItem> input})? summaryRequest(
   List<TrajectoryEvent> history,

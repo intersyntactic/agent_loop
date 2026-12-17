@@ -100,9 +100,7 @@ bool callsEndTurnWithoutPosting(ToolCall call) => switch (call.name) {
 
 /// What the model hears for its [endTurnWithoutPosting] call, made alone:
 /// the turn ended, and nothing was posted.
-const turnEndedWithoutPosting = ToolRan(
-  'Your turn ended. Nothing was posted.',
-);
+const turnEndedWithoutPosting = ToolRan('Your turn ended. Nothing was posted.');
 
 /// What the model hears for an [endTurnWithoutPosting] call made beside
 /// other calls: it ended nothing, and the other calls ran.
@@ -139,11 +137,11 @@ final class CallCannotRun extends CallToTool {
 }
 
 /// The tool among [tools], keyed by name, that [call] names, with its input
-/// read by the tool's own [OneActionTool.input] and its proposal worked
-/// out by TEL. A name that was never offered, well formed or not, can't
-/// run; nor can a call whose proposal TEL refuses, or that the flight
-/// director's reader wouldn't read as a fetch. Every step is pure, so a replay comes
-/// to the same answer without anything written for it.
+/// read by the tool's own [OneActionTool.input] and its proposal worked out by
+/// TEL. A name that was never offered, well formed or not, can't run; nor can a
+/// call whose proposal TEL refuses, or that the flight director's reader
+/// wouldn't read as a fetch. Every step is pure, so a replay comes to the same
+/// answer without anything written for it.
 CallToTool toolCalled(ToolCall call, Map<ToolName, OneActionTool> tools) {
   final tool = switch (call.name) {
     WellFormedName(:final name) => tools[name],

@@ -6,7 +6,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:is_agent_loop_service/is_agent_loop_service.dart';
-import 'package:is_airlock_api/is_airlock_api.dart'
+import 'package:is_agent_loop_entries/is_agent_loop_entries.dart'
     show ActionProposedByAgentLoop;
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_logbook/is_logbook.dart';
@@ -16,7 +16,7 @@ import 'package:is_logbook_client/is_logbook_client.dart' as client;
 import 'package:is_node_vocabulary/is_node_vocabulary.dart' show EntryId;
 import 'package:test/test.dart';
 
-import 'fake_airlock.dart';
+import 'fake_flight_director.dart';
 import 'loop_sender_table.dart';
 
 void main() {
@@ -32,7 +32,10 @@ void main() {
       Logbook.open(Directory('${tmp.path}/logbook')..createSync())!,
       loopSenderTable(
         uid,
-        standIns: ['users-assigned-to-trajectory', ...airlockAndDriverStandIns],
+        standIns: [
+          'users-assigned-to-trajectory',
+          ...flightDirectorAndDriverStandIns,
+        ],
         readsAlso: ['outcome-of-proposed-action'],
         lines: [modelDriverLine(uid)],
       ),
@@ -63,7 +66,7 @@ void main() {
     );
     Future<ObjectId> propose(String body) async => tip = await _written(
       writer.write(
-        Kind.parse(ActionProposedByAgentLoop.kind)!,
+        ActionProposedByAgentLoop.kind,
         utf8.encode(body),
         previous: tip,
       ),

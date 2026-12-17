@@ -4,13 +4,14 @@
 /// its proposals and summary markers, are read off its chain; this reads
 /// both, merged in logbook order.
 ///
-/// A prior agent reply is read from the airlock's outcome of the model call
-/// that produced it ([SaidByAgent]): a loop writes no reply of its own.
+/// A prior answer of the agent's is read from the flight director's
+/// outcome of the model call that produced it ([SaidByAgent]): a loop
+/// writes no copy of it.
 ///
 /// A summary call (lib/src/history_compaction.dart) is a step of its own:
 /// its [HistorySummaryAsked] marker arrives as [SummaryAsked], its proposal
 /// as an [ActionProposed] for [ProposalPurpose.askTheModelForASummary], and
-/// its reply as a [SummaryByAgent], never a [SaidByAgent].
+/// its output as a [SummaryByAgent], never a [SaidByAgent].
 library;
 
 import 'dart:async';
@@ -76,7 +77,8 @@ import 'package:is_model_vocabulary/is_model_vocabulary.dart'
         ToolName,
         ToolResult,
         UserSaid;
-import 'package:is_node_vocabulary/is_node_vocabulary.dart' show ActorId, EntryId, TrajectoryId;
+import 'package:is_node_vocabulary/is_node_vocabulary.dart'
+    show ActorId, EntryId, TrajectoryId;
 import 'package:is_tool_definition_vocabulary/is_tool_definition_vocabulary.dart'
     show OneActionTool, ProposalCheck;
 
@@ -97,7 +99,7 @@ final class CaughtUpWithTrajectory extends TrajectoryFeedItem {
 }
 
 /// One event in a trajectory's history, in the order it actually happened:
-/// [SaidByUser] (an admitted message), [SaidByAgent] (the model's reply to
+/// [SaidByUser] (an admitted message), [SaidByAgent] (the model's output to
 /// a call the loop proposed), [FetchEnded] (a tool's fetch the loop
 /// proposed), [ActionProposed] (a proposal this loop wrote) or
 /// [SummaryAsked] (a summary marker this loop wrote), among others.
@@ -132,16 +134,16 @@ final class SaidByUser extends TrajectoryEvent {
   /// person.
   final WhetherSaidByAPerson byAPerson;
 
-  /// Where this was said, in the external system it came from: a reply to
+  /// Where this was said, in the external system it came from: a post answering
   /// this turn goes back here.
   final AddressInExternalSystem address;
 }
 
-/// The model's reply to a call this loop proposed, read from the airlock's
-/// outcome entry for it: [hash] is that outcome entry, which is what the
-/// model's later requests were built from, and [proposed] the call it
-/// answers. [reply] says whether the model finished or was cut off, and
-/// what the call used when the driver could tell.
+/// The model's output to a call this loop proposed, read from the flight
+/// director's outcome entry for it: [hash] is that outcome entry, which is what
+/// the model's later requests were built from, and [proposed] the call it
+/// answers. [output] says whether the model finished or was cut off, and what
+/// the call used when the driver could tell.
 final class SaidByAgent extends TrajectoryEvent {
   const SaidByAgent({
     required super.hash,
@@ -155,10 +157,10 @@ final class SaidByAgent extends TrajectoryEvent {
   String get text => output.text;
 }
 
-/// The airlock's outcome for a model call this loop proposed, [proposed],
-/// when it brought back no reply: the model did not run, stopped partway,
-/// or the outcome does not read. The call has ended, with nothing said,
-/// because [why].
+/// The flight director's outcome for a model call this loop proposed,
+/// [proposed], when it brought back no output: the model did not run, stopped
+/// partway, or the outcome does not read. The call has ended, with nothing
+/// said, because [why].
 final class ModelCallEndedUnanswered extends TrajectoryEvent {
   const ModelCallEndedUnanswered({
     required super.hash,
@@ -170,8 +172,8 @@ final class ModelCallEndedUnanswered extends TrajectoryEvent {
   final String why;
 }
 
-/// The airlock's outcome for a tool's fetch this loop proposed, [proposed],
-/// as the model hears it: [result] ([fetchResult]).
+/// The flight director's outcome for a tool's fetch this loop proposed,
+/// [proposed], as the model hears it: [result] ([fetchResult]).
 final class FetchEnded extends TrajectoryEvent {
   const FetchEnded({
     required super.hash,
@@ -184,8 +186,8 @@ final class FetchEnded extends TrajectoryEvent {
 }
 
 /// The summary the model gave in a summary call, [proposed], which a
-/// [SummaryAsked] marked first: [hash] is the airlock's outcome entry for
-/// it, and [upTo] the last event it covers. Never part of the conversation
+/// [SummaryAsked] marked first: [hash] is the flight director's outcome entry
+/// for it, and [upTo] the last event it covers. Never part of the conversation
 /// itself; what a request shows of it is [requestWindow]'s to decide.
 final class SummaryByAgent extends TrajectoryEvent {
   const SummaryByAgent({
@@ -200,7 +202,8 @@ final class SummaryByAgent extends TrajectoryEvent {
   final ObjectId upTo;
 }
 
-/// How far a reply this loop proposed got, as the airlock's outcome for it
+/// How far a post this loop proposed got, as the flight director's
+/// outcome for it
 /// says.
 enum PostArrival {
   /// It ran: every message was posted.
@@ -214,7 +217,8 @@ enum PostArrival {
   notSent,
 }
 
-/// The airlock's outcome for a reply this loop proposed, [proposed]: how
+/// The flight director's outcome for a post this loop proposed,
+/// [proposed]: how
 /// far it got.
 final class PostEnded extends TrajectoryEvent {
   const PostEnded({
@@ -263,7 +267,7 @@ final class ActionProposed extends TrajectoryEvent {
 
 /// The admission that started this trajectory, and the [makeup] it was
 /// admitted with: the tools its model is given. What its calls go out as
-/// is the airlock's to decide at each call, from the live rules.
+/// is the flight director's to decide at each call, from the live rules.
 final class TrajectoryStarted extends TrajectoryEvent {
   const TrajectoryStarted({required super.hash, required this.makeup});
 
@@ -310,10 +314,10 @@ final Set<Kind> kindsTheLoopReads = {
 /// event is in its admission, and a raw event's kind is its source's.
 ///
 /// The loop's own proposals arrive too, each as an [ActionProposed], and
-/// the airlock's outcome of each: an outcome answering a proposal that
+/// the flight director's outcome of each: an outcome answering a proposal that
 /// asked the model, if the model ran, becomes a [SaidByAgent], or a
 /// [SummaryByAgent] when a [HistorySummaryAsked] marker named its step
-/// first. A proposal the airlock could not read as one is skipped.
+/// first. A proposal the flight director could not read as one is skipped.
 ///
 /// Built with [Stream.expand] rather than `async*`: an `async*` generator's
 /// own cancel waits for its next yield, which never comes while a live
@@ -366,9 +370,7 @@ Stream<TrajectoryFeedItem> followTrajectoryHistory(
               MakeWebRequestsAction():
             purpose = ProposalPurpose.other;
         }
-        return [
-          ActionProposed(hash: entry.id, place: place, purpose: purpose),
-        ];
+        return [ActionProposed(hash: entry.id, place: place, purpose: purpose)];
       }
       return const [];
     }
@@ -495,11 +497,11 @@ TrajectoryStarted _startedWith(ObjectId hash, JsonObject makeup) {
 }
 
 /// The end of one of [modelCalls] in [body], an outcome entry's: the call
-/// it answers, the model's reply, or null when the model did not run or
+/// it answers, the model's output, or null when the model did not run or
 /// stopped partway, and
 /// the last event the call summarizes, null for an answer. Null for an
 /// outcome of anything else. An outcome whose result does not decode ends
-/// its call too, with no reply.
+/// its call too, with no output.
 ({ObjectId proposed, Outcome<ModelOutput>? outcome, ObjectId? upTo})?
 _modelCallEndIn(
   List<int> body,
@@ -539,7 +541,7 @@ _modelCallEndIn(
   );
 }
 
-/// The end of one of [replies] in [body], an outcome entry's: the reply it
+/// The end of one of [posts] in [body], an outcome entry's: the post it
 /// answers, and how far it got. Null for an outcome of anything else.
 ({ObjectId proposed, PostArrival arrival})? _postEndIn(
   List<int> body,
@@ -565,9 +567,9 @@ _modelCallEndIn(
   return (proposed: ObjectId.parse(outcome.proposed.hex)!, arrival: arrival);
 }
 
-/// What the next reply opens with, from how the latest reply in [history]
+/// What the next post opens with, from how the latest post in [history]
 /// got on: null when it arrived in full or there is none. A fixed sentence,
-/// never the airlock's reason, which goes only to the logbook.
+/// never the flight director's reason, which goes only to the logbook.
 String? noticeOfPreviousPost(List<TrajectoryEvent> history) =>
     switch (history.whereType<PostEnded>().lastOrNull?.arrival) {
       null || PostArrival.inFull => null,
@@ -585,18 +587,18 @@ Outcome<WebResponse>? _decodedFetch(FetchAction fetch, JsonValue result) {
   }
 }
 
-/// An entry's body as the text the airlock's readers take; a body that is
-/// not UTF-8 reads as text they then refuse, rather than throwing here.
+/// An entry's body as the text the flight director's readers take; a body that
+/// is not UTF-8 reads as text they then refuse, rather than throwing here.
 String _text(List<int> body) => utf8.decode(body, allowMalformed: true);
 
-/// [history], oldest first, as a model request's turns: one per message
-/// and reply. A [SummaryByAgent] is a user turn standing in for what it
+/// [history], oldest first, as a model request's items: one per message
+/// and answer. A [SummaryByAgent] is a user turn standing in for what it
 /// covers, so pass a [requestWindow], never a whole history once a summary
-/// exists. A reply goes where the call it answers was proposed, not
+/// exists. An answer goes where the call it answers was proposed, not
 /// where its outcome arrived, so a message admitted while the model was
 /// answering comes after that answer, as the model saw it.
 ///
-/// A reply that calls tools is followed by one answer per call, in the
+/// An answer that calls tools is followed by one answer per call, in the
 /// order it made them: its fetch's result, why it can't run, or that it was
 /// never run. [tools] are the trajectory's, by name. A fetch's result that
 /// a model call was already sent in an earlier turn (before the latest
@@ -642,9 +644,8 @@ List<ModelInputItem> trajectoryInput(
         ActionProposed(asksTheModel: true, :final hash, :final place) => [
           if (outputs[hash] case final output?)
             ...switch (output) {
-              FinishedModelOutput() || CutOffModelOutput() => [
-                AgentSaid(shownText(output)),
-              ],
+              FinishedModelOutput() ||
+              CutOffModelOutput() => [AgentSaid(shownText(output))],
               ProposedToolCalls(
                 :final text,
                 :final calls,
@@ -741,7 +742,7 @@ ToolResult shortenedEarlierResult(
 
 int _estimatedTokens(String text) => (text.length / 4).ceil();
 
-/// What the model hears about [call], the [index]th call of [step]'s reply,
+/// What the model hears about [call], the [index]th call of [step]'s answer,
 /// read against [tools]: why it can't run, its fetch's result once ended,
 /// or [notRun].
 ToolResult _answerTo(
@@ -798,13 +799,13 @@ bool mayEndTurnWithoutPosting(List<TrajectoryEvent> history) =>
   return (offeredAt: offeredAt, next: offered);
 }
 
-/// The calls [reply] makes, or null when it makes none.
+/// The calls [output] makes, or null when it makes none.
 List<ToolCall>? _callsIn(ModelOutput output) => switch (output) {
   ProposedToolCalls(:final calls) => calls,
   FinishedModelOutput() || CutOffModelOutput() => null,
 };
 
-/// Where the [index]th call of [step]'s reply proposes its tool's one
+/// Where the [index]th call of [step]'s answer proposes its tool's one
 /// action: each call is its own intent, and a one-action tool's action is 0.
 ProposedForAnIntent _callPlace(int step, int index) =>
     ProposedForAnIntent.at(step, index, 0);
@@ -825,12 +826,12 @@ FetchEnded? _fetchEnd(List<TrajectoryEvent> history, ActionProposed fetch) =>
         .where((e) => e.proposed == fetch.hash)
         .firstOrNull;
 
-/// Follows a cut-off reply's text, so neither the model nor the person
-/// reads that reply as finished.
+/// Follows a cut-off answer's text, so neither the model nor the person
+/// reads that answer as finished.
 const _cutOffNote = '(This answer was cut off before it finished.)';
 
-/// What [reply] says, as both the person and the model's own history show
-/// it: a cut-off reply's text is followed by [_cutOffNote].
+/// What [output] says, as both the person and the model's own history show
+/// it: a cut-off answer's text is followed by [_cutOffNote].
 String shownText(ModelOutput output) => switch (output) {
   CutOffModelOutput(:final text) => '$text\n\n$_cutOffNote',
   FinishedModelOutput(:final text) || ProposedToolCalls(:final text) => text,
@@ -865,7 +866,7 @@ String shownText(ModelOutput output) => switch (output) {
 /// in [history] less one, and its step within that turn, how many model
 /// calls this loop proposed since the latest of them. Null when [history]
 /// has no such message. Asked before the call is proposed, since the
-/// proposal reaches [history] only after its reply is said.
+/// proposal reaches [history] only after its post is proposed.
 ({int turn, int step})? turnAndStepOfNextCall(List<TrajectoryEvent> history) {
   var started = 0;
   var calls = 0;
@@ -930,7 +931,7 @@ ObjectId? lastOwnEntry(List<TrajectoryEvent> history) => [
 /// [history], its proposal and its outcome both read: [latestOwn] is the
 /// latest place the loop itself has proposed at, so it counts even before
 /// its proposal arrives. Until then the loop does nothing next, since a
-/// reply or a result still on its way decides what that is.
+/// answer or a result still on its way decides what that is.
 bool actionsSettled(
   List<TrajectoryEvent> history, {
   required PlaceInTrajectory? latestOwn,
@@ -968,7 +969,7 @@ const maxModelCallsPerMessage = 8;
 /// null while anything it proposed, up to [latestOwn], is still under way,
 /// and when nothing is owed.
 ///
-/// The calls the latest reply makes are run first, one at a time in the
+/// The calls the latest answer makes are run first, one at a time in the
 /// order it made them, so their results are in the request that follows,
 /// even when a message arrived meanwhile. Then a message still unanswered
 /// is owed a model call, and so are the calls' results, until the message
@@ -977,9 +978,9 @@ const maxModelCallsPerMessage = 8;
 /// With a [compactMargin], a summary is owed too: first one whose
 /// [SummaryAsked] marker was written but whose call never went out, at the
 /// marker's step; otherwise, when nothing else is owed, one up to a final
-/// reply that left less than [compactMargin] tokens of the context window
+/// answer that left less than [compactMargin] tokens of the context window
 /// ([outputOverTheLine]). Never in the middle of a tool loop, so a summary's
-/// boundary never parts a reply's tool calls from their results.
+/// boundary never parts an answer's tool calls from their results.
 StepOwed? stepOwed(
   List<TrajectoryEvent> history, {
   required Map<ToolName, OneActionTool> tools,
@@ -1081,7 +1082,7 @@ StepOwed? _conversationStepOwed(
   return ModelCallOwed(after: said.hash);
 }
 
-/// Whether this loop has proposed [step]'s reply in [history].
+/// Whether this loop has proposed [step]'s post in [history].
 bool _postProposedAt(List<TrajectoryEvent> history, int step) => history
     .whereType<ActionProposed>()
     .any((e) => e.place is ProposedForThePost && e.place.step == step);
@@ -1110,7 +1111,7 @@ final class ModelCallOwed extends StepOwed {
   final ObjectId after;
 }
 
-/// Propose [tool]'s action, [fetch], at [place]: a call in the latest reply
+/// Propose [tool]'s action, [fetch], at [place]: a call in the latest answer
 /// named it, and [fetch] is what its expression worked out to.
 final class ToolActionOwed extends StepOwed {
   const ToolActionOwed({
@@ -1124,8 +1125,8 @@ final class ToolActionOwed extends StepOwed {
   final WebFetch fetch;
 }
 
-/// Say [reply], the model's final or cut-off reply at [step], as [step]'s
-/// reply: the model answered, and its answer hasn't been proposed yet.
+/// Post [said], the model's final or cut-off answer at [step], as [step]'s
+/// post: the model answered, and its answer hasn't been proposed yet.
 /// [turnAndStep] is where the call sat in the conversation.
 final class PostOwed extends StepOwed {
   const PostOwed({
@@ -1140,7 +1141,7 @@ final class PostOwed extends StepOwed {
 }
 
 /// Say that [step]'s model call ended unanswered, because [why], as
-/// [step]'s reply: no notice has been proposed yet. [turnAndStep] is where
+/// [step]'s post: no notice has been proposed yet. [turnAndStep] is where
 /// the call sat in the conversation.
 final class FailureNoticeOwed extends StepOwed {
   const FailureNoticeOwed({
@@ -1155,7 +1156,7 @@ final class FailureNoticeOwed extends StepOwed {
 }
 
 /// The latest message has caused [maxModelCallsPerMessage] model calls, and
-/// [step]'s reply still calls tools: say so, as [step]'s reply, and ask
+/// [step]'s answer still calls tools: say so, as [step]'s post, and ask
 /// nothing more until another message arrives.
 final class ModelCallsSpent extends StepOwed {
   const ModelCallsSpent({required this.step});

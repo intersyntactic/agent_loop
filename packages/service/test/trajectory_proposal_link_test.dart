@@ -1,14 +1,16 @@
-// Proves TrajectoryProposalLink against a real LogbookService for the write side
-// (the action-proposed-by-agent-loop entry it writes, named by the id the
-// logbook gave it), and a fake `returned` stream for the read side,
-// matched by that id, never a hash of the proposal's body alone.
+// Proves TrajectoryProposalLink against a real LogbookService for the write
+// side (the action-proposed-by-agent-loop entry it writes, named by the id the
+// logbook gave it), and a fake `returned` stream for the read side, matched by
+// that id, never a hash of the proposal's body alone.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:is_agent_loop_service/is_agent_loop_service.dart';
-import 'package:is_airlock_api/is_airlock_api.dart'
-    show ModelRequestEntryId, Program, ProposedForTheModelCall;
+import 'package:is_action_vocabulary/is_action_vocabulary.dart'
+    show AskTheModelAction, ModelRequestEntryId;
+import 'package:is_agent_loop_entries/is_agent_loop_entries.dart'
+    show ProposalOfAction, ProposedForTheModelCall;
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_logbook/is_logbook.dart';
 import 'package:is_logbook/service.dart';
@@ -22,15 +24,13 @@ import 'package:test/test.dart';
 
 import 'loop_sender_table.dart';
 
-final _call = ModelRequestEntryId(request: EntryId.parse('ab' * 32)!);
+final _call = AskTheModelAction(
+  ModelRequestEntryId(request: EntryId.parse('ab' * 32)!),
+);
 
 /// Writes the model call at [step] through [link].
 Future<EntryId> _propose(TrajectoryProposalLink link, int step) =>
-    link.writeProposal(
-      Program.askTheModel,
-      _call,
-      at: ProposedForTheModelCall.at(step),
-    );
+    link.writeProposal(_call, at: ProposedForTheModelCall.at(step));
 
 void main() {
   late Directory tmp;
@@ -89,7 +89,7 @@ void main() {
     // The body is built from the same place the link records.
     expect(
       utf8.decode(entry.body),
-      Program.askTheModel.proposal(_call, at: ProposedForTheModelCall.at(1)),
+      _call.proposal(at: ProposedForTheModelCall.at(1)),
     );
 
     final outcome = link.outcomeNaming(id);

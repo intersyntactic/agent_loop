@@ -4,7 +4,7 @@
 import 'dart:typed_data';
 
 import 'package:is_agent_loop_service/is_agent_loop_service.dart';
-import 'package:is_airlock_api/is_airlock_api.dart'
+import 'package:is_agent_loop_entries/is_agent_loop_entries.dart'
     show ProposedForAnIntent, ProposedForTheModelCall, ProposedForThePost;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show AddressInExternalSystem;
@@ -29,7 +29,7 @@ import 'package:is_model_vocabulary/is_model_vocabulary.dart'
         ToolRefused,
         ToolResult,
         UserSaid;
-import 'package:is_docking_station_api/is_docking_station_api.dart'
+import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart'
     show WhetherSaidByAPerson;
 import 'package:is_node_vocabulary/is_node_vocabulary.dart' show ActorId;
 import 'package:is_web_address_vocabulary/is_web_address_vocabulary.dart'
@@ -38,8 +38,8 @@ import 'package:test/test.dart';
 
 import 'given_tool.dart';
 
-/// [turn] as one line, so a request's turns read as a list.
-String _show(ModelInputItem turn) => switch (turn) {
+/// [item] as one line, so a request's items read as a list.
+String _show(ModelInputItem item) => switch (item) {
   UserSaid(:final text) => 'user:$text',
   AgentSaid(:final text) => 'agent:$text',
   AgentCalledTools(:final calls) =>
@@ -75,7 +75,7 @@ SaidByUser _bot(String seed, {bool startsTurn = true}) => _user(
   byAPerson: WhetherSaidByAPerson.saidByABot,
 );
 
-/// A model call at [step], or with [model] false, [action] of its reply.
+/// A model call at [step], or with [model] false, [action] of its post.
 ActionProposed _proposed(
   String seed,
   int step, {
@@ -86,24 +86,18 @@ ActionProposed _proposed(
   place: model
       ? ProposedForTheModelCall.at(step)
       : ProposedForThePost.at(step, action),
-  program: model ? ProposalPurpose.askTheModel : ProposalPurpose.post,
+  purpose: model ? ProposalPurpose.askTheModel : ProposalPurpose.post,
 );
 
-/// The reply proposed as [reply] ended, getting as far as [arrival].
-PostEnded _replied(
-  String reply, [
-  PostArrival arrival = PostArrival.inFull,
-]) => PostEnded(
-  hash: _id('end of $reply'),
-  proposed: _id(reply),
-  arrival: arrival,
-);
+/// The post proposed as [post] ended, getting as far as [arrival].
+PostEnded _posted(String post, [PostArrival arrival = PostArrival.inFull]) =>
+    PostEnded(hash: _id('end of $post'), proposed: _id(post), arrival: arrival);
 
-/// A tool's fetch for the [call]th call of [step]'s reply.
+/// A tool's fetch for the [call]th call of [step]'s answer.
 ActionProposed _fetch(String seed, int step, {int call = 0}) => ActionProposed(
   hash: _id(seed),
   place: ProposedForAnIntent.at(step, call, 0),
-  program: ProposalPurpose.fetchFromWeb,
+  purpose: ProposalPurpose.fetchFromWeb,
 );
 
 /// The fetch proposed as [fetch] ended, and the model hears [result].
@@ -113,13 +107,13 @@ FetchEnded _fetched(ToolResult result, String fetch) => FetchEnded(
   result: result,
 );
 
-/// The model's reply [seed] to the call proposed as [call]: a finished
-/// reply, or with [calls], a proposal of them.
+/// The model's output [seed] to the call proposed as [call]: a finished
+/// answer, or with [calls], a proposal of them.
 SaidByAgent _agent(String seed, String call, {List<ToolCall>? calls}) =>
     SaidByAgent(
       hash: _id(seed),
       proposed: _id(call),
-      reply: calls == null
+      output: calls == null
           ? FinishedModelOutput(text: seed)
           : ProposedToolCalls(text: 'Let me look.', calls: calls),
     );
@@ -149,7 +143,7 @@ ModelCallEndedUnanswered _unanswered(String seed, String call) =>
       why: 'rate limited',
     );
 
-/// [step]'s model call, its reply calling list_documents, and the fetch
+/// [step]'s model call, its answer calling list_documents, and the fetch
 /// that ran for it.
 List<TrajectoryEvent> _fetchedOnce(int step) => [
   _proposed('p$step', step),
@@ -208,8 +202,8 @@ void main() {
     );
   });
 
-  test('a reply goes where the call it answers was proposed, even when a '
-      'message arrived before the reply did', () {
+  test('an answer goes where the call it answers was proposed, even when a '
+      'message arrived before the answer did', () {
     final input = trajectoryInput([
       _user('u1'),
       _proposed('p1', 0),
@@ -225,7 +219,7 @@ void main() {
 
   group('actionsSettled', () {
     test('a call with no end in history is not settled, so a message that '
-        'arrived during it waits for its reply', () {
+        'arrived during it waits for its answer', () {
       final history = [_user('u1'), _proposed('p1', 0), _user('u2')];
       final latest = ProposedForTheModelCall.at(0);
 
@@ -285,7 +279,7 @@ void main() {
       );
     });
 
-    test('a reply with no end is not settled, so the next answer waits to '
+    test('a post with no end is not settled, so the next answer waits to '
         'learn how it got on', () {
       final history = [
         _user('u1'),
@@ -298,7 +292,7 @@ void main() {
 
       expect(actionsSettled(history, latestOwn: latest), isFalse);
       expect(
-        actionsSettled([...history, _replied('r1')], latestOwn: latest),
+        actionsSettled([...history, _posted('r1')], latestOwn: latest),
         isTrue,
       );
     });
@@ -315,7 +309,7 @@ void main() {
       _agent('a1', 'p1', calls: _callsListDocuments),
     ];
 
-    test('a reply that calls a given tool owes its action at the call\'s '
+    test('an answer that calls a given tool owes its action at the call\'s '
         'own intent', () {
       final step = stepOwed(
         asked,
@@ -376,7 +370,7 @@ void main() {
       );
     });
 
-    test('a reply that answers is owed until it is proposed, so a loop '
+    test('a post of an answer is owed until it is proposed, so a loop '
         'that restarted in between still says it', () {
       final answered = [_user('u1'), _proposed('p1', 0), _agent('a1', 'p1')];
 
@@ -388,7 +382,7 @@ void main() {
         ),
         isA<PostOwed>()
             .having((s) => s.step, 'step', 0)
-            .having((s) => s.reply.hash, 'reply', _id('a1'))
+            .having((s) => s.said.hash, 'said', _id('a1'))
             .having((s) => s.turnAndStep, 'turnAndStep', (turn: 0, step: 0)),
       );
       final said = [...answered, _proposed('r1', 0, model: false)];
@@ -463,7 +457,7 @@ void main() {
       final told = [
         ...history,
         _proposed('notice', maxModelCallsPerMessage - 1, model: false),
-        _replied('notice'),
+        _posted('notice'),
       ];
       expect(stepOwed(told, tools: _tools, latestOwn: lastPlace(told)), isNull);
       // A new message starts a fresh count.
@@ -486,7 +480,7 @@ void main() {
         _proposed('p$last', last),
         _agent('a$last', 'p$last', calls: _callsListDocuments),
         _proposed('notice', last, model: false),
-        _replied('notice'),
+        _posted('notice'),
         _user('u2'),
       ];
 
@@ -506,16 +500,16 @@ void main() {
       _user('u1'),
       for (final (i, arrival) in arrivals.indexed) ...[
         _proposed('r$i', i, model: false),
-        _replied('r$i', arrival),
+        _posted('r$i', arrival),
       ],
     ];
 
-    test('none before any reply, or after one that arrived in full', () {
+    test('none before any post, or after one that arrived in full', () {
       expect(noticeOfPreviousPost([_user('u1')]), isNull);
       expect(noticeOfPreviousPost(after([PostArrival.inFull])), isNull);
     });
 
-    test('a reply that stopped partway, or whose outcome did not read, may '
+    test('a post that stopped partway, or whose outcome did not read, may '
         'not have arrived in full', () {
       expect(
         noticeOfPreviousPost(after([PostArrival.maybePartway])),
@@ -523,19 +517,17 @@ void main() {
       );
     });
 
-    test('a reply where nothing ran was not sent', () {
+    test('a post where nothing ran was not sent', () {
       expect(
         noticeOfPreviousPost(after([PostArrival.notSent])),
         "⚠️ My previous message wasn't sent.",
       );
     });
 
-    test('only the latest reply counts: one that arrived after a failed one '
+    test('only the latest answer counts: one that arrived after a failed one '
         'clears the notice', () {
       expect(
-        noticeOfPreviousPost(
-          after([PostArrival.notSent, PostArrival.inFull]),
-        ),
+        noticeOfPreviousPost(after([PostArrival.notSent, PostArrival.inFull])),
         isNull,
       );
       expect(
@@ -748,7 +740,7 @@ void main() {
       expect(_show(input.last), 'answer:toolu_1 failed ${notRun.text}');
     });
 
-    test('several calls in one reply are answered in the order made, each '
+    test('several calls in one answer are answered in the order made, each '
         'under its own id', () {
       final input = trajectoryInput([
         _user('u1'),
@@ -765,7 +757,7 @@ void main() {
         _fetch('f1', 0),
         _fetched(_threeFiles, 'f1'),
         _fetch('f3', 0, call: 2),
-        _fetched(const ToolRefused('the airlock denied it'), 'f3'),
+        _fetched(const ToolRefused('the flight director denied it'), 'f3'),
       ], tools: _tools);
 
       expect(
@@ -774,7 +766,7 @@ void main() {
           'calls:toolu_1 list_documents,toolu_2 web.fetch,toolu_3 list_documents',
           'answer:toolu_1 ran 3 files',
           'answer:toolu_2 failed no tool named "web.fetch"',
-          'answer:toolu_3 refused the airlock denied it',
+          'answer:toolu_3 refused the flight director denied it',
         ],
       );
     });
@@ -830,7 +822,7 @@ void main() {
     });
   });
 
-  group('ending a turn without replying', () {
+  group('ending a turn without posting', () {
     final endsTurn = _call('toolu_9', 'end_turn_without_posting');
 
     test('is offered only when every message since the latest turn began '
@@ -966,7 +958,7 @@ void main() {
     });
   });
 
-  test('the latest place is by step, then the reply after the model call; '
+  test('the latest place is by step, then the post after the model call; '
       'none used is null', () {
     expect(lastPlace([]), isNull);
     expect(

@@ -9,7 +9,8 @@ library;
 
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_logbook_client/is_logbook_client.dart' as client;
-import 'package:is_logbook_vocabulary/is_logbook_vocabulary.dart' show SenderWritableKind;
+import 'package:is_logbook_vocabulary/is_logbook_vocabulary.dart'
+    show SenderWritableKind;
 
 /// Either the entry's fate is unknown, so resending it blindly could write
 /// it twice ([LogbookWriteUncertain]), or nothing was added at all, so

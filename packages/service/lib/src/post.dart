@@ -5,8 +5,7 @@
 /// so the loop names neither a place nor a sign-in.
 library;
 
-import 'package:is_action_vocabulary/is_action_vocabulary.dart'
-    show PostAction;
+import 'package:is_action_vocabulary/is_action_vocabulary.dart' show PostAction;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show PostContent, PostText;
 import 'package:is_model_vocabulary/is_model_vocabulary.dart' show ModelUsage;

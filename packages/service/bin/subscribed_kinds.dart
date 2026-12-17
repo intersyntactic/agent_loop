@@ -11,7 +11,8 @@ library;
 
 import 'dart:io';
 
-import 'package:is_agent_loop_service/is_agent_loop_service.dart' show kindsTheLoopReads;
+import 'package:is_agent_loop_service/is_agent_loop_service.dart'
+    show kindsTheLoopReads;
 
 void main() {
   final names = [for (final kind in kindsTheLoopReads) kind.name]..sort();

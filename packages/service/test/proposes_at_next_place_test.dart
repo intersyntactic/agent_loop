@@ -1,20 +1,22 @@
 import 'dart:convert' show jsonEncode;
 
-import 'package:is_agent_loop_service/is_agent_loop_service.dart';
-import 'package:is_airlock_api/is_airlock_api.dart'
+import 'package:is_action_vocabulary/is_action_vocabulary.dart'
+    show Action, WriteAction;
+import 'package:is_agent_loop_entries/is_agent_loop_entries.dart'
     show
         ActionProposedByAgentLoop,
-        Done,
         PlaceInTrajectory,
-        Program,
+        ProposalOfAction,
         ProposedForAnIntent,
         ProposedForTheModelCall,
-        ProposedForThePost,
-        Result,
-        outcomeOfProposedActionToJson;
+        ProposedForThePost;
+import 'package:is_agent_loop_service/is_agent_loop_service.dart';
 import 'package:is_file_request_vocabulary/is_file_request_vocabulary.dart'
     show FileText, Wrote;
-import 'package:is_outcome_vocabulary/is_outcome_vocabulary.dart' show Ran;
+import 'package:is_outcome_vocabulary/is_outcome_vocabulary.dart'
+    show Ran, outcomeOfProposedActionToJson;
+import 'package:is_tool_call_handler/is_tool_call_handler.dart'
+    show Done, NeedsAction, Result;
 import 'package:is_relative_path_vocabulary/is_relative_path_vocabulary.dart'
     show RelativePath;
 import 'package:is_node_vocabulary/is_node_vocabulary.dart' show EntryId;
@@ -28,7 +30,7 @@ final class _FakeLink implements ProposesActionsThroughTheLogbook {
       jsonEncode(
         outcomeOfProposedActionToJson(
           proposed,
-          Program.write.outcomeToJson(const Ran(Wrote(replaced: false))),
+          _aWrite.outcomeToJson(const Ran(Wrote(replaced: false))),
         ),
       );
 
@@ -36,12 +38,11 @@ final class _FakeLink implements ProposesActionsThroughTheLogbook {
   final _bodies = <EntryId, String>{};
 
   @override
-  Future<EntryId> writeProposal<I, O extends Object>(
-    Program<I, O> program,
-    I input, {
+  Future<EntryId> writeProposal(
+    Action<Object> action, {
     required PlaceInTrajectory at,
   }) async {
-    final body = program.proposal(input, at: at);
+    final body = action.proposal(at: at);
     final ActionProposedByAgentLoop(:place) =
         ActionProposedByAgentLoop.read(body) as ActionProposedByAgentLoop; // cast-ok: a test proposal that is not one should fail the test here
     places.add(place);
@@ -55,14 +56,17 @@ final class _FakeLink implements ProposesActionsThroughTheLogbook {
       answer(_bodies[proposed]!, proposed);
 }
 
+/// A write, whose outcome every write's codec writes alike.
+final _aWrite = WriteAction(FileText(RelativePath('a.dart'), ''));
+
 /// Writes [names] in order, one action each, then answers with them.
 Result<List<String>> _writeAll(
   List<String> names, [
   List<String> done = const [],
 ]) => switch (names) {
   [] => Done(done),
-  [final name, ...final rest] => Program.write.runOrFail(
-    FileText(RelativePath(name), ''),
+  [final name, ...final rest] => NeedsAction.outputOf(
+    WriteAction(FileText(RelativePath(name), '')),
     then: (_) => _writeAll(rest, [...done, name]),
   ),
 };
@@ -147,7 +151,7 @@ void main() {
     expect(link.places, [ProposedForTheModelCall.at(1)]);
   });
 
-  test("a reply's actions are numbered: build the message, then send what "
+  test("a post's actions are numbered: build the message, then send what "
       'was built', () async {
     final link = _FakeLink();
     final sent = await runToEnd(

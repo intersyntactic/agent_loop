@@ -5,11 +5,13 @@
 import 'dart:typed_data' show Uint8List;
 
 import 'package:is_agent_loop_service/is_agent_loop_service.dart';
-import 'package:checked_json/checked_json.dart' show JsonObject;
+import 'package:checked_json/checked_json.dart'
+    show JsonObject, JsonValue, VouchedJsonValue;
 import 'package:is_outcome_vocabulary/is_outcome_vocabulary.dart'
     show NothingRan, Outcome, Ran, StoppedPartway;
 import 'package:is_web_request_vocabulary/is_web_request_vocabulary.dart'
     show
+        WebFetch,
         BodyNotJson,
         BodyToKeep,
         BytesBody,
@@ -29,7 +31,6 @@ import 'package:is_web_address_vocabulary/is_web_address_vocabulary.dart'
     show Origin, WebPath;
 import 'package:is_model_vocabulary/is_model_vocabulary.dart'
     show ToolFailed, ToolName, ToolRan, ToolRefused, ToolResult;
-import 'package:is_airlock_api/is_airlock_api.dart' show WebFetch;
 import 'package:is_sign_in_vocabulary/is_sign_in_vocabulary.dart' show SignIn;
 import 'package:is_tool_definition_vocabulary/is_tool_definition_vocabulary.dart'
     show Expression, Input, OneActionTool;
@@ -50,14 +51,16 @@ OneActionTool _tool(
 
 /// An input of one required string field, `folder`.
 final _folderInput = Input.parse(
-  JsonObject.of({
-    'type': 'object',
-    'properties': {
-      'folder': {'type': 'string'},
-    },
-    'required': ['folder'],
-    'additionalProperties': false,
-  }),
+  VouchedJsonValue.notWrittenBySender(
+    JsonObject.of({
+      'type': 'object',
+      'properties': {
+        'folder': {'type': 'string'},
+      },
+      'required': ['folder'],
+      'additionalProperties': false,
+    }),
+  ),
 )!;
 
 ToolCall _call(String name, {String input = '{}'}) => ToolCall(
@@ -111,14 +114,16 @@ void main() {
         _listDocuments: _tool(
           'list_documents',
           input: Input.parse(
-            JsonObject.of({
-              'type': 'object',
-              'properties': {
-                'folder': {'type': 'string'},
-              },
-              'required': ['folder'],
-              'additionalProperties': false,
-            }),
+            VouchedJsonValue.notWrittenBySender(
+              JsonObject.of({
+                'type': 'object',
+                'properties': {
+                  'folder': {'type': 'string'},
+                },
+                'required': ['folder'],
+                'additionalProperties': false,
+              }),
+            ),
           )!,
         ),
       };
@@ -133,73 +138,87 @@ void main() {
       );
     });
 
-    test("TEL works the call's fields into the fetch the airlock reads", () {
-      final byFolder = {
-        _listDocuments: _tool(
-          'list_documents',
-          input: _folderInput,
-          proposes: parseDecoded({
-            'recordOf': {
-              'entries': {
-                ...listChannelFolder,
-                'path': {
-                  'parameterReference': {'parameter': 'folder'},
+    test(
+      "TEL works the call's fields into the fetch the flight director reads",
+      () {
+        final byFolder = {
+          _listDocuments: _tool(
+            'list_documents',
+            input: _folderInput,
+            proposes: parseDecoded(
+              JsonValue.parse({
+                'recordOf': {
+                  'entries': {
+                    ...listChannelFolder,
+                    'path': {
+                      'parameterReference': {'parameter': 'folder'},
+                    },
+                  },
                 },
-              },
-            },
-          }),
-        ),
-      };
-
-      expect(
-        toolCalled(
-          _call('list_documents', input: '{"folder":"/v1.0/me/drive"}'),
-          byFolder,
-        ),
-        isA<CallRuns>().having(
-          (c) => switch (c.fetch) {
-            WebFetch(:final origin, :final path, :final signIn, :final keep) =>
-              (origin, path, signIn, keep),
-          },
-          'fetch',
-          (
-            Origin.parse('https://graph.microsoft.com')!,
-            WebPath.parse('/v1.0/me/drive')!,
-            SignIn.parse('enspyr-test')!,
-            BodyToKeep.text,
+              }),
+            ),
           ),
-        ),
-      );
-    });
+        };
+
+        expect(
+          toolCalled(
+            _call('list_documents', input: '{"folder":"/v1.0/me/drive"}'),
+            byFolder,
+          ),
+          isA<CallRuns>().having(
+            (c) => switch (c.fetch) {
+              WebFetch(
+                :final origin,
+                :final path,
+                :final signIn,
+                :final keep,
+              ) =>
+                (origin, path, signIn, keep),
+            },
+            'fetch',
+            (
+              Origin.parse('https://graph.microsoft.com')!,
+              WebPath.parse('/v1.0/me/drive')!,
+              SignIn.parse('enspyr-test')!,
+              BodyToKeep.text,
+            ),
+          ),
+        );
+      },
+    );
 
     test('a proposal TEL refuses fails with its reason, naming the tool', () {
       final lowersANumber = {
         _listDocuments: _tool(
           'list_documents',
           input: Input.parse(
-            JsonObject.of({
-              'type': 'object',
-              'properties': {
-                'page': {'type': 'integer'},
-              },
-              'required': ['page'],
-              'additionalProperties': false,
-            }),
+            VouchedJsonValue.notWrittenBySender(
+              JsonObject.of({
+                'type': 'object',
+                'properties': {
+                  'page': {'type': 'integer'},
+                },
+                'required': ['page'],
+                'additionalProperties': false,
+              }),
+            ),
           )!,
-          proposes: parseDecoded({
-            'recordOf': {
-              'entries': {
-                ...listChannelFolder,
-                'path': {
-                  'lower': {
-                    'text': {
-                      'parameterReference': {'parameter': 'page'},
+          proposes: parseDecoded(
+            JsonValue.parse({
+              'recordOf': {
+                'entries': {
+                  ...listChannelFolder,
+                  'path': {
+                    'lower': {
+                      'text': {
+                        'parameterReference': {'parameter': 'page'},
+                      },
                     },
                   },
                 },
               },
-            },
-          }),
+            }),
+          ),
         ),
       };
 
@@ -209,46 +228,53 @@ void main() {
           (c) => c.result.text,
           'text',
           "list_documents's proposal couldn't be worked out from the call: "
-              'Lower can only be used on Text',
+              'lower can only be used on text',
         ),
       );
     });
 
-    test("a proposal the airlock wouldn't read fails, naming the tool", () {
-      final badPath = {
-        _listDocuments: _tool(
-          'list_documents',
-          input: _folderInput,
-          proposes: parseDecoded({
-            'recordOf': {
-              'entries': {
-                ...listChannelFolder,
-                'path': {
-                  'parameterReference': {'parameter': 'folder'},
+    test(
+      "a proposal the flight director wouldn't read fails, naming the tool",
+      () {
+        final badPath = {
+          _listDocuments: _tool(
+            'list_documents',
+            input: _folderInput,
+            proposes: parseDecoded(
+              JsonValue.parse({
+                'recordOf': {
+                  'entries': {
+                    ...listChannelFolder,
+                    'path': {
+                      'parameterReference': {'parameter': 'folder'},
+                    },
+                  },
                 },
-              },
-            },
-          }),
-        ),
-      };
+              }),
+            ),
+          ),
+        };
 
-      expect(
-        toolCalled(
-          _call('list_documents', input: '{"folder":"not a path"}'),
-          badPath,
-        ),
-        isA<CallCannotRun>().having(
-          (c) => c.result.text,
-          'text',
-          startsWith("list_documents's proposal isn't one the airlock reads"),
-        ),
-      );
-    });
+        expect(
+          toolCalled(
+            _call('list_documents', input: '{"folder":"not a path"}'),
+            badPath,
+          ),
+          isA<CallCannotRun>().having(
+            (c) => c.result.text,
+            'text',
+            startsWith(
+              "list_documents's proposal isn't one the flight director reads",
+            ),
+          ),
+        );
+      },
+    );
   });
 
   test('runnableTools keeps only tools that propose a fetch', () {
     final fetches = _tool('list_documents');
-    final reads = givenTool('read_notes', program: 'read');
+    final reads = givenTool('read_notes', action: 'read');
     expect(runnableTools({fetches.name: fetches, reads.name: reads}).keys, [
       fetches.name,
     ]);
@@ -257,8 +283,12 @@ void main() {
   group('fetchResult', () {
     final outcomes = <String, (Outcome<WebResponse>?, Matcher)>{
       'nothing ran': (
-        const NothingRan('the airlock denied it'),
-        isA<ToolRefused>().having((r) => r.why, 'why', 'the airlock denied it'),
+        const NothingRan('the flight director denied it'),
+        isA<ToolRefused>().having(
+          (r) => r.why,
+          'why',
+          'the flight director denied it',
+        ),
       ),
       'stopped partway': (
         const StoppedPartway<WebResponse>(why: 'the socket closed', done: null),

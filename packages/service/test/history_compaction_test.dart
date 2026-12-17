@@ -1,12 +1,12 @@
-// Proves the loop compacts on the context a final reply actually left, as a
+// Proves the loop compacts on the context a final answer actually left, as a
 // step of its own once nothing else is owed, shows the model a summary in
 // place of what it covers, never mistakes a summary for an answer, and
 // proposes a marked summary at the same step after a restart.
 import 'dart:typed_data';
 
 import 'package:is_agent_loop_service/is_agent_loop_service.dart';
-import 'package:is_airlock_api/is_airlock_api.dart'
-    show ProposedForTheModelCall, ProposedForThePost;
+import 'package:is_agent_loop_entries/is_agent_loop_entries.dart'
+    show HistorySummaryAsked, ProposedForTheModelCall, ProposedForThePost;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show AddressInExternalSystem;
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
@@ -22,13 +22,13 @@ import 'package:is_model_vocabulary/is_model_vocabulary.dart'
         ModelUsage,
         ToolAnswered,
         UserSaid;
-import 'package:is_docking_station_api/is_docking_station_api.dart'
+import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart'
     show WhetherSaidByAPerson;
 import 'package:is_node_vocabulary/is_node_vocabulary.dart' show ActorId;
 import 'package:test/test.dart';
 
-/// [turn] as one line, so a request's turns read as a list.
-String _show(ModelInputItem turn) => switch (turn) {
+/// [item] as one line, so a request's items read as a list.
+String _show(ModelInputItem item) => switch (item) {
   UserSaid(:final text) => 'user:$text',
   AgentSaid(:final text) => 'agent:$text',
   AgentCalledTools() || ToolAnswered() => 'tools',
@@ -50,46 +50,46 @@ SaidByUser _user(String seed) => SaidByUser(
 ActionProposed _call(String seed, int step) => ActionProposed(
   hash: _id(seed),
   place: ProposedForTheModelCall.at(step),
-  program: ProposalPurpose.askTheModel,
+  purpose: ProposalPurpose.askTheModel,
 );
 
-/// [step]'s reply, sent.
-ActionProposed _replied(String seed, int step) => ActionProposed(
+/// [step]'s post, sent.
+ActionProposed _posted(String seed, int step) => ActionProposed(
   hash: _id(seed),
   place: ProposedForThePost.at(step, 0),
-  program: ProposalPurpose.other,
+  purpose: ProposalPurpose.other,
 );
 
-/// The model's finished reply [seed] to the call proposed as [call].
+/// The model's finished answer [seed] to the call proposed as [call].
 SaidByAgent _agent(String seed, String call, {ModelUsage? usage}) =>
     SaidByAgent(
       hash: _id(seed),
       proposed: _id(call),
-      reply: FinishedModelOutput(text: seed, usage: usage),
+      output: FinishedModelOutput(text: seed, usage: usage),
     );
 
 /// The marker for a summary at [step] up to [upTo].
 SummaryAsked _asked(String seed, int step, String upTo) => SummaryAsked(
   hash: _id(seed),
-  asked: HistorySummaryAsked(step: step, upTo: _id(upTo)),
+  asked: HistorySummaryAsked.at(step: step, upTo: _id(upTo))!,
 );
 
 /// The summary call at [step].
 ActionProposed _summaryCall(String seed, int step) => ActionProposed(
   hash: _id(seed),
   place: ProposedForTheModelCall.at(step),
-  program: ProposalPurpose.askTheModelForASummary,
+  purpose: ProposalPurpose.askTheModelForASummary,
 );
 
 SummaryByAgent _summary(
   String seed,
   String call,
   String upTo, {
-  ModelOutput? reply,
+  ModelOutput? output,
 }) => SummaryByAgent(
   hash: _id(seed),
   proposed: _id(call),
-  reply: reply ?? FinishedModelOutput(text: seed),
+  output: output ?? FinishedModelOutput(text: seed),
   upTo: _id(upTo),
 );
 
@@ -113,12 +113,12 @@ Matcher _summaryOwed(String upTo, int? step) => isA<SummaryOwed>()
 Matcher _answerOwed(String after) =>
     isA<ModelCallOwed>().having((s) => s.after, 'after', _id(after));
 
-/// Turn 0 answered with a reply that left 1000 - 900 - 50 = 50 tokens.
+/// Turn 0 answered with an answer that left 1000 - 900 - 50 = 50 tokens.
 List<TrajectoryEvent> _answeredOverTheLine() => [
   _user('u1'),
   _call('p0', 0),
   _agent('a1', 'p0', usage: _used(900, 50)),
-  _replied('r0', 0),
+  _posted('r0', 0),
 ];
 
 void main() {
@@ -176,7 +176,12 @@ void main() {
         ..._answeredOverTheLine(),
         _summary('s1', 'p1', 'a1'),
         _user('u2'),
-        _summary('s2', 'p2', 'u2', reply: const CutOffModelOutput(text: 'half')),
+        _summary(
+          's2',
+          'p2',
+          'u2',
+          output: const CutOffModelOutput(text: 'half'),
+        ),
       ];
 
       expect(_hashes(requestWindow(history)), [
@@ -242,7 +247,7 @@ void main() {
       expect(outputOverTheLine(history, 150), isNull);
     });
 
-    test('never guesses: no usage, or no context window (a reply that calls '
+    test('never guesses: no usage, or no context window (an answer that calls '
         'tools), never compacts', () {
       expect(
         outputOverTheLine([_call('p0', 0), _agent('a1', 'p0')], 1 << 30),
@@ -257,7 +262,7 @@ void main() {
       );
     });
 
-    test('a reply a summary was asked for is never over the line again, '
+    test('an answer a summary was asked for is never over the line again, '
         'even when that summary call ended unanswered', () {
       final history = [
         ..._answeredOverTheLine(),
@@ -283,7 +288,7 @@ void main() {
           compactMargin: margin,
         );
 
-    test('a final reply over the line owes a summary at the next step', () {
+    test('a final answer over the line owes a summary at the next step', () {
       expect(owed(_answeredOverTheLine()), _summaryOwed('a1', null));
     });
 
@@ -360,7 +365,7 @@ void main() {
     });
   });
 
-  test('a summary call sends what the crossing answer sent, its reply, then '
+  test('a summary call sends what the crossing answer sent, its output, then '
       'the instruction', () {
     final history = [..._answeredOverTheLine(), _user('u2')];
 
@@ -372,34 +377,5 @@ void main() {
       'agent:a1',
       'user:$summaryInstruction',
     ]);
-  });
-
-  test('HistorySummaryAsked round-trips and reads no other node as one', () {
-    final asked = HistorySummaryAsked(step: 7, upTo: _id('a1'));
-    final back = HistorySummaryAsked.fromJson(asked.toJson())!;
-
-    expect((back.step, back.upTo), (7, _id('a1')));
-    expect(HistorySummaryAsked.fromJson({'shape': 'UserSaid'}), isNull);
-    expect(
-      HistorySummaryAsked.fromJson({
-        'shape': HistorySummaryAsked.shapeName,
-        'step': 7,
-        'upTo': 'not a hash',
-      }),
-      isNull,
-    );
-    expect(
-      HistorySummaryAsked.fromJson({
-        'shape': HistorySummaryAsked.shapeName,
-        'step': -1,
-        'upTo': _id('a1').hex,
-      }),
-      isNull,
-    );
-    expect(
-      HistorySummaryAsked.fromJson({...asked.toJson(), 'stepp': 7}),
-      isNull,
-      reason: 'a field toJson never writes is refused',
-    );
   });
 }
