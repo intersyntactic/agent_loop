@@ -280,6 +280,42 @@ void main() {
     ]);
   });
 
+  // Of an action's inputs, only a web request body can still make
+  // Action.toJson throw, so no tool of this loop may propose web requests.
+  group('a tool that proposes web requests', () {
+    final posts = givenTool('post_note', action: 'make-web-requests');
+
+    test('is never offered or run', () {
+      final fetches = _tool('list_documents');
+      expect(runnableTools({fetches.name: fetches, posts.name: posts}).keys, [
+        fetches.name,
+      ]);
+    });
+
+    test('cannot run even when called by name', () {
+      expect(
+        toolCalled(_call('post_note'), {posts.name: posts}),
+        isA<CallCannotRun>(),
+      );
+    });
+
+    test('nor can any action but a fetch that reads as one', () {
+      final reads = givenTool(
+        'read_notes',
+        action: 'read',
+        proposes: parseDecoded(JsonValue.parse('notes.md')),
+      );
+      expect(
+        toolCalled(_call('read_notes'), {reads.name: reads}),
+        isA<CallCannotRun>().having(
+          (c) => c.result.text,
+          'text',
+          "read_notes proposes read, which this loop doesn't run",
+        ),
+      );
+    });
+  });
+
   group('fetchResult', () {
     final outcomes = <String, (Outcome<WebResponse>?, Matcher)>{
       'nothing ran': (
