@@ -367,10 +367,10 @@ packages:
     dependency: transitive
     description:
       name: is_web_request_vocabulary
-      sha256: "11e4e15a6aeb62bf6d9a3a46cd5b7f4196eb746f40f0083da3a5b8423557bd81"
+      sha256: a4a9d8d9d48f54dd22ec662597b714dfc9f9ee0b2bbd6e0a59b2cc9e4da74fb1
       url: "https://pub.dev"
     source: hosted
-    version: "0.12.0"
+    version: "0.12.1"
   lints:
     dependency: transitive
     description:
