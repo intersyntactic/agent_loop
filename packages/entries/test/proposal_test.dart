@@ -7,12 +7,12 @@ import 'package:is_file_request_vocabulary/is_file_request_vocabulary.dart';
 import 'package:is_node_vocabulary/testing.dart';
 import 'package:is_program_request_vocabulary/is_program_request_vocabulary.dart';
 import 'package:is_relative_path_vocabulary/is_relative_path_vocabulary.dart';
-import 'package:is_sign_in_vocabulary/is_sign_in_vocabulary.dart';
+import 'package:is_account_vocabulary/is_account_vocabulary.dart';
 import 'package:is_web_address_vocabulary/is_web_address_vocabulary.dart';
 import 'package:is_web_request_vocabulary/is_web_request_vocabulary.dart';
 import 'package:test/test.dart';
 
-final hart = SignIn.parse('hart-bot')!;
+final hart = Account.parse('hart-bot')!;
 final teams = Origin.parse('https://smba.trafficmanager.net')!;
 final conversation = WebPath.parse('/v3/conversations/c/activities')!;
 
@@ -22,7 +22,7 @@ ProposedRequest teamsPost(String text) => ProposedRequest.change(
   teams,
   method: ChangingMethod.post,
   path: conversation,
-  signIn: hart,
+  account: hart,
   body: RequestBody(
     jsonEncode({'type': 'message', 'text': text}),
     ContentType.json,
@@ -36,7 +36,7 @@ final _each = <Action<Object>>[
   WriteAction(FileText(RelativePath('a'), 'x')),
   RunAction(ProgramName.parse('git')!, Args.parse(['status'])!),
   MakeWebRequestsAction(ChangingRequests.of([teamsPost('hi')])!),
-  FetchAction(WebFetch(teams, keep: BodyToKeep.text, signIn: hart)),
+  FetchAction(WebFetch(teams, keep: BodyToKeep.text, account: hart)),
   AskTheModelAction(
     ModelRequestEntryId(request: fixtureEntryId('the request')),
   ),
@@ -73,12 +73,12 @@ void main() {
           teams,
           path: conversation,
           keep: BodyToKeep.text,
-          signIn: hart,
+          account: hart,
         ),
       ).proposal(at: ProposedForThePost.at(0, 1)),
-      '{"action":"fetch","input":{"keep":"text","origin":'
-      '"https://smba.trafficmanager.net","path":"/v3/conversations/c/'
-      'activities","signIn":"hart-bot"},"place":[0,"post",1]}',
+      '{"action":"fetch","input":{"account":"hart-bot","keep":"text",'
+      '"origin":"https://smba.trafficmanager.net","path":"/v3/'
+      'conversations/c/activities"},"place":[0,"post",1]}',
     );
   });
 

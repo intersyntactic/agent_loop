@@ -1,7 +1,7 @@
 /// The loop's entry point: run as `agent-loop@<loop-user>`, one per trajectory,
 /// with no arguments beyond the two logbook sockets — the loop itself gets no
-/// sign-in and no network of its own; the flight director makes the model call,
-/// choosing its sign-in, model and effort from the live rules and the person's
+/// account and no network of its own; the flight director makes the model call,
+/// choosing its account, model and effort from the live rules and the person's
 /// choice, so a call names only its request. It finds its own assignment in the
 /// logbook rather than being told its trajectory (infra's polkit can start only
 /// named template units, so trajectory_runner can pass no per-trajectory
@@ -17,8 +17,8 @@
 ///
 /// A post is one action ([postAction]): its text and footer, which the flight
 /// director posts to the post endpoint the trajectory's starting admission
-/// recorded, as the sign-in the live rules grant, drawn by that surface's
-/// writer. So the loop knows no external system and holds no sign-in.
+/// recorded, as the account the live rules grant, drawn by that surface's
+/// writer. So the loop knows no external system and holds no account.
 ///
 /// When the model call is refused, the step's post says why, so its sender
 /// decides what to do. A refused post is only logged: the way back to the

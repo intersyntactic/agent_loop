@@ -43,7 +43,7 @@ import 'package:is_web_request_vocabulary/is_web_request_vocabulary.dart'
         encodeWebResponse;
 import 'package:is_model_vocabulary/is_model_vocabulary.dart'
     show CutOffModelOutput, FinishedModelOutput, ModelOutput;
-import 'package:is_sign_in_vocabulary/is_sign_in_vocabulary.dart' show SignIn;
+import 'package:is_account_vocabulary/is_account_vocabulary.dart' show Account;
 import 'package:is_web_address_vocabulary/is_web_address_vocabulary.dart'
     show AddressPrefix, Origin, PathPrefix, WebPath;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
@@ -58,14 +58,7 @@ import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
         SourceMessageId,
         UserSaid;
 import 'package:is_model_vocabulary/is_model_vocabulary.dart'
-    show
-        Effort,
-        ModelAndSignIn,
-        ModelName,
-        ModelSignInName,
-        ToolFailed,
-        ToolRan,
-        ToolRefused;
+    show Effort, ModelAndAccount, ModelName, ToolFailed, ToolRan, ToolRefused;
 import 'package:checked_json/checked_json.dart' show JsonObject;
 import 'package:is_docking_station_entries/is_docking_station_entries.dart';
 import 'package:is_flight_rules/is_flight_rules.dart'
@@ -567,8 +560,8 @@ void main() {
             from: ActorId.parse('teams:u1')!,
             key: EventKey.parse('k1')!,
             on: SourceMessageId.parse('m0')!,
-            settings: ModelAndSignIn(
-              signIn: ModelSignInName.parse('enspyr-test')!,
+            settings: ModelAndAccount(
+              account: Account.parse('enspyr-test')!,
               model: ModelName.parse('claude-opus-5-5')!,
             ),
             effort: Effort.high,
@@ -664,7 +657,7 @@ void main() {
       1,
       const Ran(FinishedModelOutput(text: 'yes, here')),
     );
-    await answer(2, const NothingRan('no sign-in'));
+    await answer(2, const NothingRan('no account'));
     final cutHash = await answer(
       3,
       const Ran(CutOffModelOutput(text: 'half an')),
@@ -890,7 +883,7 @@ void main() {
       WebFetch(
         Origin.parse('https://graph.microsoft.com')!,
         path: WebPath.parse('/v1.0/drives/b!xyz/items/01F/children')!,
-        signIn: SignIn.parse('enspyr-test')!,
+        account: Account.parse('enspyr-test')!,
         keep: BodyToKeep.text,
       ),
     );
@@ -1006,7 +999,7 @@ void main() {
             'retry it',
       ],
     );
-    // The proposal carries the tool's own address and sign-in, and keeps
+    // The proposal carries the tool's own address and account, and keeps
     // the body as text.
     final proposal = found.firstWhere((e) => e.hash.hex == firstProposal);
     final entry = await _entryBody(reader, proposal.hash);
@@ -1016,7 +1009,7 @@ void main() {
       'input': {
         'origin': 'https://graph.microsoft.com',
         'path': '/v1.0/drives/b!xyz/items/01F/children',
-        'signIn': 'enspyr-test',
+        'account': 'enspyr-test',
         'keep': 'text',
       },
     });

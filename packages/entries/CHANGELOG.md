@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.0
+
+- On `is_action_vocabulary` ^0.4.0, the round that renames a sign-in to an
+  `Account` (`is_account_vocabulary`). An action names `account` where it
+  said `signIn`, and `ActionProposedByAgentLoop.read` refuses `signIn`. The
+  entries' own types are unchanged.
+
 ## 0.3.0
 
 - On `is_action_vocabulary` ^0.3.0 and `is_file_request_vocabulary` ^0.9.0,
