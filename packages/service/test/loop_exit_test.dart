@@ -21,7 +21,7 @@ void main() {
   final cases = <String, (Object, LoopExit)>{
     'a feed that ended': (const FeedEnded('the history'), LoopExit.unavailable),
     'no trajectory assigned': (
-      NoTrajectoryAssigned(LoopUser.parse('loop-1')!),
+      NoTrajectoryAssigned(LoopUser.parse('acme-loop-1')!),
       LoopExit.unavailable,
     ),
     'a process user that is not a loop user': (

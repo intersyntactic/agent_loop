@@ -140,7 +140,7 @@ void main() {
     );
 
     await expectLater(
-      findTrajectoryRoot(reader, loopUser: LoopUser.parse('loop-2')!),
+      findTrajectoryRoot(reader, loopUser: LoopUser.parse('acme-loop-2')!),
       throwsA(isA<NoTrajectoryAssigned>()),
     );
   });
