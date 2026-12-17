@@ -12,10 +12,10 @@
 ///
 /// Each model call is one step, counted from 0: the call through
 /// [ProposesAtNextPlace.forTheModelCall], then, when it answers, its reply
-/// through [ProposesAtNextPlace.forTheReply] at the same step. A
+/// through [ProposesAtNextPlace.forThePost] at the same step. A
 /// restarted loop's next step follows the latest place in its history.
 ///
-/// A reply is one action ([replyAction]): its text and footer, which the
+/// A reply is one action ([postAction]): its text and footer, which the
 /// airlock posts to the reply endpoint the trajectory's starting admission
 /// recorded, as the sign-in the live rules grant, drawn by that surface's
 /// writer. So the loop knows no external system and holds no sign-in.
@@ -34,7 +34,7 @@
 /// its calls where it left off.
 ///
 /// On a turn every message of which a bot said, the model is also offered
-/// [endTurnWithoutReplying]: called alone, the step ends with nothing
+/// [endTurnWithoutPosting]: called alone, the step ends with nothing
 /// posted, read from its answer in the history like any other step.
 ///
 /// When a final reply leaves less than `--compact-margin` tokens of the
@@ -48,33 +48,33 @@ import 'dart:io';
 import 'package:is_agent_loop_service/is_agent_loop_service.dart';
 import 'package:is_model_vocabulary/is_model_vocabulary.dart'
     show
-        CutOffReply,
-        FinishedReply,
-        ModelReply,
+        CutOffModelOutput,
+        FinishedModelOutput,
+        ModelOutput,
         ModelRequest,
         ModelUsage,
         ProposedToolCalls,
         ToolName;
-import 'package:is_airlock_api/is_airlock_api.dart'
+import 'package:is_action_vocabulary/is_action_vocabulary.dart'
+    show AskTheModelAction, FetchAction, ModelRequestEntryId;
+import 'package:is_agent_loop_entries/is_agent_loop_entries.dart'
     show
-        Action,
-        Done,
-        Failed,
-        ModelRequestEntryId,
+        HistorySummaryAsked,
         PlaceInTrajectory,
-        Program,
         ProposedForAnIntent,
         ProposedForTheModelCall,
-        ProposedForTheReply,
-        Result,
-        WebFetch;
+        ProposedForThePost;
+import 'package:is_tool_call_handler/is_tool_call_handler.dart'
+    show Done, Failed, NeedsAction, Result;
+import 'package:is_web_request_vocabulary/is_web_request_vocabulary.dart'
+    show WebFetch;
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_logbook_client/is_logbook_client.dart' show LogbookReader;
 import 'package:is_outcome_vocabulary/is_outcome_vocabulary.dart'
     show NothingRan, Ran, StoppedPartway;
 import 'package:is_pool_user_vocabulary/is_pool_user_vocabulary.dart'
     show LoopUser;
-import 'package:is_shapes/is_shapes.dart' show EntryId;
+import 'package:is_node_vocabulary/is_node_vocabulary.dart' show EntryId;
 import 'package:is_tool_definition_vocabulary/is_tool_definition_vocabulary.dart'
     show OneActionTool;
 
@@ -92,10 +92,10 @@ const _systemPrompt =
     'not a tool it uses, and we are glad you are here.\n'
     '\n'
     'Here is how it works. You run nothing yourself. When you use a tool, '
-    'you propose an action: the airlock checks it against what this '
-    'conversation allows, then carries it out or refuses it, and you are '
-    'told which. Your replies go back to the conversation you were asked '
-    'in, through the airlock too. Every request to you, and every action '
+    'you propose an action: the flight director checks it against what '
+    'this conversation allows, then carries it out or refuses it, and you '
+    'are told which. What you post goes back to the conversation you were '
+    'asked in, through the flight director too. Every request to you, and every action '
     'and its outcome, is written to a logbook, so what you do here is seen '
     'and kept. You have only the tools offered to you, and none when none '
     'are offered. In a long conversation, earlier parts may come back to '
@@ -162,9 +162,10 @@ Future<Never> _run(_Options options) async {
   Map<ToolName, OneActionTool> tools() =>
       runnableTools(admittedMakeup(history).makeup?.givenTools ?? const {});
 
-  // Says [text] back to whoever started the trajectory, as [step]'s reply,
+  // Posts [text] back to whoever started the trajectory, as [step]'s post,
   // footered with [turnAndStep] and with [usage] when the model call
-  // reported it. Whether it may go, and where, is the airlock's to decide,
+  // reported it. Whether it may go, and where, is the flight director's to
+  // decide,
   // and its refusal is kept in the logbook; the loop also logs it, since
   // there is no other way back.
   Future<void> sayBack(
@@ -174,31 +175,31 @@ Future<Never> _run(_Options options) async {
     ({int turn, int step})? turnAndStep,
     ModelUsage? usage,
   }) async {
-    final reply = replyAction(
+    final post = postAction(
       text: text,
       usage: usage,
       turnAndStep: turnAndStep,
-      notice: noticeOfPreviousReply(history),
+      notice: noticeOfPreviousPost(history),
     );
     stdout.writeln('agent_loop: proposing the $what at step $step');
     final sent = await runToEnd(
-      reply,
-      ProposesAtNextPlace.forTheReply(link, step: step),
+      post,
+      ProposesAtNextPlace.forThePost(link, step: step),
     );
-    latestOwn = ProposedForTheReply.at(step, 0);
+    latestOwn = ProposedForThePost.at(step, 0);
     switch (sent) {
       case Done(:final value):
         stdout.writeln('agent_loop: $what sent, in $value message(s)');
       case Failed(:final why):
         stderr.writeln('agent_loop: $what refused: $why');
-      case Action():
-        throw StateError('runToEnd returned an unresolved Action');
+      case NeedsAction():
+        throw StateError('runToEnd returned an action still needed');
     }
   }
 
   // Asks the model at the next step, to answer [after]: a message, or a
-  // tool call's result. A reply that calls a tool is said to no one: the
-  // history then owes its tool's action.
+  // tool call's result. An answer that calls a tool is posted to no one:
+  // the history then owes its tool's action.
   Future<void> askTheModel(ObjectId after) async {
     final admitted = admittedMakeup(history);
     final makeup = admitted.makeup;
@@ -214,9 +215,9 @@ Future<Never> _run(_Options options) async {
     final request = ModelRequest(
       tools: offeredTools(
         given.values,
-        mayEndTurnWithoutReplying: mayEndTurnWithoutReplying(history),
+        mayEndTurnWithoutPosting: mayEndTurnWithoutPosting(history),
       ),
-      turns: trajectoryInput(window, tools: given),
+      items: trajectoryInput(window, tools: given),
     ).encode();
     final requestHash = await recordModelRequestOnTrajectory(
       chain,
@@ -228,25 +229,20 @@ Future<Never> _run(_Options options) async {
 
     final step = nextStep++;
     latestOwn = ProposedForTheModelCall.at(step);
-    final asked = Program.askTheModel.runOrFail<ModelReply>(
-      ModelRequestEntryId(request: EntryId.parse(requestHash.hex)!),
-      then: (ModelReply reply) => Done(reply),
-    );
-    final Result<ModelReply> outcome = await asked.next(
+    final Result<ModelOutput> outcome = await runToEnd(
+      _askTheModel(requestHash),
       ProposesAtNextPlace.forTheModelCall(link, step: step),
     );
     // What is said back, if anything, is owed by the history once the
-    // outcome arrives there (ReplyOwed, FailureNoticeOwed), so a loop that
+    // outcome arrives there (PostOwed, FailureNoticeOwed), so a loop that
     // restarts in between still says it.
     switch (outcome) {
       case Done(:final value):
-        stdout.writeln('agent_loop: model replied: ${value.text}');
+        stdout.writeln('agent_loop: model answered: ${value.text}');
       case Failed(:final why):
         stdout.writeln('agent_loop: model call failed: $why');
-      case Action():
-        // runOrFail's own then never returns one: it is called only with
-        // the output, never asked to propose a further action.
-        throw StateError('runOrFail returned an unresolved Action');
+      case NeedsAction():
+        throw StateError('runToEnd returned an action still needed');
     }
   }
 
@@ -274,7 +270,8 @@ Future<Never> _run(_Options options) async {
     if (markedStep == null) {
       await chain.appendEntry(
         KindTheLoopWrites.historySummaryAsked,
-        HistorySummaryAsked(step: step, upTo: upTo).encode(),
+        // step counts up from 0, so at never refuses it.
+        HistorySummaryAsked.at(step: step, upTo: upTo)!.encode(),
       );
     }
     final requestHash = await recordModelRequestOnTrajectory(
@@ -283,9 +280,9 @@ Future<Never> _run(_Options options) async {
       request: ModelRequest(
         tools: offeredTools(
           given.values,
-          mayEndTurnWithoutReplying: mayEndTurnWithoutReplying(history),
+          mayEndTurnWithoutPosting: mayEndTurnWithoutPosting(history),
         ),
-        turns: summary.input,
+        items: summary.input,
       ).encode(),
       builtFrom: [for (final e in summary.covered) e.hash],
     );
@@ -293,21 +290,18 @@ Future<Never> _run(_Options options) async {
       'agent_loop: summarizing up to ${upTo.hex} at step $step, '
       'model-request ${requestHash.hex}',
     );
-    final asked = Program.askTheModel.runOrFail<ModelReply>(
-      ModelRequestEntryId(request: EntryId.parse(requestHash.hex)!),
-      then: (ModelReply reply) => Done(reply),
-    );
-    switch (await asked.next(
+    switch (await runToEnd(
+      _askTheModel(requestHash),
       ProposesAtNextPlace.forTheModelCall(link, step: step),
     )) {
-      case Done(value: FinishedReply()):
+      case Done(value: FinishedModelOutput()):
         stdout.writeln('agent_loop: summarized');
-      case Done(value: CutOffReply() || ProposedToolCalls()):
+      case Done(value: CutOffModelOutput() || ProposedToolCalls()):
         stderr.writeln('agent_loop: summary did not finish, not used');
       case Failed(:final why):
         stderr.writeln('agent_loop: summary call failed: $why');
-      case Action():
-        throw StateError('runOrFail returned an unresolved Action');
+      case NeedsAction():
+        throw StateError('runToEnd returned an action still needed');
     }
   }
 
@@ -325,7 +319,7 @@ Future<Never> _run(_Options options) async {
       link,
       step: step,
       intent: intent,
-    ).propose(Program.fetch, fetch);
+    ).carryOut(FetchAction(fetch));
     switch (outcome) {
       case Ran():
         stdout.writeln('agent_loop: tool ${tool.name} ran at $place');
@@ -350,13 +344,13 @@ Future<Never> _run(_Options options) async {
         return;
       case ModelCallOwed(:final after):
         await askTheModel(after);
-      case ReplyOwed(:final step, :final reply, :final turnAndStep):
+      case PostOwed(:final step, :final said, :final turnAndStep):
         await sayBack(
           step,
-          shownText(reply.reply),
+          shownText(said.output),
           'answer at step $step',
           turnAndStep: turnAndStep,
-          usage: reply.reply.usage,
+          usage: said.output.usage,
         );
       case FailureNoticeOwed(:final step, :final why, :final turnAndStep):
         await sayBack(
@@ -405,7 +399,7 @@ Future<Never> _run(_Options options) async {
             (n) => !runnable.containsKey(n),
           )) {
             stderr.writeln(
-              name == endTurnWithoutReplying.name
+              name == endTurnWithoutPosting.name
                   ? 'agent_loop: not offering given tool $name: the loop '
                         'offers its own tool by that name'
                   : 'agent_loop: not offering given tool $name: this loop '
@@ -473,3 +467,12 @@ final class _Options {
         : null;
   }
 }
+
+/// A model call sending the model-request entry [requestHash], done with
+/// the model's whole output.
+Result<ModelOutput> _askTheModel(ObjectId requestHash) => NeedsAction.outputOf(
+  AskTheModelAction(
+    ModelRequestEntryId(request: EntryId.parse(requestHash.hex)!),
+  ),
+  then: Done.new,
+);

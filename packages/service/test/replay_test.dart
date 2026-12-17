@@ -5,13 +5,13 @@ import 'dart:typed_data';
 
 import 'package:is_agent_loop_service/is_agent_loop_service.dart';
 import 'package:is_airlock_api/is_airlock_api.dart'
-    show ProposedForAnIntent, ProposedForTheModelCall, ProposedForTheReply;
+    show ProposedForAnIntent, ProposedForTheModelCall, ProposedForThePost;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show AddressInExternalSystem;
 import 'package:is_model_vocabulary/is_model_vocabulary.dart'
     show
         CalledToolName,
-        FinishedReply,
+        FinishedModelOutput,
         ProposedToolCalls,
         ToolCall,
         ToolCallId,
@@ -22,7 +22,7 @@ import 'package:is_model_vocabulary/is_model_vocabulary.dart'
         AgentCalledTools,
         NamedToolsDefined,
         AgentSaid,
-        ModelTurn,
+        ModelInputItem,
         ToolAnswered,
         ToolFailed,
         ToolRan,
@@ -31,7 +31,7 @@ import 'package:is_model_vocabulary/is_model_vocabulary.dart'
         UserSaid;
 import 'package:is_docking_station_api/is_docking_station_api.dart'
     show WhetherSaidByAPerson;
-import 'package:is_shapes/is_shapes.dart' show ActorId;
+import 'package:is_node_vocabulary/is_node_vocabulary.dart' show ActorId;
 import 'package:is_web_address_vocabulary/is_web_address_vocabulary.dart'
     show WebPath;
 import 'package:test/test.dart';
@@ -39,7 +39,7 @@ import 'package:test/test.dart';
 import 'given_tool.dart';
 
 /// [turn] as one line, so a request's turns read as a list.
-String _show(ModelTurn turn) => switch (turn) {
+String _show(ModelInputItem turn) => switch (turn) {
   UserSaid(:final text) => 'user:$text',
   AgentSaid(:final text) => 'agent:$text',
   AgentCalledTools(:final calls) =>
@@ -85,15 +85,15 @@ ActionProposed _proposed(
   hash: _id(seed),
   place: model
       ? ProposedForTheModelCall.at(step)
-      : ProposedForTheReply.at(step, action),
-  program: model ? ProposedProgram.askTheModel : ProposedProgram.reply,
+      : ProposedForThePost.at(step, action),
+  program: model ? ProposalPurpose.askTheModel : ProposalPurpose.post,
 );
 
 /// The reply proposed as [reply] ended, getting as far as [arrival].
-ReplyEnded _replied(
+PostEnded _replied(
   String reply, [
-  ReplyArrival arrival = ReplyArrival.inFull,
-]) => ReplyEnded(
+  PostArrival arrival = PostArrival.inFull,
+]) => PostEnded(
   hash: _id('end of $reply'),
   proposed: _id(reply),
   arrival: arrival,
@@ -103,7 +103,7 @@ ReplyEnded _replied(
 ActionProposed _fetch(String seed, int step, {int call = 0}) => ActionProposed(
   hash: _id(seed),
   place: ProposedForAnIntent.at(step, call, 0),
-  program: ProposedProgram.fetchFromWeb,
+  program: ProposalPurpose.fetchFromWeb,
 );
 
 /// The fetch proposed as [fetch] ended, and the model hears [result].
@@ -120,7 +120,7 @@ SaidByAgent _agent(String seed, String call, {List<ToolCall>? calls}) =>
       hash: _id(seed),
       proposed: _id(call),
       reply: calls == null
-          ? FinishedReply(text: seed)
+          ? FinishedModelOutput(text: seed)
           : ProposedToolCalls(text: 'Let me look.', calls: calls),
     );
 
@@ -294,7 +294,7 @@ void main() {
         _proposed('r1', 0, model: false),
         _user('u2'),
       ];
-      final latest = ProposedForTheReply.at(0, 0);
+      final latest = ProposedForThePost.at(0, 0);
 
       expect(actionsSettled(history, latestOwn: latest), isFalse);
       expect(
@@ -386,14 +386,14 @@ void main() {
           tools: _tools,
           latestOwn: ProposedForTheModelCall.at(0),
         ),
-        isA<ReplyOwed>()
+        isA<PostOwed>()
             .having((s) => s.step, 'step', 0)
             .having((s) => s.reply.hash, 'reply', _id('a1'))
             .having((s) => s.turnAndStep, 'turnAndStep', (turn: 0, step: 0)),
       );
       final said = [...answered, _proposed('r1', 0, model: false)];
       expect(
-        stepOwed(said, tools: _tools, latestOwn: ProposedForTheReply.at(0, 0)),
+        stepOwed(said, tools: _tools, latestOwn: ProposedForThePost.at(0, 0)),
         isNull,
       );
     });
@@ -406,7 +406,7 @@ void main() {
           tools: _tools,
           latestOwn: ProposedForTheModelCall.at(0),
         ),
-        isA<ReplyOwed>(),
+        isA<PostOwed>(),
       );
     });
 
@@ -427,7 +427,7 @@ void main() {
         stepOwed(
           [...ended, _proposed('r1', 0, model: false)],
           tools: _tools,
-          latestOwn: ProposedForTheReply.at(0, 0),
+          latestOwn: ProposedForThePost.at(0, 0),
         ),
         isNull,
       );
@@ -494,15 +494,15 @@ void main() {
         stepOwed(
           told,
           tools: _tools,
-          latestOwn: ProposedForTheReply.at(last, 0),
+          latestOwn: ProposedForThePost.at(last, 0),
         ),
         isA<ModelCallOwed>(),
       );
     });
   });
 
-  group('noticeOfPreviousReply', () {
-    List<TrajectoryEvent> after(List<ReplyArrival> arrivals) => [
+  group('noticeOfPreviousPost', () {
+    List<TrajectoryEvent> after(List<PostArrival> arrivals) => [
       _user('u1'),
       for (final (i, arrival) in arrivals.indexed) ...[
         _proposed('r$i', i, model: false),
@@ -511,21 +511,21 @@ void main() {
     ];
 
     test('none before any reply, or after one that arrived in full', () {
-      expect(noticeOfPreviousReply([_user('u1')]), isNull);
-      expect(noticeOfPreviousReply(after([ReplyArrival.inFull])), isNull);
+      expect(noticeOfPreviousPost([_user('u1')]), isNull);
+      expect(noticeOfPreviousPost(after([PostArrival.inFull])), isNull);
     });
 
     test('a reply that stopped partway, or whose outcome did not read, may '
         'not have arrived in full', () {
       expect(
-        noticeOfPreviousReply(after([ReplyArrival.maybePartway])),
+        noticeOfPreviousPost(after([PostArrival.maybePartway])),
         '⚠️ My previous message may not have arrived in full.',
       );
     });
 
     test('a reply where nothing ran was not sent', () {
       expect(
-        noticeOfPreviousReply(after([ReplyArrival.notSent])),
+        noticeOfPreviousPost(after([PostArrival.notSent])),
         "⚠️ My previous message wasn't sent.",
       );
     });
@@ -533,14 +533,14 @@ void main() {
     test('only the latest reply counts: one that arrived after a failed one '
         'clears the notice', () {
       expect(
-        noticeOfPreviousReply(
-          after([ReplyArrival.notSent, ReplyArrival.inFull]),
+        noticeOfPreviousPost(
+          after([PostArrival.notSent, PostArrival.inFull]),
         ),
         isNull,
       );
       expect(
-        noticeOfPreviousReply(
-          after([ReplyArrival.inFull, ReplyArrival.maybePartway]),
+        noticeOfPreviousPost(
+          after([PostArrival.inFull, PostArrival.maybePartway]),
         ),
         isNotNull,
       );
@@ -831,49 +831,49 @@ void main() {
   });
 
   group('ending a turn without replying', () {
-    final endsTurn = _call('toolu_9', 'end_turn_without_replying');
+    final endsTurn = _call('toolu_9', 'end_turn_without_posting');
 
     test('is offered only when every message since the latest turn began '
         'was said by a bot', () {
-      expect(mayEndTurnWithoutReplying([]), isFalse);
-      expect(mayEndTurnWithoutReplying([_bot('b1')]), isTrue);
-      expect(mayEndTurnWithoutReplying([_user('u1')]), isFalse);
+      expect(mayEndTurnWithoutPosting([]), isFalse);
+      expect(mayEndTurnWithoutPosting([_bot('b1')]), isTrue);
+      expect(mayEndTurnWithoutPosting([_user('u1')]), isFalse);
       expect(
-        mayEndTurnWithoutReplying([
+        mayEndTurnWithoutPosting([
           _user('u1', byAPerson: WhetherSaidByAPerson.notKnown),
         ]),
         isFalse,
         reason: 'a message that may be a person\'s counts as a person\'s',
       );
       expect(
-        mayEndTurnWithoutReplying([_bot('b1'), _user('u1', startsTurn: false)]),
+        mayEndTurnWithoutPosting([_bot('b1'), _user('u1', startsTurn: false)]),
         isFalse,
         reason: 'a person spoke since the turn began',
       );
       expect(
-        mayEndTurnWithoutReplying([_user('u1'), _bot('b1', startsTurn: false)]),
+        mayEndTurnWithoutPosting([_user('u1'), _bot('b1', startsTurn: false)]),
         isFalse,
         reason: 'the turn was begun by a person',
       );
-      expect(mayEndTurnWithoutReplying([_user('u1'), _bot('b1')]), isTrue);
+      expect(mayEndTurnWithoutPosting([_user('u1'), _bot('b1')]), isTrue);
     });
 
     test('offeredTools adds it last only when asked to', () {
       List<String> names(bool may) => [
         for (final t in offeredTools(
           _tools.values,
-          mayEndTurnWithoutReplying: may,
+          mayEndTurnWithoutPosting: may,
         ))
           t.name.value,
       ];
       expect(names(false), ['list_documents']);
-      expect(names(true), ['list_documents', 'end_turn_without_replying']);
+      expect(names(true), ['list_documents', 'end_turn_without_posting']);
     });
 
     test(
       'a given tool by its name is not run, so the name means one thing',
       () {
-        final impostor = givenTool('end_turn_without_replying');
+        final impostor = givenTool('end_turn_without_posting');
         expect(runnableTools({impostor.name: impostor, ..._tools}).keys, [
           _listDocuments.name,
         ]);
@@ -910,8 +910,8 @@ void main() {
     test('the model is told its turn ended', () {
       expect(trajectoryInput(ended, tools: _tools).map(_show), [
         'user:b1',
-        'calls:toolu_9 end_turn_without_replying',
-        'answer:toolu_9 ran ${turnEndedWithoutReply.text}',
+        'calls:toolu_9 end_turn_without_posting',
+        'answer:toolu_9 ran ${turnEndedWithoutPosting.text}',
       ]);
     });
 
@@ -930,7 +930,7 @@ void main() {
         );
         expect(
           trajectoryInput(history, tools: _tools).map(_show).last,
-          'answer:toolu_9 failed no tool named "end_turn_without_replying"',
+          'answer:toolu_9 failed no tool named "end_turn_without_posting"',
         );
       },
     );
@@ -979,7 +979,7 @@ void main() {
     );
     expect(
       lastPlace([_proposed('p1', 2), _proposed('p2', 2, model: false)]),
-      ProposedForTheReply.at(2, 0),
+      ProposedForThePost.at(2, 0),
     );
   });
 }

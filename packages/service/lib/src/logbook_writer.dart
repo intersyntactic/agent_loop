@@ -9,7 +9,7 @@ library;
 
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_logbook_client/is_logbook_client.dart' as client;
-import 'package:is_logbook_format/is_logbook_format.dart' show Kind;
+import 'package:is_logbook_vocabulary/is_logbook_vocabulary.dart' show SenderWritableKind;
 
 /// Either the entry's fate is unknown, so resending it blindly could write
 /// it twice ([LogbookWriteUncertain]), or nothing was added at all, so
@@ -59,7 +59,7 @@ final class LogbookWriter {
   /// resending the same bytes is safe (0.2.0's own guarantee: the same
   /// bytes are always the same entry).
   Future<ObjectId> append(
-    Kind kind,
+    SenderWritableKind kind,
     ObjectId? previous,
     List<int> rest,
   ) async => (await appendOrFind(kind, previous, rest)).entry;
@@ -69,7 +69,7 @@ final class LogbookWriter {
   /// may sit anywhere on its chain, so it says nothing about the chain's
   /// tip.
   Future<({ObjectId entry, bool alreadyRecorded})> appendOrFind(
-    Kind kind,
+    SenderWritableKind kind,
     ObjectId? previous,
     List<int> rest,
   ) async {

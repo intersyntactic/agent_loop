@@ -15,7 +15,7 @@
 /// naming them, before the airlock ever sees it, so the airlock's own
 /// logbook entry for what the step sent can point at it by hash rather than
 /// duplicate it. [trajectoryInput] gives a request's turns, as
-/// is_model_vocabulary's `ModelTurn`s every model driver reads, and
+/// is_model_vocabulary's `ModelInputItem`s every model driver reads, and
 /// [offeredTools] the tools beside them.
 library;
 
@@ -24,7 +24,7 @@ export 'src/kind_the_loop_writes.dart';
 export 'src/logbook_writer.dart';
 export 'src/loop_exit.dart';
 export 'src/proposes_at_next_place.dart';
-export 'src/reply.dart';
+export 'src/post.dart';
 export 'src/tool_calls.dart';
 export 'src/trajectory_chain.dart';
 export 'src/trajectory_history.dart';

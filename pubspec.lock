@@ -177,6 +177,24 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.13.0"
+  is_deck_chief_entries:
+    dependency: "direct overridden"
+    description:
+      path: "packages/entries"
+      ref: "76753978c9645ade7adea695a879f16004cd7f54"
+      resolved-ref: "76753978c9645ade7adea695a879f16004cd7f54"
+      url: "https://github.com/intersyntactic/deck_chief.git"
+    source: git
+    version: "0.3.0"
+  is_docking_station_entries:
+    dependency: "direct overridden"
+    description:
+      path: "packages/entries"
+      ref: b5f391cc0435a6f1c483ebd79db98f870ec41452
+      resolved-ref: b5f391cc0435a6f1c483ebd79db98f870ec41452
+      url: "https://github.com/intersyntactic/docking_station.git"
+    source: git
+    version: "0.36.0"
   is_driver_version_check:
     dependency: transitive
     description:
@@ -305,6 +323,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.13.0"
+  is_tool_expression_language:
+    dependency: transitive
+    description:
+      name: is_tool_expression_language
+      sha256: cbee5f5496a298e6238be0fc67bf3a811cc653fe81ff2be4e154a504901e5d46
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.3.0"
   is_tool_expression_vocabulary:
     dependency: transitive
     description:

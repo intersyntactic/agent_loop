@@ -6,7 +6,7 @@ import 'dart:typed_data';
 
 import 'package:is_agent_loop_service/is_agent_loop_service.dart';
 import 'package:is_airlock_api/is_airlock_api.dart'
-    show ProposedForTheModelCall, ProposedForTheReply;
+    show ProposedForTheModelCall, ProposedForThePost;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show AddressInExternalSystem;
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
@@ -15,20 +15,20 @@ import 'package:is_model_vocabulary/is_model_vocabulary.dart'
         AgentCalledTools,
         NamedToolsDefined,
         AgentSaid,
-        CutOffReply,
-        FinishedReply,
-        ModelReply,
-        ModelTurn,
+        CutOffModelOutput,
+        FinishedModelOutput,
+        ModelOutput,
+        ModelInputItem,
         ModelUsage,
         ToolAnswered,
         UserSaid;
 import 'package:is_docking_station_api/is_docking_station_api.dart'
     show WhetherSaidByAPerson;
-import 'package:is_shapes/is_shapes.dart' show ActorId;
+import 'package:is_node_vocabulary/is_node_vocabulary.dart' show ActorId;
 import 'package:test/test.dart';
 
 /// [turn] as one line, so a request's turns read as a list.
-String _show(ModelTurn turn) => switch (turn) {
+String _show(ModelInputItem turn) => switch (turn) {
   UserSaid(:final text) => 'user:$text',
   AgentSaid(:final text) => 'agent:$text',
   AgentCalledTools() || ToolAnswered() => 'tools',
@@ -50,14 +50,14 @@ SaidByUser _user(String seed) => SaidByUser(
 ActionProposed _call(String seed, int step) => ActionProposed(
   hash: _id(seed),
   place: ProposedForTheModelCall.at(step),
-  program: ProposedProgram.askTheModel,
+  program: ProposalPurpose.askTheModel,
 );
 
 /// [step]'s reply, sent.
 ActionProposed _replied(String seed, int step) => ActionProposed(
   hash: _id(seed),
-  place: ProposedForTheReply.at(step, 0),
-  program: ProposedProgram.other,
+  place: ProposedForThePost.at(step, 0),
+  program: ProposalPurpose.other,
 );
 
 /// The model's finished reply [seed] to the call proposed as [call].
@@ -65,7 +65,7 @@ SaidByAgent _agent(String seed, String call, {ModelUsage? usage}) =>
     SaidByAgent(
       hash: _id(seed),
       proposed: _id(call),
-      reply: FinishedReply(text: seed, usage: usage),
+      reply: FinishedModelOutput(text: seed, usage: usage),
     );
 
 /// The marker for a summary at [step] up to [upTo].
@@ -78,18 +78,18 @@ SummaryAsked _asked(String seed, int step, String upTo) => SummaryAsked(
 ActionProposed _summaryCall(String seed, int step) => ActionProposed(
   hash: _id(seed),
   place: ProposedForTheModelCall.at(step),
-  program: ProposedProgram.askTheModelForASummary,
+  program: ProposalPurpose.askTheModelForASummary,
 );
 
 SummaryByAgent _summary(
   String seed,
   String call,
   String upTo, {
-  ModelReply? reply,
+  ModelOutput? reply,
 }) => SummaryByAgent(
   hash: _id(seed),
   proposed: _id(call),
-  reply: reply ?? FinishedReply(text: seed),
+  reply: reply ?? FinishedModelOutput(text: seed),
   upTo: _id(upTo),
 );
 
@@ -176,7 +176,7 @@ void main() {
         ..._answeredOverTheLine(),
         _summary('s1', 'p1', 'a1'),
         _user('u2'),
-        _summary('s2', 'p2', 'u2', reply: const CutOffReply(text: 'half')),
+        _summary('s2', 'p2', 'u2', reply: const CutOffModelOutput(text: 'half')),
       ];
 
       expect(_hashes(requestWindow(history)), [
@@ -215,7 +215,7 @@ void main() {
     );
   });
 
-  group('replyOverTheLine', () {
+  group('outputOverTheLine', () {
     test('compacts when context plus output leaves less than the margin', () {
       final history = [
         _call('p0', 0),
@@ -223,8 +223,8 @@ void main() {
         _agent('a1', 'p0', usage: _used(700, 150)),
       ];
 
-      expect(replyOverTheLine(history, 151)?.hash, _id('a1'));
-      expect(replyOverTheLine(history, 150), isNull);
+      expect(outputOverTheLine(history, 151)?.hash, _id('a1'));
+      expect(outputOverTheLine(history, 150), isNull);
     });
 
     test('counts cache reads and writes as context', () {
@@ -238,18 +238,18 @@ void main() {
       // 1000 - 800 - 50 = 150 left.
       final history = [_call('p0', 0), _agent('a1', 'p0', usage: usage)];
 
-      expect(replyOverTheLine(history, 151)?.hash, _id('a1'));
-      expect(replyOverTheLine(history, 150), isNull);
+      expect(outputOverTheLine(history, 151)?.hash, _id('a1'));
+      expect(outputOverTheLine(history, 150), isNull);
     });
 
     test('never guesses: no usage, or no context window (a reply that calls '
         'tools), never compacts', () {
       expect(
-        replyOverTheLine([_call('p0', 0), _agent('a1', 'p0')], 1 << 30),
+        outputOverTheLine([_call('p0', 0), _agent('a1', 'p0')], 1 << 30),
         isNull,
       );
       expect(
-        replyOverTheLine([
+        outputOverTheLine([
           _call('p0', 0),
           _agent('a1', 'p0', usage: _used(999, 0, window: null)),
         ], 1 << 30),
@@ -270,7 +270,7 @@ void main() {
         ),
       ];
 
-      expect(replyOverTheLine(history, 200), isNull);
+      expect(outputOverTheLine(history, 200), isNull);
     });
   });
 

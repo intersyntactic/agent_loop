@@ -32,7 +32,7 @@ import 'package:is_web_request_vocabulary/is_web_request_vocabulary.dart'
         WebResponse,
         encodeWebResponse;
 import 'package:is_model_vocabulary/is_model_vocabulary.dart'
-    show CutOffReply, FinishedReply, ModelReply;
+    show CutOffModelOutput, FinishedModelOutput, ModelOutput;
 import 'package:is_sign_in_vocabulary/is_sign_in_vocabulary.dart' show SignIn;
 import 'package:is_web_address_vocabulary/is_web_address_vocabulary.dart'
     show AddressPrefix, Origin, PathPrefix, WebPath;
@@ -60,10 +60,10 @@ import 'package:is_flight_rules/is_flight_rules.dart'
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_logbook/is_logbook.dart';
 import 'package:is_logbook/service.dart';
-import 'package:is_logbook_format/is_logbook_format.dart' show Kind;
+import 'package:is_logbook_vocabulary/is_logbook_vocabulary.dart' show Kind;
 import 'package:is_logbook_client/is_logbook_client.dart' show LogbookReader;
 import 'package:is_logbook_client/is_logbook_client.dart' as client;
-import 'package:is_shapes/is_shapes.dart'
+import 'package:is_node_vocabulary/is_node_vocabulary.dart'
     show ActorId, DecidedBy, EntryId, TrajectoryId;
 import 'package:test/test.dart';
 
@@ -577,10 +577,10 @@ void main() {
   test('a cut-off reply is shown with its note, to the person as to the '
       'model', () {
     expect(
-      shownText(const CutOffReply(text: 'half a')),
+      shownText(const CutOffModelOutput(text: 'half a')),
       allOf(startsWith('half a'), contains('cut off before it finished')),
     );
-    expect(shownText(const FinishedReply(text: 'whole')), 'whole');
+    expect(shownText(const FinishedModelOutput(text: 'whole')), 'whole');
   });
 
   test('a model call the airlock ran comes back as the agent\'s reply; a '
@@ -607,10 +607,10 @@ void main() {
       chain: chain,
       returned: returned.stream,
     );
-    Future<ObjectId> answer(int step, Outcome<ModelReply> outcome) async {
-      final asked = Program.askTheModel.runOrFail<ModelReply>(
+    Future<ObjectId> answer(int step, Outcome<ModelOutput> outcome) async {
+      final asked = Program.askTheModel.runOrFail<ModelOutput>(
         ModelRequestEntryId(request: EntryId.parse('ab' * 32)!),
-        then: (ModelReply reply) => Done(reply),
+        then: (ModelOutput reply) => Done(reply),
       );
       final before = chain.tip;
       final done = asked.next(
@@ -643,16 +643,16 @@ void main() {
 
     final ranHash = await answer(
       1,
-      const Ran(FinishedReply(text: 'yes, here')),
+      const Ran(FinishedModelOutput(text: 'yes, here')),
     );
     await answer(2, const NothingRan('no sign-in'));
-    final cutHash = await answer(3, const Ran(CutOffReply(text: 'half an')));
+    final cutHash = await answer(3, const Ran(CutOffModelOutput(text: 'half an')));
     // A summary call: its marker on the chain first, then its own step.
     await chain.appendEntry(
       KindTheLoopWrites.historySummaryAsked,
       HistorySummaryAsked(step: 4, upTo: ranHash).encode(),
     );
-    await answer(4, const Ran(FinishedReply(text: 'they asked where')));
+    await answer(4, const Ran(FinishedModelOutput(text: 'they asked where')));
 
     final items = <TrajectoryFeedItem>[];
     final sub = followTrajectoryHistory(
@@ -687,7 +687,7 @@ void main() {
               'summary "${reply.text}" '
                   'up to ${upTo == ranHash ? 'ran' : '?'}',
             FetchEnded() ||
-            ReplyEnded() ||
+            PostEnded() ||
             SaidByUser() ||
             TrajectoryStarted() => '${e.runtimeType}',
           },
@@ -760,8 +760,8 @@ void main() {
     Future<Result<int>> reply(int step, Object? result) async {
       final before = chain.tip;
       final done = runToEnd(
-        replyAction(text: 'hi', usage: null, turnAndStep: null),
-        ProposesAtNextPlace.forTheReply(link, step: step),
+        postAction(text: 'hi', usage: null, turnAndStep: null),
+        ProposesAtNextPlace.forThePost(link, step: step),
       );
       while (chain.tip == before) {
         await Future<void>.delayed(const Duration(milliseconds: 10));
@@ -813,21 +813,21 @@ void main() {
 
     expect([
       for (final e in events.whereType<ActionProposed>()) e.program,
-    ], List.filled(4, ProposedProgram.reply));
+    ], List.filled(4, ProposalPurpose.post));
     expect(
-      [for (final e in events.whereType<ReplyEnded>()) e.arrival],
+      [for (final e in events.whereType<PostEnded>()) e.arrival],
       [
-        ReplyArrival.inFull,
-        ReplyArrival.maybePartway,
-        ReplyArrival.notSent,
-        ReplyArrival.maybePartway,
+        PostArrival.inFull,
+        PostArrival.maybePartway,
+        PostArrival.notSent,
+        PostArrival.maybePartway,
       ],
     );
     expect(
-      [for (final e in events.whereType<ReplyEnded>()) e.proposed],
+      [for (final e in events.whereType<PostEnded>()) e.proposed],
       [for (final e in events.whereType<ActionProposed>()) e.hash],
     );
-    expect(noticeOfPreviousReply(events), contains('may not have arrived'));
+    expect(noticeOfPreviousPost(events), contains('may not have arrived'));
   });
 
   test('a fetch proposed at the step\'s one intent has its outcome come back '
@@ -930,7 +930,7 @@ void main() {
             FetchEnded(result: ToolRefused(:final why)) => 'refused: $why',
             SaidByAgent() ||
             ModelCallEndedUnanswered() ||
-            ReplyEnded() ||
+            PostEnded() ||
             SummaryByAgent() ||
             SummaryAsked() ||
             SaidByUser() ||

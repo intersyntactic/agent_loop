@@ -3,24 +3,32 @@
 /// or the write is refused and the loop exits.
 library;
 
-import 'package:is_airlock_api/is_airlock_api.dart'
-    show ActionProposedByAgentLoop, ModelRequestFromPieces, ModelRequestPiece;
-import 'package:is_logbook_format/is_logbook_format.dart' show Kind;
-
-import 'history_compaction.dart' show HistorySummaryAsked;
+import 'package:is_agent_loop_entries/is_agent_loop_entries.dart'
+    show
+        ActionProposedByAgentLoop,
+        HistorySummaryAsked,
+        ModelRequestFromPieces,
+        ModelRequestPiece;
+import 'package:is_logbook_vocabulary/is_logbook_vocabulary.dart'
+    show SenderWritableKind;
 
 /// A kind of entry [TrajectoryChain.appendEntry] can write. No other kind
 /// can reach the logbook from the loop.
 enum KindTheLoopWrites {
-  modelRequestPiece(ModelRequestPiece.kind),
-  modelRequest(ModelRequestFromPieces.kind),
-  actionProposed(ActionProposedByAgentLoop.kind),
-  historySummaryAsked(HistorySummaryAsked.kind);
+  modelRequestPiece,
+  modelRequest,
+  actionProposed,
+  historySummaryAsked;
 
-  const KindTheLoopWrites(this.wireName);
+  /// The kind as the logbook writes it, from the entries package that
+  /// defines it.
+  SenderWritableKind get kind => switch (this) {
+    modelRequestPiece => ModelRequestPiece.kind,
+    modelRequest => ModelRequestFromPieces.kind,
+    actionProposed => ActionProposedByAgentLoop.kind,
+    historySummaryAsked => HistorySummaryAsked.kind,
+  };
 
   /// The kind as the logbook and its sender table spell it.
-  final String wireName;
-
-  Kind get kind => Kind.parse(wireName)!;
+  String get wireName => kind.name;
 }

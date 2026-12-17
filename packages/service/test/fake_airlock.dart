@@ -16,7 +16,7 @@ import 'package:is_logbook/service.dart'
         DriverProcessReading,
         ProcessLife;
 import 'package:is_logbook_client/is_logbook_client.dart' as client;
-import 'package:is_logbook_format/is_logbook_format.dart';
+import 'package:is_logbook_vocabulary/is_logbook_vocabulary.dart';
 
 /// The kinds a test writes in place of the airlock and the model driver, for
 /// `standIns`.

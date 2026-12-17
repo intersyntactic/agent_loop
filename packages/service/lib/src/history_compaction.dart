@@ -12,81 +12,23 @@
 /// outcome entry is the summary; nothing else holds it.
 library;
 
-import 'dart:convert' show jsonEncode, utf8;
-
-import 'package:checked_json/checked_json.dart'
-    show JsonFieldException, JsonObject;
-import 'package:is_airlock_api/is_airlock_api.dart'
+import 'package:is_agent_loop_entries/is_agent_loop_entries.dart'
     show ProposedForTheModelCall;
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_model_vocabulary/is_model_vocabulary.dart'
-    show FinishedReply, ModelTurn, ToolName, UserSaid;
+    show FinishedModelOutput, ModelInputItem, ToolName, UserSaid;
 import 'package:is_tool_definition_vocabulary/is_tool_definition_vocabulary.dart'
     show OneActionTool;
 
 import 'trajectory_history.dart';
-
-/// The loop's own record, written on its chain just before it proposes the
-/// summary call: [step]'s model call summarizes [upTo] and every event
-/// before it. Written first, so a loop replaying the logbook tells that
-/// call from an answer whether or not it ever came back, and proposes it
-/// at the same step if it never went out.
-final class HistorySummaryAsked {
-  const HistorySummaryAsked({required this.step, required this.upTo});
-
-  static const shapeName = 'HistorySummaryAsked';
-
-  /// The logbook kind its entry is written as.
-  static const kind = 'history-summary-asked';
-
-  /// Counted from 0: the number is_airlock_api's places call `step`.
-  final int step;
-  final ObjectId upTo;
-
-  Map<String, Object?> toJson() => {
-    'shape': shapeName,
-    'step': step,
-    'upTo': upTo.hex,
-  };
-
-  /// Its entry's body, as a [kind] entry carries it.
-  List<int> encode() => utf8.encode(jsonEncode(toJson()));
-
-  /// A [kind] entry's [body] as one; null when it doesn't read as one.
-  static HistorySummaryAsked? decode(List<int> body) {
-    try {
-      return fromJson(JsonObject.decode(utf8.decode(body)).asUncheckedMap());
-    } on FormatException {
-      return null;
-    }
-  }
-
-  /// [node] as one, exactly as [toJson] wrote it; null for any other node,
-  /// and for one with a field [toJson] doesn't write.
-  static HistorySummaryAsked? fromJson(Map<String, Object?> node) {
-    final json = JsonObject.parse(node);
-    if (json == null) return null;
-    try {
-      return json.strictly((r) {
-        // wire-ok: a node's shape name, read once here
-        if (r.raw('shape') != shapeName) return null;
-        final step = r.integer('step');
-        final upTo = r.parsed('upTo', ObjectId.parse, 'an object id');
-        return step >= 0 ? HistorySummaryAsked(step: step, upTo: upTo) : null;
-      });
-    } on JsonFieldException {
-      return null;
-    }
-  }
-}
 
 /// The final user item of a summary call.
 const summaryInstruction =
     'Summarize this conversation so far, so that you can carry on from your '
     'summary alone: who is involved, what was asked and decided, what is '
     'still open, and any names, numbers or wording that must be kept '
-    'exactly. Reply with the summary only, and do not call any tools: a '
-    'reply that calls one is not used as a summary.';
+    'exactly. Answer with the summary only, and do not call any tools: an '
+    'answer that calls one is not used as a summary.';
 
 /// What the model is shown of [history]: everything, until a summary has
 /// come back; after that, the latest finished summary in place of every
@@ -102,7 +44,7 @@ List<TrajectoryEvent> requestWindow(List<TrajectoryEvent> history) {
       if (!_isSummaryCall(event)) event,
   ];
   for (final summary in history.reversed.whereType<SummaryByAgent>()) {
-    if (summary.reply is! FinishedReply) continue;
+    if (summary.output is! FinishedModelOutput) continue;
     final upToAt = conversation.indexWhere((e) => e.hash == summary.upTo);
     if (upToAt < 0) continue;
     return [summary, ...conversation.skip(upToAt + 1)];
@@ -113,12 +55,12 @@ List<TrajectoryEvent> requestWindow(List<TrajectoryEvent> history) {
 /// Whether [event] belongs to a summary call rather than the conversation.
 bool _isSummaryCall(TrajectoryEvent event) => switch (event) {
   SummaryAsked() || SummaryByAgent() => true,
-  ActionProposed(program: ProposedProgram.askTheModelForASummary) => true,
+  ActionProposed(purpose: ProposalPurpose.askTheModelForASummary) => true,
   SaidByUser() ||
   SaidByAgent() ||
   ModelCallEndedUnanswered() ||
   FetchEnded() ||
-  ReplyEnded() ||
+  PostEnded() ||
   ActionProposed() ||
   TrajectoryStarted() => false,
 };
@@ -129,10 +71,10 @@ bool _isSummaryCall(TrajectoryEvent event) => switch (event) {
 /// own output and whatever is said next. Null when there is room, or when
 /// the driver did not report the counts to tell, which it does only on a
 /// reply that calls no tools.
-SaidByAgent? replyOverTheLine(List<TrajectoryEvent> history, int margin) {
+SaidByAgent? outputOverTheLine(List<TrajectoryEvent> history, int margin) {
   final latest = requestWindow(history).whereType<SaidByAgent>().lastOrNull;
   if (latest == null) return null;
-  final usage = latest.reply.usage;
+  final usage = latest.output.usage;
   final window = usage?.contextWindow;
   if (usage == null || window == null) return null;
   if (window - usage.context - usage.output >= margin) return null;
@@ -145,7 +87,7 @@ SaidByAgent? replyOverTheLine(List<TrajectoryEvent> history, int margin) {
 /// The summary call's input: [history]'s window up to and including
 /// [upTo], as the answer that produced [upTo] sent it plus its reply, then
 /// [summaryInstruction]. Null when [upTo] is not in the window.
-({List<TrajectoryEvent> covered, List<ModelTurn> input})? summaryRequest(
+({List<TrajectoryEvent> covered, List<ModelInputItem> input})? summaryRequest(
   List<TrajectoryEvent> history,
   ObjectId upTo, {
   required Map<ToolName, OneActionTool> tools,

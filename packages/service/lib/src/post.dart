@@ -1,56 +1,59 @@
-/// A reply to the person who started a trajectory, as one action through
-/// [ProposesAtNextPlace.forTheReply]: [Program.replyToOwnConversation] with
-/// its text and footer. The airlock grants the trajectory's own reply
-/// endpoint and the sign-in it goes as, and its surface's writer draws the
-/// requests, so the loop names neither a place nor a sign-in.
+/// A post into the trajectory's conversation, as one action through
+/// [ProposesAtNextPlace.forThePost]: a [PostAction] with its text and
+/// footer. The flight director grants the trajectory's own post endpoint
+/// and the sign-in it goes as, and its surface's writer draws the requests,
+/// so the loop names neither a place nor a sign-in.
 library;
 
-import 'package:is_airlock_api/is_airlock_api.dart'
-    show Action, Done, Failed, Program, ProposesActions, Result;
+import 'package:is_action_vocabulary/is_action_vocabulary.dart'
+    show PostAction;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
-    show PostedMessage, ReplyContent, ReplyText;
+    show PostContent, PostText;
 import 'package:is_model_vocabulary/is_model_vocabulary.dart' show ModelUsage;
+import 'package:is_tool_call_handler/is_tool_call_handler.dart'
+    show CarriesOutActions, Done, Failed, NeedsAction, Result;
 
-import 'tool_calls.dart' show endTurnWithoutReplying;
+import 'tool_calls.dart' show endTurnWithoutPosting;
 
-/// The action of a reply saying [text], such as the model's answer or why
-/// its call was refused, footered as [replyFooter] says [turnAndStep] and
-/// [usage], and opened by [notice] when there is one. Blank [text] is said
-/// as [emptyReplyNotice]: a blank answer is more often a failure than a
+/// A post saying [text], such as the model's answer or why its call was
+/// refused, footered as [postFooter] says [turnAndStep] and [usage], and
+/// opened by [notice] when there is one. Blank [text] is said as
+/// [emptyPostNotice]: a blank answer is more often a failure than a
 /// choice, and the model chooses silence by calling
-/// [endTurnWithoutReplying]. Done with how
-/// many messages were posted; [Failed] when the airlock refuses it or it
-/// doesn't post.
-Action<int> replyAction({
+/// [endTurnWithoutPosting]. Done with how many messages were posted;
+/// [Failed] when the flight director refuses it or it doesn't post.
+Result<int> postAction({
   required String text,
   required ModelUsage? usage,
   required ({int turn, int step})? turnAndStep,
   String? notice,
 }) {
-  final body = ReplyText.parse(text) ?? emptyReplyNotice;
+  final body = PostText.parse(text) ?? emptyPostNotice;
   final said = notice == null
       ? body
       // body isn't blank, so neither is the join: it always parses.
-      : ReplyText.parse('$notice\n\n${body.value}')!;
-  final footer = replyFooter(turnAndStep: turnAndStep, usage: usage);
-  return Program.replyToOwnConversation.runOrFail(
-    ReplyContent(
-      text: said,
-      footer: footer == null ? null : ReplyText.parse(footer),
+      : PostText.parse('$notice\n\n${body.value}')!;
+  final footer = postFooter(turnAndStep: turnAndStep, usage: usage);
+  return NeedsAction.outputOf(
+    PostAction(
+      PostContent(
+        text: said,
+        footer: footer == null ? null : PostText.parse(footer),
+      ),
     ),
-    then: (List<PostedMessage> posted) => Done(posted.length),
+    then: (posted) => Done(posted.length),
   );
 }
 
-/// What a reply says when the model's answer was blank.
-final emptyReplyNotice = ReplyText.parse(
+/// What a post says when the model's answer was blank.
+final emptyPostNotice = PostText.parse(
   '(The model gave an empty answer.)',
 )!; // A fixed text that isn't blank, so it always parses.
 
-/// A reply's footer: the turn and the step within it, both counted from 1,
+/// A post's footer: the turn and the step within it, both counted from 1,
 /// as `3.7`, then how full the model's context is, joined by ` · `; null
 /// when neither is known. [turnAndStep] counts from 0.
-String? replyFooter({
+String? postFooter({
   required ({int turn, int step})? turnAndStep,
   required ModelUsage? usage,
 }) {
@@ -81,17 +84,18 @@ String tokenCount(int tokens) {
   return tenth == 0 ? '${whole}M' : '$whole.${tenth}M';
 }
 
-/// [result] carried on through [proposer] until it is no longer an
-/// [Action]: each action a continuation leads to is proposed in turn.
+/// [result] carried on through [carrier] until it is no longer a
+/// [NeedsAction]: each action a continuation leads to is carried out in
+/// turn.
 Future<Result<A>> runToEnd<A>(
   Result<A> result,
-  ProposesActions proposer,
+  CarriesOutActions carrier,
 ) async {
   var current = result;
   while (true) {
     switch (current) {
-      case Action<A>():
-        current = await current.next(proposer);
+      case NeedsAction<A>():
+        current = await current.next(carrier);
       case Done<A>() || Failed():
         return current;
     }

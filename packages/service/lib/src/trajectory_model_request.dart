@@ -6,10 +6,10 @@ library;
 
 import 'dart:convert' show jsonEncode, utf8;
 
-import 'package:is_airlock_api/is_airlock_api.dart'
+import 'package:is_agent_loop_entries/is_agent_loop_entries.dart'
     show ModelRequestFromPieces, ModelRequestPiece, TextFromPieces;
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
-import 'package:is_shapes/is_shapes.dart' show EntryId;
+import 'package:is_node_vocabulary/is_node_vocabulary.dart' show EntryId;
 
 import 'kind_the_loop_writes.dart';
 import 'trajectory_chain.dart';
@@ -38,14 +38,21 @@ Future<ObjectId> recordModelRequestOnTrajectory(
 
 /// Appends [text] as one [ModelRequestPiece] entry and returns it as a
 /// [TextFromPieces] naming that entry and the text's own sha256.
+///
+/// [text] is always one JSON can carry: the system prompt and the request
+/// both reach here through checked_json, which refuses a lone surrogate or
+/// a noncharacter when it reads or writes them.
 Future<TextFromPieces> _recordText(TrajectoryChain chain, String text) async {
-  final pieceBytes = utf8.encode(jsonEncode(ModelRequestPiece(text).toJson()));
+  final piece =
+      ModelRequestPiece.of(text) ??
+      (throw StateError('a model request text JSON cannot carry'));
   final pieceEntry = await chain.appendEntry(
     KindTheLoopWrites.modelRequestPiece,
-    pieceBytes,
+    utf8.encode(jsonEncode(piece.toJson())),
   );
-  return TextFromPieces(
+  // One piece is never empty, so of never refuses it.
+  return TextFromPieces.of(
     pieces: [EntryId.parse(pieceEntry.hex)!],
     sha256: ObjectId.of(utf8.encode(text)),
-  );
+  )!;
 }

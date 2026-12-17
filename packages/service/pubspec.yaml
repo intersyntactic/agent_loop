@@ -18,8 +18,8 @@ dependencies:
   is_agent_loop_entries: ^0.1.0
   is_content_id: ^0.2.1
   is_conversation_vocabulary: ^0.13.0
-  # BLOCKED is_deck_chief_entries: ^0.2.0
-  # BLOCKED is_docking_station_entries: ^0.36.0
+  is_deck_chief_entries: ^0.3.0
+  is_docking_station_entries: ^0.36.0
   is_flight_rules: ^0.28.0
   is_logbook_client: ^0.16.0
   is_logbook_vocabulary: ^0.11.0
@@ -32,7 +32,7 @@ dependencies:
   is_sign_in_vocabulary: ^0.1.4
   is_tool_call_handler: ^0.2.0
   is_tool_definition_vocabulary: ^0.13.0
-  # BLOCKED is_tool_expression_language: ^0.2.0
+  is_tool_expression_language: ^0.3.0
   is_tool_expression_vocabulary: ^0.3.0
   is_web_address_vocabulary: ^0.4.2
   is_web_request_vocabulary: ^0.12.0

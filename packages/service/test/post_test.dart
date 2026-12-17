@@ -11,7 +11,7 @@ import 'package:is_airlock_api/is_airlock_api.dart'
         Failed,
         PlaceInTrajectory,
         Program,
-        ProposedForTheReply,
+        ProposedForThePost,
         RepliesToOwnConversation,
         ReplyToOwnConversation,
         outcomeOfProposedActionToJson;
@@ -20,15 +20,15 @@ import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
         PostedMessage,
         PostedUnderWebAddress,
         RepliesUnderWebAddress,
-        ReplyContent,
-        ReplyText,
+        PostContent,
+        PostText,
         ServerAssignedMessageId,
         encodePostedMessage;
 import 'package:is_model_vocabulary/is_model_vocabulary.dart' show ModelUsage;
 import 'package:is_outcome_vocabulary/is_outcome_vocabulary.dart'
     show NothingRan, Ran;
-import 'package:is_shapes/is_shapes.dart' show EntryId;
-import 'package:is_shapes/testing.dart' show fixtureEntryId;
+import 'package:is_node_vocabulary/is_node_vocabulary.dart' show EntryId;
+import 'package:is_node_vocabulary/testing.dart' show fixtureEntryId;
 import 'package:is_web_address_vocabulary/is_web_address_vocabulary.dart'
     show AddressPrefix, Origin, PathPrefix;
 import 'package:test/test.dart';
@@ -81,10 +81,10 @@ Object? _posted(int count) => Ran<List<PostedMessage>>([
 ]).toJson((ms) => [for (final m in ms) encodePostedMessage(m)]);
 
 void main() {
-  group('replyFooter', () {
+  group('postFooter', () {
     test('the turn and step count from 1, then the context', () {
       expect(
-        replyFooter(
+        postFooter(
           turnAndStep: (turn: 2, step: 6),
           usage: const ModelUsage(
             input: 2000,
@@ -98,40 +98,40 @@ void main() {
     });
 
     test('says what it knows, and is null when it knows nothing', () {
-      expect(replyFooter(turnAndStep: (turn: 0, step: 0), usage: null), '1.1');
+      expect(postFooter(turnAndStep: (turn: 0, step: 0), usage: null), '1.1');
       expect(
-        replyFooter(
+        postFooter(
           turnAndStep: null,
           usage: const ModelUsage(input: 1100000, cacheRead: 0, output: 1),
         ),
         'context 1.1M',
       );
-      expect(replyFooter(turnAndStep: null, usage: null), isNull);
+      expect(postFooter(turnAndStep: null, usage: null), isNull);
     });
   });
 
-  group('replyAction', () {
+  group('postAction', () {
     test('proposes the text and footer at the step\'s first reply place, '
         'naming no sign-in or place', () async {
       final link = _FakeLink([(_) => _posted(2)]);
 
       final result = await runToEnd(
-        replyAction(text: 'hi', usage: null, turnAndStep: (turn: 0, step: 3)),
-        ProposesAtNextPlace.forTheReply(link, step: 4),
+        postAction(text: 'hi', usage: null, turnAndStep: (turn: 0, step: 3)),
+        ProposesAtNextPlace.forThePost(link, step: 4),
       );
 
       expect(result, isA<Done<int>>().having((d) => d.value, 'posted', 2));
       final [proposal] = link.proposals;
-      expect(proposal.place, ProposedForTheReply.at(4, 0));
+      expect(proposal.place, ProposedForThePost.at(4, 0));
       expect(proposal.program, isA<ReplyToOwnConversation>());
       expect(
         proposal.reach,
         isA<RepliesToOwnConversation>().having(
           (r) => r.content,
           'content',
-          ReplyContent(
-            text: ReplyText.parse('hi')!,
-            footer: ReplyText.parse('1.4'),
+          PostContent(
+            text: PostText.parse('hi')!,
+            footer: PostText.parse('1.4'),
           ),
         ),
       );
@@ -145,8 +145,8 @@ void main() {
       ]);
 
       final result = await runToEnd(
-        replyAction(text: 'hi', usage: null, turnAndStep: null),
-        ProposesAtNextPlace.forTheReply(link, step: 2),
+        postAction(text: 'hi', usage: null, turnAndStep: null),
+        ProposesAtNextPlace.forThePost(link, step: 2),
       );
 
       expect(
@@ -162,13 +162,13 @@ void main() {
 
       for (final text in ['hi', ' ']) {
         await runToEnd(
-          replyAction(
+          postAction(
             text: text,
             usage: null,
             turnAndStep: (turn: 0, step: 0),
             notice: notice,
           ),
-          ProposesAtNextPlace.forTheReply(link, step: 0),
+          ProposesAtNextPlace.forThePost(link, step: 0),
         );
       }
 
@@ -181,13 +181,13 @@ void main() {
             },
         ],
         [
-          ReplyContent(
-            text: ReplyText.parse('$notice\n\nhi')!,
-            footer: ReplyText.parse('1.1'),
+          PostContent(
+            text: PostText.parse('$notice\n\nhi')!,
+            footer: PostText.parse('1.1'),
           ),
-          ReplyContent(
-            text: ReplyText.parse('$notice\n\n${emptyReplyNotice.value}')!,
-            footer: ReplyText.parse('1.1'),
+          PostContent(
+            text: PostText.parse('$notice\n\n${emptyPostNotice.value}')!,
+            footer: PostText.parse('1.1'),
           ),
         ],
       );
@@ -198,8 +198,8 @@ void main() {
       final link = _FakeLink([(_) => _posted(1)]);
 
       await runToEnd(
-        replyAction(text: ' \n', usage: null, turnAndStep: null),
-        ProposesAtNextPlace.forTheReply(link, step: 0),
+        postAction(text: ' \n', usage: null, turnAndStep: null),
+        ProposesAtNextPlace.forThePost(link, step: 0),
       );
 
       expect(
@@ -207,7 +207,7 @@ void main() {
         isA<RepliesToOwnConversation>().having(
           (r) => r.content.text,
           'text',
-          emptyReplyNotice,
+          emptyPostNotice,
         ),
       );
     });

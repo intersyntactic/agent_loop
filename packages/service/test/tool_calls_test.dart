@@ -71,7 +71,7 @@ void main() {
     test('shows a tool by its name, description and input schema', () {
       final [offered] = offeredTools([
         _tool('list_documents'),
-      ], mayEndTurnWithoutReplying: false);
+      ], mayEndTurnWithoutPosting: false);
 
       expect(offered.name.value, 'list_documents');
       expect(offered.description, 'Lists the channel folder.');

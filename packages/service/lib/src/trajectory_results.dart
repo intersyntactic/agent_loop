@@ -1,5 +1,5 @@
 /// The feed of [ReturnedResult]s a [TrajectoryProposalLink] waits on: every
-/// [outcomeOfProposedActionKind] entry trajectory_runner's own feed hands
+/// [Kind.outcomeOfProposedAction] entry the deck chief's own feed hands
 /// this loop, read once.
 ///
 /// Built with [Stream.expand] rather than `async*`, for the same reason as
@@ -9,26 +9,24 @@ library;
 
 import 'dart:convert' show utf8;
 
-import 'package:is_airlock_api/is_airlock_api.dart'
-    show outcomeOfProposedActionKind, readOutcomeOfProposedAction;
 import 'package:is_logbook_client/is_logbook_client.dart'
     show Entry, LogbookReader;
-import 'package:is_logbook_format/is_logbook_format.dart' show Kind;
-import 'package:is_shapes/is_shapes.dart' show EntryId;
+import 'package:is_logbook_vocabulary/is_logbook_vocabulary.dart' show Kind;
+import 'package:is_node_vocabulary/is_node_vocabulary.dart' show EntryId;
+import 'package:is_outcome_vocabulary/is_outcome_vocabulary.dart'
+    show readOutcomeOfProposedAction;
 
 import 'trajectory_proposal_link.dart';
 
-final _resultKind = Kind.parse(outcomeOfProposedActionKind)!;
-
-/// Every [outcomeOfProposedActionKind] entry [reader] is fed: the proposal
+/// Every [Kind.outcomeOfProposedAction] entry [reader] is fed: the proposal
 /// it names, read through [readOutcomeOfProposedAction], its whole body as
 /// text, and the entry's own id, as the [EntryId] a later proposal's
 /// `drawnFrom` names; an entry whose body is
 /// not JSON, or does not decode as one, is skipped rather than thrown,
-/// since the airlock writes nothing else under this kind.
+/// since the flight director writes nothing else under this kind.
 Stream<ReturnedResult> followResults(
   LogbookReader reader,
-) => reader.subscribe(kinds: {_resultKind}).expand((item) {
+) => reader.subscribe(kinds: {Kind.outcomeOfProposedAction}).expand((item) {
   if (item is! Entry) return const [];
   final body = utf8.decode(item.body, allowMalformed: true);
   final decoded = readOutcomeOfProposedAction(body);

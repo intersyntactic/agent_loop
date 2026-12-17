@@ -9,7 +9,7 @@ import 'package:is_airlock_api/is_airlock_api.dart'
         Program,
         ProposedForAnIntent,
         ProposedForTheModelCall,
-        ProposedForTheReply,
+        ProposedForThePost,
         Result,
         outcomeOfProposedActionToJson;
 import 'package:is_file_request_vocabulary/is_file_request_vocabulary.dart'
@@ -17,8 +17,8 @@ import 'package:is_file_request_vocabulary/is_file_request_vocabulary.dart'
 import 'package:is_outcome_vocabulary/is_outcome_vocabulary.dart' show Ran;
 import 'package:is_relative_path_vocabulary/is_relative_path_vocabulary.dart'
     show RelativePath;
-import 'package:is_shapes/is_shapes.dart' show EntryId;
-import 'package:is_shapes/testing.dart' show fixtureEntryId;
+import 'package:is_node_vocabulary/is_node_vocabulary.dart' show EntryId;
+import 'package:is_node_vocabulary/testing.dart' show fixtureEntryId;
 import 'package:test/test.dart';
 
 /// Records the place of each proposal it is handed, and answers each with
@@ -152,12 +152,12 @@ void main() {
     final link = _FakeLink();
     final sent = await runToEnd(
       _writeAll(['a.dart', 'b.dart']),
-      ProposesAtNextPlace.forTheReply(link, step: 4),
+      ProposesAtNextPlace.forThePost(link, step: 4),
     );
     expect(sent, isA<Done<List<String>>>());
     expect(link.places, [
-      ProposedForTheReply.at(4, 0),
-      ProposedForTheReply.at(4, 1),
+      ProposedForThePost.at(4, 0),
+      ProposedForThePost.at(4, 1),
     ]);
   });
 }

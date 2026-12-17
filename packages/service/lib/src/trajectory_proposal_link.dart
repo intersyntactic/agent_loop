@@ -1,11 +1,12 @@
 /// The loop's link to the logbook for its proposals: the one holder that
 /// extends the trajectory. Writes each proposal as an
 /// [ActionProposedByAgentLoop] entry on the trajectory's own chain, and
-/// hands back the airlock's `outcomeOfProposedActionKind` entry naming it;
+/// hands back the flight director's `Kind.outcomeOfProposedAction` entry
+/// naming it;
 /// [ProposesAtNextPlace] joins the two and checks the outcome names the
 /// proposal.
 ///
-/// The airlock names a proposal by the [ObjectId] the write's own `ok`
+/// The flight director names a proposal by the [ObjectId] the write's own `ok`
 /// answer gives — the whole recorded entry, not a hash of the proposal's
 /// raw bytes alone, which carries no trace of where it landed on the
 /// chain and so never matches it.
@@ -15,16 +16,17 @@ import 'dart:async';
 import 'dart:convert' show utf8;
 import 'dart:io' show stdout;
 
-import 'package:is_airlock_api/is_airlock_api.dart'
-    show ActionProposedByAgentLoop, PlaceInTrajectory, Program;
-import 'package:is_shapes/is_shapes.dart' show EntryId;
+import 'package:is_action_vocabulary/is_action_vocabulary.dart' show Action;
+import 'package:is_agent_loop_entries/is_agent_loop_entries.dart'
+    show ActionProposedByAgentLoop, PlaceInTrajectory, ProposalOfAction;
+import 'package:is_node_vocabulary/is_node_vocabulary.dart' show EntryId;
 
 import 'kind_the_loop_writes.dart';
 import 'loop_exit.dart' show FeedEnded;
 import 'proposes_at_next_place.dart';
 import 'trajectory_chain.dart';
 
-/// One `outcomeOfProposedActionKind` entry, read back: the proposal it
+/// One `Kind.outcomeOfProposedAction` entry, read back: the proposal it
 /// names, its own id in the logbook, and its whole body as text, built by
 /// [followResults] from a live [LogbookReader] subscription.
 typedef ReturnedResult = ({EntryId proposed, EntryId resultEntry, String body});
@@ -90,8 +92,8 @@ final class TrajectoryProposalLink implements ProposesActionsThroughTheLogbook {
   final _placeOf = <EntryId, PlaceInTrajectory>{};
 
   /// The matching result entry's own id, by the place each proposal named:
-  /// a later proposal answering with the model's reply (`ReplyToEvent.reply`)
-  /// has no other way to reach it. Removed once read, since each place
+  /// a later proposal that draws on the model's output has no other way to
+  /// reach it. Removed once read, since each place
   /// proposes once.
   final _resultEntries = <PlaceInTrajectory, EntryId>{};
 
@@ -101,14 +103,13 @@ final class TrajectoryProposalLink implements ProposesActionsThroughTheLogbook {
       _resultEntries.remove(place);
 
   @override
-  Future<EntryId> writeProposal<I, O extends Object>(
-    Program<I, O> program,
-    I input, {
+  Future<EntryId> writeProposal(
+    Action<Object> action, {
     required PlaceInTrajectory at,
   }) async {
     final written = await chain.appendEntry(
       KindTheLoopWrites.actionProposed,
-      utf8.encode(program.proposal(input, at: at)),
+      utf8.encode(action.proposal(at: at)),
     );
     final id = EntryId.parse(written.hex)!;
     _placeOf[id] = at;

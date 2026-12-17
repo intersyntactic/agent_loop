@@ -11,9 +11,9 @@ import 'package:is_airlock_api/is_airlock_api.dart'
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_logbook/is_logbook.dart';
 import 'package:is_logbook/service.dart';
-import 'package:is_logbook_format/is_logbook_format.dart' show Kind;
+import 'package:is_logbook_vocabulary/is_logbook_vocabulary.dart' show Kind;
 import 'package:is_logbook_client/is_logbook_client.dart' as client;
-import 'package:is_shapes/is_shapes.dart' show EntryId;
+import 'package:is_node_vocabulary/is_node_vocabulary.dart' show EntryId;
 import 'package:test/test.dart';
 
 import 'fake_airlock.dart';
