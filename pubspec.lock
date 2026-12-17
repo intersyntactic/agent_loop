@@ -178,13 +178,12 @@ packages:
     source: hosted
     version: "0.13.1"
   is_deck_chief_entries:
-    dependency: "direct overridden"
+    dependency: transitive
     description:
-      path: "packages/entries"
-      ref: f70975a961bc82eed6d63f57bb2aa804a32e0878
-      resolved-ref: f70975a961bc82eed6d63f57bb2aa804a32e0878
-      url: "https://github.com/intersyntactic/deck_chief.git"
-    source: git
+      name: is_deck_chief_entries
+      sha256: bc5b90b8804762ad04e8c5356fe4c6075636517a759642627c0fe366ffd5c05d
+      url: "https://pub.dev"
+    source: hosted
     version: "0.3.0"
   is_docking_station_entries:
     dependency: transitive
