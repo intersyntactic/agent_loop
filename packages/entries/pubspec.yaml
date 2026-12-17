@@ -15,18 +15,14 @@ dependencies:
   is_action_vocabulary:
     git:
       url: https://github.com/intersyntactic/action_vocabulary.git
-      ref: 0730b96f22c86966db4754834b7b4d56f2641c19
+      ref: 4fb35f139871e59efcd72a6f9b471039061ecffc
   is_content_id: ^0.2.1
   is_node_vocabulary: ^0.1.0
   is_outcome_vocabulary: ^0.5.0
 
 dev_dependencies:
   is_sign_in_vocabulary: ^0.1.4
-  # Until 0.13.0 is published; the action vocabulary pins it.
-  is_conversation_vocabulary:
-    git:
-      url: https://github.com/intersyntactic/conversation_vocabulary.git
-      ref: 4e6bc0467efe4744036ac4de0addde1ff5f4430e
+  is_conversation_vocabulary: ^0.13.0
   is_file_request_vocabulary: ^0.7.0
   is_model_vocabulary: ^0.8.0
   is_program_request_vocabulary: ^0.6.0
