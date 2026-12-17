@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0
+
+- On `is_action_vocabulary` ^0.2.0, `is_program_request_vocabulary` ^0.7.0
+  and `is_file_request_vocabulary` ^0.8.0, the round that moves to
+  `is_trajectory_os_user_vocabulary`. A run's `Args` and `ProgramName` now
+  refuse text JSON can't carry when they are built. The JSON is unchanged.
+
 ## 0.1.0
 
 The logbook entries agent_loop writes, moved from `is_airlock_api` 0.43.0.

@@ -3,7 +3,7 @@ description: >-
   The logbook entries agent_loop writes on its trajectory's chain: model
   requests and their pieces, the summary it asked for, and the actions it
   proposes, as types and their JSON.
-version: 0.1.0
+version: 0.2.0
 repository: https://github.com/intersyntactic/agent_loop
 
 environment:
@@ -12,7 +12,7 @@ resolution: workspace
 
 dependencies:
   checked_json: ^0.7.5
-  is_action_vocabulary: ^0.1.0
+  is_action_vocabulary: ^0.2.0
   is_content_id: ^0.2.1
   is_logbook_vocabulary: ^0.11.0
   is_node_vocabulary: ^0.1.0
@@ -21,9 +21,9 @@ dependencies:
 dev_dependencies:
   is_sign_in_vocabulary: ^0.1.4
   is_conversation_vocabulary: ^0.13.0
-  is_file_request_vocabulary: ^0.7.0
+  is_file_request_vocabulary: ^0.8.0
   is_model_vocabulary: ^0.8.0
-  is_program_request_vocabulary: ^0.6.0
+  is_program_request_vocabulary: ^0.7.0
   is_relative_path_vocabulary: ^0.2.1
   is_web_address_vocabulary: ^0.4.0
   is_web_request_vocabulary: ^0.12.0

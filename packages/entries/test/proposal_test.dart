@@ -34,7 +34,7 @@ final _each = <Action<Object>>[
   ReadAction(RelativePath('a.dart')),
   ReadBytesAction(RelativePath('a.docx')),
   WriteAction(FileText(RelativePath('a'), 'x')),
-  RunAction(ProgramName.parse('git')!, const Args(['status'])),
+  RunAction(ProgramName.parse('git')!, Args.parse(['status'])!),
   MakeWebRequestsAction(ChangingRequests.of([teamsPost('hi')])!),
   FetchAction(WebFetch(teams, keep: BodyToKeep.text, signIn: hart)),
   AskTheModelAction(
