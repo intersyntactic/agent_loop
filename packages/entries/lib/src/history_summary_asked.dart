@@ -1,7 +1,7 @@
 import 'dart:convert' show jsonEncode, utf8;
 
 import 'package:checked_json/checked_json.dart'
-    show JsonFieldException, JsonObject;
+    show JsonFieldException, JsonObject, WantedPhrase;
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
 
 /// The loop's own record, written on its chain just before it proposes the
@@ -49,7 +49,11 @@ final class HistorySummaryAsked {
         // wire-ok: a node's shape name, read once here
         if (r.raw('shape') != shapeName) return null;
         final step = r.integer('step');
-        final upTo = r.parsed('upTo', ObjectId.parse, 'an object id');
+        final upTo = r.parsed(
+          'upTo',
+          ObjectId.parse,
+          const WantedPhrase('an object id'),
+        );
         return step >= 0 ? HistorySummaryAsked(step: step, upTo: upTo) : null;
       });
     } on JsonFieldException {

@@ -10,24 +10,31 @@ environment:
   sdk: ^3.14.0
 
 dependencies:
-  checked_json: ^0.6.0
-  is_content_id: ^0.2.1
-  is_conversation_vocabulary: ^0.12.0
-  is_file_request_vocabulary: ^0.6.1
-  # Until is_flight_rules 0.28.0 is published.
-  is_flight_rules:
+  checked_json: ^0.7.5
+  # Until is_action_vocabulary 0.1.0 is published.
+  is_action_vocabulary:
     git:
-      url: https://github.com/intersyntactic/flight_rules.git
-      ref: 3464097f72f10f490cefcb257b0fff879c386055
-  is_model_vocabulary: ^0.7.1
-  is_outcome_vocabulary: ^0.4.0
-  is_program_request_vocabulary: ^0.5.0
-  is_relative_path_vocabulary: ^0.2.1
-  is_shapes: ^0.8.0
-  is_web_request_vocabulary: ^0.11.0
+      url: https://github.com/intersyntactic/action_vocabulary.git
+      ref: 6b14e4ab1723dbb63aa32898a0928648167ad5c4
+  is_content_id: ^0.2.1
+  is_node_vocabulary: ^0.1.0
+  is_outcome_vocabulary: ^0.5.0
 
 dev_dependencies:
   is_sign_in_vocabulary: ^0.1.4
-  is_web_address_vocabulary: ^0.3.0
+  # Until 0.13.0 and 0.7.0 are published; the action vocabulary pins these.
+  is_conversation_vocabulary:
+    git:
+      url: https://github.com/intersyntactic/conversation_vocabulary.git
+      ref: 4e6bc0467efe4744036ac4de0addde1ff5f4430e
+  is_file_request_vocabulary:
+    git:
+      url: https://github.com/intersyntactic/file_request_vocabulary.git
+      ref: 0d7844ecc7bd2f1035801d5f674502d111a9fb22
+  is_model_vocabulary: ^0.8.0
+  is_program_request_vocabulary: ^0.6.0
+  is_relative_path_vocabulary: ^0.2.1
+  is_web_address_vocabulary: ^0.4.0
+  is_web_request_vocabulary: ^0.12.0
   lints: ^6.1.0
   test: ^1.33.0

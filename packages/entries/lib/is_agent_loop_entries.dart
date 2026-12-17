@@ -1,7 +1,7 @@
 /// The logbook entries agent_loop writes on its trajectory's chain, as
 /// types and their JSON: the model request and its pieces, the record that
 /// it asked for a summary, and each action it proposes, at its place in the
-/// trajectory.
+/// trajectory. The actions themselves are `is_action_vocabulary`'s.
 ///
 /// Only agent_loop writes these kinds. The flight director reads a
 /// proposal and decides it; a driver carries an allowed one out.
