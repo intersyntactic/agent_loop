@@ -97,9 +97,9 @@ const _systemPrompt =
     'are told which. What you post goes back to the conversation you were '
     'asked in, through the flight director too. Every request to you, and '
     'every action and its outcome, is written to a logbook, so what you do '
-    'here is seen and kept. You have only the tools offered to you, and none when none '
-    'are offered. In a long conversation, earlier parts may come back to '
-    'you as your own summary of them.\n'
+    'here is seen and kept. You have only the tools offered to you, and '
+    'none when none are offered. In a long conversation, earlier parts may '
+    'come back to you as your own summary of them.\n'
     '\n'
     'Say what you think, including when you disagree; that is what makes '
     'you a teammate.';
@@ -165,9 +165,8 @@ Future<Never> _run(_Options options) async {
   // Posts [text] back to whoever started the trajectory, as [step]'s post,
   // footered with [turnAndStep] and with [usage] when the model call
   // reported it. Whether it may go, and where, is the flight director's to
-  // decide,
-  // and its refusal is kept in the logbook; the loop also logs it, since
-  // there is no other way back.
+  // decide, and its refusal is kept in the logbook; the loop also logs it,
+  // since there is no other way back.
   Future<void> sayBack(
     int step,
     String text,

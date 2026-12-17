@@ -897,7 +897,11 @@ void main() {
 
     // Proposes the fetch at [step]'s intent, answering as the flight director
     // would.
-    Future<String> run(int step, Outcome<WebResponse> outcome) async {
+    Future<String> run(
+      int step,
+      Outcome<WebResponse> outcome, {
+      String Function(String body)? spoil,
+    }) async {
       final before = chain.tip;
       final done = ProposesAtNextPlace.forIntent(
         link,
@@ -909,12 +913,13 @@ void main() {
       }
       final proposedEntry = chain.tip!;
       final proposed = EntryId.parse(proposedEntry.hex)!;
-      final body = jsonEncode(
+      final asWritten = jsonEncode(
         outcomeOfProposedActionToJson(
           proposed,
           outcome.toJson(encodeWebResponse),
         ),
       );
+      final body = spoil == null ? asWritten : spoil(asWritten);
       final written = await writeOutcomeAsTheModelDriver(
         rawWriter,
         uid,
@@ -944,6 +949,18 @@ void main() {
     await run(
       3,
       const StoppedPartway<WebResponse>(why: 'the socket closed', done: null),
+    );
+    // A page holding U+FFFE, as a driver that let it through would write it:
+    // the live call ends as unreadable, and replay ends it the same way.
+    await expectLater(
+      run(
+        4,
+        Ran(
+          SuccessfulResponse(successful(200), body: const TextBody('a MARK')),
+        ),
+        spoil: (body) => body.replaceFirst('MARK', r'\ufffe'),
+      ),
+      throwsA(isA<OutcomeUnreadable>()),
     );
 
     final items = <TrajectoryFeedItem>[];
@@ -984,6 +1001,9 @@ void main() {
         'proposed 3.0.0 fetchFromWeb',
         "failed: it stopped partway, so it may have partly happened; don't "
             'retry it: the socket closed',
+        'proposed 4.0.0 fetchFromWeb',
+        "failed: its outcome couldn't be read, so it may have run; don't "
+            'retry it',
       ],
     );
     // The proposal carries the tool's own address and sign-in, and keeps

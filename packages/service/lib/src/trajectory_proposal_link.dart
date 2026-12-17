@@ -2,9 +2,8 @@
 /// extends the trajectory. Writes each proposal as an
 /// [ActionProposedByAgentLoop] entry on the trajectory's own chain, and
 /// hands back the flight director's `Kind.outcomeOfProposedAction` entry
-/// naming it;
-/// [ProposesAtNextPlace] joins the two and checks the outcome names the
-/// proposal.
+/// naming it; [ProposesAtNextPlace] joins the two and checks the outcome
+/// names the proposal.
 ///
 /// The flight director names a proposal by the [ObjectId] the write's own `ok`
 /// answer gives — the whole recorded entry, not a hash of the proposal's

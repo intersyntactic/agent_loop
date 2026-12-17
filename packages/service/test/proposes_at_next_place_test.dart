@@ -98,6 +98,24 @@ void main() {
     );
   });
 
+  test(
+    'an outcome naming the proposal whose result holds U+FFFE ends the '
+    'call as OutcomeUnreadable, rather than waiting for one that reads',
+    () async {
+      final link = _FakeLink()
+        ..answer = (_, proposed) =>
+            '{"proposed":"${proposed.hex}","result":{"kind":"ran","output":'
+            '"\\ufffe"}}';
+      await expectLater(
+        runToEnd(
+          _writeAll(['a.dart']),
+          ProposesAtNextPlace.forIntent(link, step: 0, intent: 0),
+        ),
+        throwsA(isA<OutcomeUnreadable>()),
+      );
+    },
+  );
+
   test('an outcome that names another proposal ends the call', () async {
     final other = fixtureEntryId('another proposal');
     final link = _FakeLink();

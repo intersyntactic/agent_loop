@@ -49,6 +49,32 @@ void main() {
     });
   }
 
+  group('readOutcomeBody', () {
+    test('an outcome holding them still names its proposal, so its call '
+        'ends rather than waiting', () {
+      expect(
+        readOutcomeBody(_outcomeBodyHolding(r'\ufffe')),
+        isA<UnreadableOutcome>().having(
+          (o) => o.proposed,
+          'proposed',
+          _proposed,
+        ),
+      );
+    });
+
+    test('a clean outcome reads whole', () {
+      expect(
+        readOutcomeBody(_outcomeBodyHolding('fine')),
+        isA<ReadableOutcome>().having((o) => o.proposed, 'proposed', _proposed),
+      );
+    });
+
+    test('a body that names no proposal is no outcome at all', () {
+      expect(readOutcomeBody(r'{"result": "\ufffe"}'), isNull);
+      expect(readOutcomeBody('not json'), isNull);
+    });
+  });
+
   test('the same outcome without them reads, so the refusal is theirs', () {
     final read = readOutcomeOfProposedAction(_outcomeBodyHolding('fine'))!;
     expect(read.proposed, _proposed);

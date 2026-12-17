@@ -104,6 +104,45 @@ void main() {
       'result': {'kind': 'ran', 'output': 'ok'},
     });
   });
+
+  test('hands on an outcome whose result holds U+FFFE, so the call it names '
+      'ends rather than waiting for ever', () async {
+    final tip = await _written(
+      writer.write(
+        Kind.usersAssignedToTrajectory,
+        utf8.encode(
+          '{"trajectory":"${'a1' * 32}","mission":"${'b1' * 32}",'
+          '"loopUser":"$uid","suit":"1002"}',
+        ),
+      ),
+    );
+    final proposal = await _written(
+      writer.write(
+        ActionProposedByAgentLoop.kind,
+        utf8.encode('a fetch'),
+        previous: tip,
+      ),
+    );
+    final proposed = EntryId.parse(proposal.hex)!;
+    // As a driver that let a fetched page's U+FFFE through would write it.
+    await writeOutcomeAsTheModelDriver(
+      writer,
+      uid,
+      proposal,
+      utf8.encode(
+        '{"proposed":"${proposed.hex}","result":{"kind":"ran",'
+        '"output":"a \\ufffe b"}}',
+      ),
+    );
+
+    final found = <ReturnedResult>[];
+    final sub = followResults(reader).listen(found.add);
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    await sub.cancel();
+
+    expect([for (final r in found) r.proposed], [proposed]);
+    expect(readOutcomeBody(found.single.body), isA<UnreadableOutcome>());
+  });
 }
 
 Future<ObjectId> _written(Future<client.WriteResult> write) async =>

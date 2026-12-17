@@ -65,7 +65,7 @@ import 'package:is_model_vocabulary/is_model_vocabulary.dart'
         ToolRan,
         ToolRefused;
 import 'package:is_outcome_vocabulary/is_outcome_vocabulary.dart'
-    show NothingRan, Outcome, Ran, StoppedPartway, readOutcomeOfProposedAction;
+    show NothingRan, Outcome, Ran, StoppedPartway;
 import 'package:is_web_request_vocabulary/is_web_request_vocabulary.dart'
     show WebFetch, WebResponse;
 import 'package:is_model_vocabulary/is_model_vocabulary.dart'
@@ -84,6 +84,7 @@ import 'package:is_tool_definition_vocabulary/is_tool_definition_vocabulary.dart
 
 import 'history_compaction.dart' show outputOverTheLine, requestWindow;
 import 'kind_the_loop_writes.dart';
+import 'outcome_body.dart';
 import 'tool_calls.dart';
 
 /// What [followTrajectoryHistory] hands on: each [TrajectoryEvent] in
@@ -203,8 +204,7 @@ final class SummaryByAgent extends TrajectoryEvent {
 }
 
 /// How far a post this loop proposed got, as the flight director's
-/// outcome for it
-/// says.
+/// outcome for it says.
 enum PostArrival {
   /// It ran: every message was posted.
   inFull,
@@ -218,8 +218,7 @@ enum PostArrival {
 }
 
 /// The flight director's outcome for a post this loop proposed,
-/// [proposed]: how
-/// far it got.
+/// [proposed]: how far it got.
 final class PostEnded extends TrajectoryEvent {
   const PostEnded({
     required super.hash,
@@ -507,21 +506,24 @@ _modelCallEndIn(
   List<int> body,
   Map<EntryId, ({AskTheModelAction action, ObjectId? upTo})> modelCalls,
 ) {
-  final outcome = readOutcomeOfProposedAction(_text(body));
+  final outcome = readOutcomeBody(_text(body));
   if (outcome == null) return null;
   final call = modelCalls[outcome.proposed];
   if (call == null) return null;
   final proposed = ObjectId.parse(outcome.proposed.hex)!;
   final upTo = call.upTo;
-  try {
-    return (
-      proposed: proposed,
-      outcome: call.action.outcomeFromJson(outcome.result),
-      upTo: upTo,
-    );
-  } on FormatException {
-    return (proposed: proposed, outcome: null, upTo: upTo);
+  if (outcome case ReadableOutcome(:final result)) {
+    try {
+      return (
+        proposed: proposed,
+        outcome: call.action.outcomeFromJson(result),
+        upTo: upTo,
+      );
+    } on FormatException {
+      // Ends its call with no output, as an unreadable result does below.
+    }
   }
+  return (proposed: proposed, outcome: null, upTo: upTo);
 }
 
 /// The end of one of [fetches] in [body], an outcome entry's: the fetch it
@@ -531,13 +533,16 @@ _modelCallEndIn(
   List<int> body,
   Map<EntryId, FetchAction> fetches,
 ) {
-  final outcome = readOutcomeOfProposedAction(_text(body));
+  final outcome = readOutcomeBody(_text(body));
   if (outcome == null) return null;
   final fetch = fetches[outcome.proposed];
   if (fetch == null) return null;
   return (
     proposed: ObjectId.parse(outcome.proposed.hex)!,
-    result: fetchResult(_decodedFetch(fetch, outcome.result)),
+    result: fetchResult(switch (outcome) {
+      ReadableOutcome(:final result) => _decodedFetch(fetch, result),
+      UnreadableOutcome() => null,
+    }),
   );
 }
 
@@ -547,13 +552,23 @@ _modelCallEndIn(
   List<int> body,
   Map<EntryId, PostAction> posts,
 ) {
-  final outcome = readOutcomeOfProposedAction(_text(body));
+  final outcome = readOutcomeBody(_text(body));
   if (outcome == null) return null;
   final post = posts[outcome.proposed];
   if (post == null) return null;
+  final result = switch (outcome) {
+    ReadableOutcome(:final result) => result,
+    UnreadableOutcome() => null,
+  };
+  if (result == null) {
+    return (
+      proposed: ObjectId.parse(outcome.proposed.hex)!,
+      arrival: PostArrival.maybePartway,
+    );
+  }
   final PostArrival arrival;
   try {
-    arrival = switch (post.outcomeFromJson(outcome.result)) {
+    arrival = switch (post.outcomeFromJson(result)) {
       Ran() => PostArrival.inFull,
       StoppedPartway() => PostArrival.maybePartway,
       NothingRan() => PostArrival.notSent,

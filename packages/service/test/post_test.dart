@@ -190,6 +190,25 @@ void main() {
       );
     });
 
+    test('text holding a lone surrogate is posted with U+FFFD in its place, '
+        'never as the empty-answer notice', () async {
+      final link = _FakeLink([(_) => _posted(1)]);
+
+      await runToEnd(
+        postAction(text: 'a \uD800 b', usage: null, turnAndStep: null),
+        ProposesAtNextPlace.forThePost(link, step: 0),
+      );
+
+      expect(
+        link.proposals.single.action,
+        isA<PostAction>().having(
+          (a) => a.content.text.value,
+          'text',
+          'a \uFFFD b',
+        ),
+      );
+    });
+
     test('blank text is said as the empty-answer notice, so a turn never '
         'ends in silence', () async {
       final link = _FakeLink([(_) => _posted(1)]);

@@ -11,10 +11,12 @@ import 'package:is_agent_loop_entries/is_agent_loop_entries.dart'
         ProposedForAnIntent,
         ProposedForTheModelCall,
         ProposedForThePost;
-import 'package:is_outcome_vocabulary/is_outcome_vocabulary.dart'
-    show Outcome, readOutcomeOfProposedAction;
+import 'package:is_outcome_vocabulary/is_outcome_vocabulary.dart' show Outcome;
 import 'package:is_tool_call_handler/is_tool_call_handler.dart'
     show CarriesOutActions;
+
+import 'outcome_body.dart';
+
 import 'package:is_node_vocabulary/is_node_vocabulary.dart' show EntryId;
 
 /// Writes proposals to the logbook and reads back the flight director's
@@ -89,17 +91,19 @@ final class ProposesAtNextPlace implements CarriesOutActions {
           '${action.actionCase.wire} as well',
         ));
     final proposed = await _link.writeProposal(action, at: place);
-    return switch (readOutcomeOfProposedAction(
-      await _link.outcomeNaming(proposed),
-    )) {
-      (proposed: final named, :final result) when named == proposed => _decoded(
-        action,
-        proposed,
-        result,
-      ),
-      (proposed: final named, result: _) => throw FormatException(
-        'the outcome for $proposed names $named',
-      ),
+    return switch (readOutcomeBody(await _link.outcomeNaming(proposed))) {
+      ReadableOutcome(proposed: final named, :final result)
+          when named == proposed =>
+        _decoded(action, proposed, result),
+      UnreadableOutcome(proposed: final named) when named == proposed =>
+        throw OutcomeUnreadable(
+          proposed,
+          const FormatException('its result holds what JSON here refuses'),
+        ),
+      ReadableOutcome(proposed: final named) ||
+      UnreadableOutcome(
+        proposed: final named,
+      ) => throw FormatException('the outcome for $proposed names $named'),
       null => throw FormatException('no outcome for $proposed'),
     };
   }

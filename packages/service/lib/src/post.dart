@@ -5,6 +5,8 @@
 /// so the loop names neither a place nor a sign-in.
 library;
 
+import 'package:checked_json/checked_json.dart'
+    show replaceNonInterchangeCharacters;
 import 'package:is_action_vocabulary/is_action_vocabulary.dart' show PostAction;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show PostContent, PostText;
@@ -16,18 +18,21 @@ import 'tool_calls.dart' show endTurnWithoutPosting;
 
 /// A post saying [text], such as the model's answer or why its call was
 /// refused, footered as [postFooter] says [turnAndStep] and [usage], and
-/// opened by [notice] when there is one. Blank [text] is said as
-/// [emptyPostNotice]: a blank answer is more often a failure than a
-/// choice, and the model chooses silence by calling
-/// [endTurnWithoutPosting]. Done with how many messages were posted;
-/// [Failed] when the flight director refuses it or it doesn't post.
+/// opened by [notice] when there is one. A lone surrogate or noncharacter
+/// in [text] is posted as U+FFFD, as received text is kept, since a post
+/// can't carry one. Blank [text] is said as [emptyPostNotice]: a blank
+/// answer is more often a failure than a choice, and the model chooses
+/// silence by calling [endTurnWithoutPosting]. Done with how many messages
+/// were posted; [Failed] when the flight director refuses it or it doesn't
+/// post.
 Result<int> postAction({
   required String text,
   required ModelUsage? usage,
   required ({int turn, int step})? turnAndStep,
   String? notice,
 }) {
-  final body = PostText.parse(text) ?? emptyPostNotice;
+  final body =
+      PostText.parse(replaceNonInterchangeCharacters(text)) ?? emptyPostNotice;
   final said = notice == null
       ? body
       // body isn't blank, so neither is the join: it always parses.
