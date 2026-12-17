@@ -392,6 +392,25 @@ void main() {
       );
     });
 
+    test('a post that stopped partway, even with nothing known done, is '
+        'never proposed again', () {
+      final history = [
+        _user('u1'),
+        _proposed('p1', 0),
+        _agent('a1', 'p1'),
+        _proposed('r1', 0, model: false),
+        _posted('r1', PostArrival.maybePartway),
+      ];
+      expect(
+        stepOwed(
+          history,
+          tools: _tools,
+          latestOwn: ProposedForThePost.at(0, 0),
+        ),
+        isNull,
+      );
+    });
+
     test('the answer is said before a message that arrived meanwhile is '
         'asked about', () {
       expect(

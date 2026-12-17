@@ -817,6 +817,17 @@ void main() {
       ),
     );
     await post(2, asJson(const NothingRan('no driver for the endpoint')));
+    // Stopped partway with nothing known done: it may still have posted, so
+    // it is never read as not sent.
+    await post(
+      4,
+      asJson(
+        const StoppedPartway<List<PostedMessage>>(
+          why: 'the request may or may not have posted',
+          done: [],
+        ),
+      ),
+    );
     // The live loop's own wait can't read it either, and ends so it is
     // restarted; its replay reads it as a post that may not have arrived.
     await expectLater(
@@ -836,13 +847,14 @@ void main() {
 
     expect([
       for (final e in events.whereType<ActionProposed>()) e.purpose,
-    ], List.filled(4, ProposalPurpose.post));
+    ], List.filled(5, ProposalPurpose.post));
     expect(
       [for (final e in events.whereType<PostEnded>()) e.arrival],
       [
         PostArrival.inFull,
         PostArrival.maybePartway,
         PostArrival.notSent,
+        PostArrival.maybePartway,
         PostArrival.maybePartway,
       ],
     );
