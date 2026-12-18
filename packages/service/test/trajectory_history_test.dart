@@ -45,7 +45,7 @@ import 'package:is_model_vocabulary/is_model_vocabulary.dart'
     show CutOffModelOutput, FinishedModelOutput, ModelOutput;
 import 'package:is_account_vocabulary/is_account_vocabulary.dart' show Account;
 import 'package:is_web_address_vocabulary/is_web_address_vocabulary.dart'
-    show AddressPrefix, Origin, PathPrefix, WebPath;
+    show Origin, WebPath;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show
         AddressInExternalSystem,
@@ -53,7 +53,9 @@ import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
         PostContent,
         PostText,
         PostedMessage,
-        PostsUnderWebAddress,
+        AddressSource,
+        PinName,
+        PostEndpoint,
         ReceivedText,
         SourceMessageId,
         UserSaid;
@@ -329,12 +331,9 @@ void main() {
 
   group('the makeup a trajectory was admitted with', () {
     // Where every admitted message says posts go.
-    final endpoint = PostsUnderWebAddress(
-      AddressPrefix.of(
-        Origin.parse('https://smba.trafficmanager.net')!,
-        PathPrefix.parse('/amer/v3/conversations/c1/')!,
-      ),
-    );
+    final endpoint = PostEndpoint.of(AddressSource.teams, {
+      PinName.parse('conversation')!: 'c1',
+    })!;
 
     // Writes an admission of each [text], starting a new trajectory and
     // mission under [rules] when they are given, then the loop user's
