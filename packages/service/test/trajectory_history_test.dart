@@ -53,7 +53,7 @@ import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
         PostContent,
         PostText,
         PostedMessage,
-        AddressSource,
+        PlatformName,
         PinName,
         PostEndpoint,
         ReceivedText,
@@ -331,7 +331,7 @@ void main() {
 
   group('the makeup a trajectory was admitted with', () {
     // Where every admitted message says posts go.
-    final endpoint = PostEndpoint.of(AddressSource.teams, {
+    final endpoint = PostEndpoint.of(PlatformName.parse('teams')!, {
       PinName.parse('conversation')!: 'c1',
     })!;
 

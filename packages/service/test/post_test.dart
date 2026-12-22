@@ -17,7 +17,7 @@ import 'package:is_tool_call_handler/is_tool_call_handler.dart'
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show
         PostedMessage,
-        AddressSource,
+        PlatformName,
         PinName,
         PostEndpoint,
         PostContent,
@@ -31,7 +31,7 @@ import 'package:is_node_vocabulary/is_node_vocabulary.dart' show EntryId;
 import 'package:is_node_vocabulary/testing.dart' show fixtureEntryId;
 import 'package:test/test.dart';
 
-final _endpoint = PostEndpoint.of(AddressSource.teams, {
+final _endpoint = PostEndpoint.of(PlatformName.parse('teams')!, {
   PinName.parse('conversation')!: 'c1',
 })!;
 
