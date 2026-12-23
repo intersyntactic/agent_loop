@@ -55,23 +55,24 @@ The model calls `write_docx(name, document)`. That's a data tool whose one actio
 
 None of r4's shared vocabularies can take a new case: is_action_vocabulary 0.5.0 is r5's, and action, conversation and flight_director_entries all pin web_request ^0.13.0.
 
-- **is_web_request_vocabulary 0.13.1** is additive only: new optional fields (`readAs`, `builtAs`), named factories and standalone classes, with no new enum value or sealed case. Nothing that pins ^0.13.0 has to move. (0.14.0 is held by draft https://github.com/intersyntactic/web_request_vocabulary/pull/45.)
+- **is_web_request_vocabulary 0.13.1 and 0.13.2** are additive only: new optional fields (`keepTo`, then `builtAs`, and `readAs` if you pick A), named factories and standalone classes, with no new enum value or sealed case. Nothing that pins ^0.13.0 has to move. (0.14.0 is held by draft https://github.com/intersyntactic/web_request_vocabulary/pull/45.)
 - **is_flight_rules 0.33.0** is cut from the v0.32.0 tag, with the new grant kind. Main's held 0.33.0 becomes 0.34.0 and r5's becomes 0.35.0. That needs your go. The rules format stays at v5 plus the new kind (v6 is r5's post shapes); infra and you to confirm.
 - **An r4.1 window on syd.** Old strict readers refuse the new keys, so everything that reads these proposals is redeployed together: agent_loop, flight director, web request driver, the rules tables and the new reader. Still to check: whether the deck chief or docking station parses tool action inputs in a makeup. If either does, it joins the window. For these programs the abort point becomes r4.0; r3's abort stays as it is.
 
 ## Work, owners and order
 
-1. is_docx_module 0.3.0: the writer, archive ^4.7.1, and caps on total size, entry count and depth (docx-module-65).
-2. is_web_request_vocabulary 0.13.1 (its owner session, via the coordinator). **Trust boundary.**
-3. The docx reader program, a bin of is_docx_module (docx-module-65), released and tagged, then its units on syd (infra-57).
-4. is_flight_rules 0.33.0 (flight-rules-04). **Trust boundary.**
-5. The web request driver: reader client, builder and outcome fields (web-request-driver). **Trust boundary.**
-6. The flight director: deciding the new grant kind (flight_director). **Trust boundary.**
-7. is_share_point_reading 0.7.0: list_folder, read_docx and write_docx as data tools and their grants. It drops tool_call_handler and docx_module (share_point_connector).
-8. agent_loop 0.26.x from the r4 tag: runnableTools accepts make-web-requests tools and shows their kept fields; dependency moves (agent-loop-4c).
-9. infra: two accounts (ens-cam-docx-reader, ens-cam-docx-writer), rules rows (read, write, redirect), the makeup giving the three tools, and the r4.1 window (infra-57).
+1. A new published vocabulary for the typed document (headings, paragraphs, list items, tables), e.g. is_document_vocabulary (docx-module-65 proposes the name and shape). The write request carries the document, so it can't live in is_docx_module.
+2. is_docx_module 0.3.0: the writer takes that document; archive ^4.7.1; caps on total size, entry count and depth (docx-module-65).
+3. is_web_request_vocabulary: **0.13.1** is keepTo only (being built, cleared by task 155); **0.13.2** adds builtAs, after (1) and your go on writing. In both, only a dedicated grant can grant the new field. **Trust boundary.**
+4. The docx reader program, a bin of is_docx_module (docx-module-65), released and tagged, then its units on syd (infra-57).
+5. is_flight_rules 0.33.0 (flight-rules-04). **Trust boundary.**
+6. The web request driver: reader client, builder and outcome fields (web-request-driver). **Trust boundary.**
+7. The flight director: deciding the new grant kind (flight_director). **Trust boundary.**
+8. is_share_point_reading 0.7.0: list_folder, read_docx and write_docx as data tools and their grants. It drops tool_call_handler and docx_module (share_point_connector).
+9. agent_loop 0.26.x from the r4 tag: runnableTools accepts make-web-requests tools and shows their kept fields; dependency moves (agent-loop-4c).
+10. infra: two accounts (ens-cam-docx-reader, ens-cam-docx-writer), rules rows (read, write, redirect), the makeup giving the three tools, and the r4.1 window (infra-57).
 
-Steps 1 and 2 go first, then 3–8 in parallel, then 9. The four trust-boundary PRs each open with the two lines and the label, and run `/code-review high` and `/security-review`.
+Steps 1–3 go in order first, then 4–9 in parallel, then 10. The four trust-boundary PRs each open with the two lines and the label, and run `/code-review high` and `/security-review`.
 
 ## You, in Entra
 
