@@ -11,7 +11,7 @@ library;
 import 'dart:convert' show jsonEncode;
 
 import 'package:checked_json/checked_json.dart'
-    show JsonFieldException, JsonObject;
+    show JsonFieldException, JsonObject, JsonValue;
 import 'package:is_outcome_vocabulary/is_outcome_vocabulary.dart'
     show NothingRan, Outcome, Ran, StoppedPartway;
 import 'package:is_web_request_vocabulary/is_web_request_vocabulary.dart'
@@ -38,27 +38,87 @@ import 'package:is_model_vocabulary/is_model_vocabulary.dart'
         WellFormedName;
 
 import 'package:is_action_vocabulary/is_action_vocabulary.dart'
-    show Action, ActionCase, FetchAction, NotAnAction;
+    show Action, ActionCase, FetchAction, MakeWebRequestsAction, NotAnAction;
 import 'package:is_tool_definition_vocabulary/is_tool_definition_vocabulary.dart'
     show OneActionTool, ParameterName, Value;
 import 'package:is_tool_expression_language/is_tool_expression_language.dart'
     show Evaluated, Refused, evaluate;
 import 'package:is_web_request_vocabulary/is_web_request_vocabulary.dart'
-    show WebFetch;
+    show ChangingRequests, WebFetch;
 
-/// The tools among [given] this loop runs, keyed by name: those that
-/// propose a fetch, the one action whose outcome this loop knows how to
-/// tell the model ([fetchResult]). A given tool named as the loop's own
+/// The tools among [given] this loop runs, keyed by name: those whose one
+/// action is a fetch or web requests that change something, the actions
+/// whose outcome this loop knows how to tell the model
+/// ([ActionOfToolCall.heardFrom]). A given tool named as the loop's own
 /// [endTurnWithoutPosting] is left out, so a call by that name means one
 /// thing.
 Map<ToolName, OneActionTool> runnableTools(
   Map<ToolName, OneActionTool> given,
 ) => {
   for (final MapEntry(:key, :value) in given.entries)
-    if (ActionCase.parse(value.action.value) == ActionCase.fetch &&
+    if (switch (ActionCase.parse(value.action.value)) {
+          ActionCase.fetch || ActionCase.makeWebRequests => true,
+          ActionCase.read ||
+          ActionCase.readBytes ||
+          ActionCase.write ||
+          ActionCase.run ||
+          ActionCase.post ||
+          ActionCase.askTheModel ||
+          null => false,
+        } &&
         key != endTurnWithoutPosting.name)
       key: value,
 };
+
+/// The action a tool call proposes, of the kinds this loop runs: a
+/// [FetchOfToolCall] or a [WebRequestsOfToolCall].
+sealed class ActionOfToolCall {
+  const ActionOfToolCall();
+
+  /// The action as the flight director reads it.
+  Action<Object> get action;
+
+  /// What the model hears about this action given its outcome's [result],
+  /// or null when the outcome couldn't be read.
+  ToolResult heardFrom(JsonValue? result);
+}
+
+/// A tool call's fetch.
+final class FetchOfToolCall extends ActionOfToolCall {
+  const FetchOfToolCall(this.fetch);
+
+  final WebFetch fetch;
+
+  @override
+  FetchAction get action => FetchAction(fetch);
+
+  @override
+  ToolResult heardFrom(JsonValue? result) =>
+      fetchResult(result == null ? null : _decoded(action, result));
+}
+
+/// A tool call's web requests that change something, such as saving a file.
+final class WebRequestsOfToolCall extends ActionOfToolCall {
+  const WebRequestsOfToolCall(this.requests);
+
+  final ChangingRequests requests;
+
+  @override
+  MakeWebRequestsAction get action => MakeWebRequestsAction(requests);
+
+  @override
+  ToolResult heardFrom(JsonValue? result) =>
+      webRequestsResult(result == null ? null : _decoded(action, result));
+}
+
+/// [result] read as [action]'s outcome, or null when it doesn't decode.
+Outcome<O>? _decoded<O extends Object>(Action<O> action, JsonValue result) {
+  try {
+    return action.outcomeFromJson(result);
+  } on FormatException {
+    return null;
+  }
+}
 
 /// [tools] as the model is shown them: name, description and input schema
 /// only. A tool's action, the expression that works out the address it
@@ -116,16 +176,16 @@ sealed class CallToTool {
 }
 
 /// The call names [tool], its input reads as the tool's input, and the
-/// tool's expression, worked out from that input, is [fetch].
+/// tool's expression, worked out from that input, is [action].
 final class CallRuns extends CallToTool {
-  const CallRuns(this.tool, {required this.fetch});
+  const CallRuns(this.tool, {required this.action});
 
   final OneActionTool tool;
 
   /// What the call proposes, read by the flight director's own reader of
   /// an action, so the loop proposes only what the flight director can
   /// read.
-  final WebFetch fetch;
+  final ActionOfToolCall action;
 }
 
 /// The call can't run, and [result] tells the model why: nothing ran, but
@@ -140,7 +200,7 @@ final class CallCannotRun extends CallToTool {
 /// read by the tool's own [OneActionTool.input] and its proposal worked out by
 /// TEL. A name that was never offered, well formed or not, can't run; nor can a
 /// call whose proposal TEL refuses, or that the flight director's reader
-/// wouldn't read as a fetch. Every step is pure, so a replay comes to the same
+/// wouldn't read as an action this loop runs. Every step is pure, so a replay comes to the same
 /// answer without anything written for it.
 CallToTool toolCalled(ToolCall call, Map<ToolName, OneActionTool> tools) {
   final tool = switch (call.name) {
@@ -165,14 +225,14 @@ CallToTool toolCalled(ToolCall call, Map<ToolName, OneActionTool> tools) {
         '$reason',
       ),
     ),
-    Evaluated(:final value) => _asFetch(tool, value.toJson()),
+    Evaluated(:final value) => _asRunnable(tool, value.toJson()),
   };
 }
 
 /// [proposed], what [tool]'s expression worked out to, read by the flight
-/// director's own reader of an action: a [CallRuns] only when it reads as a
-/// fetch.
-CallToTool _asFetch(OneActionTool tool, Object proposed) {
+/// director's own reader of an action: a [CallRuns] only when it reads as an
+/// action this loop runs.
+CallToTool _asRunnable(OneActionTool tool, Object proposed) {
   final JsonObject json;
   try {
     json = JsonObject.of({'action': tool.action.value, 'input': proposed});
@@ -182,7 +242,11 @@ CallToTool _asFetch(OneActionTool tool, Object proposed) {
     );
   }
   return switch (Action.read(json)) {
-    FetchAction(:final fetch) => CallRuns(tool, fetch: fetch),
+    FetchAction(:final fetch) => CallRuns(tool, action: FetchOfToolCall(fetch)),
+    MakeWebRequestsAction(:final requests) => CallRuns(
+      tool,
+      action: WebRequestsOfToolCall(requests),
+    ),
     NotAnAction(:final why) => CallCannotRun(
       ToolFailed(
         "${tool.name}'s proposal isn't one the flight director reads: $why",
@@ -235,3 +299,53 @@ ToolResult fetchResult(Outcome<WebResponse>? outcome) => switch (outcome) {
 /// nothing was refused, so it is a [ToolFailed]. Every call is answered,
 /// since a provider refuses a request with a call left unanswered.
 const notRun = ToolFailed('it was not run');
+
+/// What the model hears about a tool's web requests that change something,
+/// whose outcome is [outcome], or null when the outcome couldn't be read.
+/// Unlike a fetch, a change that succeeded with no body kept still happened,
+/// so it is a [ToolRan]; a refusal after an earlier request succeeded says
+/// so, since that change stands.
+ToolResult webRequestsResult(Outcome<List<WebResponse>>? outcome) =>
+    switch (outcome) {
+      null => const ToolFailed(
+        "its outcome couldn't be read, so it may have changed something; "
+        "don't retry it",
+      ),
+      NothingRan(:final why) => ToolRefused(why),
+      StoppedPartway(:final why) => ToolFailed(
+        "it stopped partway, so it may have changed something; don't retry "
+        'it: $why',
+      ),
+      Ran(output: [final only]) => _changeHeard(only),
+      Ran(:final output) => _changesHeard(output),
+    };
+
+/// [responses], more than one, each numbered from 1; a [ToolFailed] when
+/// any failed, naming which went through.
+ToolResult _changesHeard(List<WebResponse> responses) {
+  final heard = [for (final r in responses) _changeHeard(r)];
+  final lines = [
+    for (final (i, h) in heard.indexed) 'request ${i + 1}: ${_textOf(h)}',
+  ].join('\n');
+  return heard.every((h) => h is ToolRan) ? ToolRan(lines) : ToolFailed(lines);
+}
+
+String _textOf(ToolResult result) => switch (result) {
+  ToolRan(:final text) || ToolFailed(:final text) => text,
+  ToolRefused(:final why) => why,
+};
+
+/// What the model hears about one change's [response].
+ToolResult _changeHeard(WebResponse response) => switch (response) {
+  UnsuccessfulResponse(:final status, :final refusedBecause) => ToolFailed(
+    'the site answered $status: ${refusedBecause ?? 'no reason given'}',
+  ),
+  RedirectNotFollowedResponse(:final status) => ToolFailed(
+    'the site answered $status, a redirect this tool does not follow; '
+    "the request reached the site, so don't repeat it",
+  ),
+  SuccessfulResponse(body: TextBody(:final text)) => ToolRan(text),
+  SuccessfulResponse(:final status) => ToolRan(
+    'done: the site answered $status',
+  ),
+};

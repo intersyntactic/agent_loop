@@ -97,11 +97,11 @@ PostEnded _posted(String post, [PostArrival arrival = PostArrival.inFull]) =>
 ActionProposed _fetch(String seed, int step, {int call = 0}) => ActionProposed(
   hash: _id(seed),
   place: ProposedForAnIntent.at(step, call, 0),
-  purpose: ProposalPurpose.fetchFromWeb,
+  purpose: ProposalPurpose.toolAction,
 );
 
 /// The fetch proposed as [fetch] ended, and the model hears [result].
-FetchEnded _fetched(ToolResult result, String fetch) => FetchEnded(
+ToolActionEnded _fetched(ToolResult result, String fetch) => ToolActionEnded(
   hash: _id('end of $fetch'),
   proposed: _id(fetch),
   result: result,
@@ -323,7 +323,10 @@ void main() {
             .having((s) => s.place, 'place', ProposedForAnIntent.at(0, 0, 0))
             .having((s) => s.tool, 'tool', same(_listDocuments))
             .having(
-              (s) => s.fetch.path,
+              (s) => switch (s.action) {
+                FetchOfToolCall(:final fetch) => fetch.path,
+                WebRequestsOfToolCall() => null,
+              },
               'fetch path',
               WebPath.parse(listChannelFolder['path']!),
             ),

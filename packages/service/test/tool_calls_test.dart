@@ -16,6 +16,7 @@ import 'package:is_web_request_vocabulary/is_web_request_vocabulary.dart'
         BodyToKeep,
         BytesBody,
         HopRefused,
+        Method,
         NoHop,
         RedirectNotFollowed,
         RedirectNotFollowedResponse,
@@ -62,6 +63,13 @@ final _folderInput = Input.parse(
     }),
   ),
 )!;
+
+/// [result]'s kind and text, which a test can compare.
+(String, String) _heard(ToolResult result) => switch (result) {
+  ToolRan(:final text) => ('ran', text),
+  ToolFailed(:final text) => ('failed', text),
+  ToolRefused(:final why) => ('refused', why),
+};
 
 ToolCall _call(String name, {String input = '{}'}) => ToolCall(
   id: ToolCallId.parse('toolu_1')!,
@@ -166,14 +174,17 @@ void main() {
             byFolder,
           ),
           isA<CallRuns>().having(
-            (c) => switch (c.fetch) {
-              WebFetch(
-                :final origin,
-                :final path,
-                :final account,
-                :final keep,
+            (c) => switch (c.action) {
+              FetchOfToolCall(
+                fetch: WebFetch(
+                  :final origin,
+                  :final path,
+                  :final account,
+                  :final keep,
+                ),
               ) =>
                 (origin, path, account, keep),
+              WebRequestsOfToolCall() => null,
             },
             'fetch',
             (
@@ -283,23 +294,79 @@ void main() {
   // Of an action's inputs, only a web request body can still make
   // Action.toJson throw, so no tool of this loop may propose web requests.
   group('a tool that proposes web requests', () {
-    final posts = givenTool('post_note', action: 'make-web-requests');
+    // A PUT that creates one note, as TEL writes the action's input: a
+    // list of one request.
+    final putsANote = parseDecoded(
+      JsonValue.parse({
+        'listOf': {
+          'items': [
+            {
+              'recordOf': {
+                'entries': {
+                  'origin': 'https://graph.microsoft.com',
+                  'method': 'put',
+                  'path': '/v1.0/drives/b!xyz/items/01F:/note.txt:/content',
+                  'account': 'enspyr-test',
+                  'body': {
+                    'recordOf': {
+                      'entries': {
+                        'text': '{}',
+                        'contentType': 'application/json',
+                      },
+                    },
+                  },
+                  'keep': 'text',
+                },
+              },
+            },
+          ],
+        },
+      }),
+    );
+    final posts = givenTool(
+      'post_note',
+      action: 'make-web-requests',
+      proposes: putsANote,
+    );
 
-    test('is never offered or run', () {
+    test('is offered and run beside the fetch tools', () {
       final fetches = _tool('list_documents');
       expect(runnableTools({fetches.name: fetches, posts.name: posts}).keys, [
         fetches.name,
+        posts.name,
       ]);
     });
 
-    test('cannot run even when called by name', () {
+    test('runs when its proposal reads as requests that change something', () {
       expect(
         toolCalled(_call('post_note'), {posts.name: posts}),
+        isA<CallRuns>().having(
+          (c) => switch (c.action) {
+            WebRequestsOfToolCall(:final requests) => [
+              for (final r in requests.requests) (r.method, r.path),
+            ],
+            FetchOfToolCall() => null,
+          },
+          'requests',
+          [
+            (
+              Method.put,
+              WebPath.parse('/v1.0/drives/b!xyz/items/01F:/note.txt:/content'),
+            ),
+          ],
+        ),
+      );
+    });
+
+    test("can't run when its proposal is a GET, which is a fetch", () {
+      final getsInstead = givenTool('post_note', action: 'make-web-requests');
+      expect(
+        toolCalled(_call('post_note'), {getsInstead.name: getsInstead}),
         isA<CallCannotRun>(),
       );
     });
 
-    test('nor can any action but a fetch that reads as one', () {
+    test('nor can any action but a fetch or web requests', () {
       final reads = givenTool(
         'read_notes',
         action: 'read',
@@ -313,6 +380,58 @@ void main() {
           "read_notes proposes read, which this loop doesn't run",
         ),
       );
+    });
+  });
+
+  group('webRequestsResult', () {
+    final created = SuccessfulResponse(
+      successful(201),
+      body: const TextBody('{"name":"note.txt","size":2}'),
+    );
+    final noBody = SuccessfulResponse(successful(201));
+    final taken = UnsuccessfulResponse(
+      unsuccessful(409),
+      refusedBecause: 'nameAlreadyExists',
+    );
+
+    test("a change that succeeded is heard as the site's kept answer", () {
+      expect(_heard(webRequestsResult(Ran([created]))), (
+        'ran',
+        '{"name":"note.txt","size":2}',
+      ));
+    });
+
+    test('a change that succeeded with nothing kept still happened', () {
+      expect(_heard(webRequestsResult(Ran([noBody]))), (
+        'ran',
+        'done: the site answered 201',
+      ));
+    });
+
+    test("a refused change fails with the site's status and reason", () {
+      expect(_heard(webRequestsResult(Ran([taken]))), (
+        'failed',
+        'the site answered 409: nameAlreadyExists',
+      ));
+    });
+
+    test('of several changes, a refusal names which went through', () {
+      expect(_heard(webRequestsResult(Ran([noBody, taken]))), (
+        'failed',
+        'request 1: done: the site answered 201\n'
+            'request 2: the site answered 409: nameAlreadyExists',
+      ));
+    });
+
+    test("an unreadable outcome says it may have changed something", () {
+      expect(_heard(webRequestsResult(null)).$1, 'failed');
+    });
+
+    test('nothing ran is a refusal', () {
+      expect(_heard(webRequestsResult(const NothingRan('denied'))), (
+        'refused',
+        'denied',
+      ));
     });
   });
 
