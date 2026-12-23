@@ -61,7 +61,7 @@ None of r4's shared vocabularies can take a new case: is_action_vocabulary 0.5.0
 
 ## Work, owners and order
 
-1. A new published vocabulary for the typed document (headings, paragraphs, list items, tables), e.g. is_document_vocabulary (docx-module-65 proposes the name and shape). The write request carries the document, so it can't live in is_docx_module.
+1. **is_document_vocabulary 0.1.0**, a new repo intersyntactic/document_vocabulary, depending only on checked_json (docx-module-65). Document is at least one block: Heading (level 1–6), Paragraph, ItemList (ordered or bulleted, with nesting as a tree up to 9 deep) and Table (equal row widths). Text is a single line. It also exports the JSON Schema that write_docx offers the model. The write request carries the document, so it can't live in is_docx_module.
 2. is_docx_module 0.3.0: the writer takes that document; archive ^4.7.1; caps on total size, entry count and depth (docx-module-65).
 3. is_web_request_vocabulary: **0.13.1** is keepTo only (being built, cleared by task 155); **0.13.2** adds builtAs, after (1) and your go on writing. In both, only a dedicated grant can grant the new field. **Trust boundary.**
 4. The docx reader program, a bin of is_docx_module (docx-module-65), released and tagged, then its units on syd (infra-57).
