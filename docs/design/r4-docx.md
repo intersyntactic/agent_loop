@@ -16,7 +16,7 @@ For Nick. Agreed with share_point_connector, flight_director, flight-rules-04, w
 
 The model calls `read_docx(name, offset, maxChars, cutFrom?)`. It's a data tool from share_point whose one action is a fetch:
 - **what it fetches:** `GET /v1.0/drives/{d}/items/{folder}:/{name}.docx:/content`;
-- **how:** made with `WebFetch.readingWordText`, which fixes `keep=none` and carries `readAs: WordTextWindow(offset, maxChars, readerVersion, cutFrom)`. The grant's `ReadsWordText` rule pins the reader version too.
+- **how:** made with `WebFetch.readingWordText`, which fixes `keep=none` and carries `readAs: WordTextWindow(offset, maxChars, cutFrom)`. **The grant picks the parser, not the proposal:** `ReadsWordText.upTo(mostChars, readerVersion)` pins the reader version, and `mostChars` is 1 to 1,000,000.
 
 1. The web request driver fetches the bytes (at most 16 MiB) and hands them to the **docx reader** over a local socket.
    - **Confinement:** one fresh process per document (socket-activated, `Accept=yes`), with no network, no credentials, 256 MiB of memory and 10 s.
