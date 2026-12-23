@@ -9,6 +9,7 @@ For Nick. Agreed with share_point_connector, flight_director, flight-rules-04, w
   1. A: parse in a per-document reader.
   2. Tools may write, through one narrow new grant.
   3. The version plan.
+- **15:20, through the coordinator:** READ is tested on Enspyr itself (vf2 dropped), so Enspyr gets two rules writes and Hart one later.
 - **Entra (5)** is with infra-57.
 - **Marked "new since your ruling"** below: three changes the coordinator has put to you. The write input is a Markdown string (there's no new document vocabulary); file names reach paths through a path template; and the abort plan is infra's.
 
@@ -74,6 +75,13 @@ No r4 shared vocabulary takes a new case. is_action_vocabulary 0.5.0 is r5's, an
   The format stays v5: 0.32.0 refuses the new fields, so it fails closed.
 - **is_docx_module 0.3.0:** the strict Markdown parser, the writer, the reader's caps, and archive ^4.7.1.
 
+## Status (23 Dec, 15:51)
+
+- is_web_address_vocabulary 0.4.3 is published and verified (tag on 916f92f).
+- is_web_request_vocabulary 0.13.1 is next: https://github.com/intersyntactic/web_request_vocabulary/pull/48 (keepTo, readAs, and template reading).
+- The ENSCAM docx reader and writer apps exist, each limited to the HATest folder. Their secrets are next, from you.
+- agent_loop's write side is done on feat/web-request-tools (83a0681); its read display waits on 0.13.1.
+
 ## The r4.1 window (infra task 483)
 
 **Readers first.** These parse rules versions or makeups and halt rather than skip:
@@ -84,6 +92,7 @@ No driver reads either, and the makeup's wire form doesn't change (tool action i
 
 - **Step 1** deploys every reader and checks each one is live on the old table.
 - **Step 2** writes the new table, as the operator user `is-<agency>-sets-rules`. **Step 2 needs its own go from you.**
+- **Rules writes per agency (your 15:20 ruling):** Enspyr gets two (read is tested on Enspyr itself), Hart one, later. Each write is a step 2, with its own go.
 
 **Abort.** Before step 2, abort is the usual rollback of binaries. After it, abort must go *forward*: the logbook only grows, and a 0.32.0 reader halts on the new-format entry, so you write the old table again as a new version and keep the 0.32.1 readers. r4.0 stops being an abort target once step 2 runs. r3's abort survives, on its own frozen logbook. Both aborts are rehearsed on Enspyr first.
 
