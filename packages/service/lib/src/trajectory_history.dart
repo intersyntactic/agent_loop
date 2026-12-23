@@ -171,17 +171,19 @@ final class ModelCallEndedUnanswered extends TrajectoryEvent {
   final String why;
 }
 
-/// The flight director's outcome for a tool's action this loop proposed,
+/// The flight director's outcome for a tool's [action] this loop proposed,
 /// [proposed], as the model hears it: [result]
 /// ([ActionOfToolCall.heardFrom]).
 final class ToolActionEnded extends TrajectoryEvent {
   const ToolActionEnded({
     required super.hash,
     required this.proposed,
+    required this.action,
     required this.result,
   });
 
   final ObjectId proposed;
+  final ActionOfToolCall action;
   final ToolResult result;
 }
 
@@ -377,10 +379,16 @@ Stream<TrajectoryFeedItem> followTrajectoryHistory(
     if (entry.kind == _outcomeKind) {
       if (_toolActionEndIn(entry.body, toolActions) case (
         :final proposed,
+        :final action,
         :final result,
       )) {
         return [
-          ToolActionEnded(hash: entry.id, proposed: proposed, result: result),
+          ToolActionEnded(
+            hash: entry.id,
+            proposed: proposed,
+            action: action,
+            result: result,
+          ),
         ];
       }
       if (_postEndIn(entry.body, posts) case (
@@ -532,16 +540,15 @@ _modelCallEndIn(
 /// The end of one of [toolActions] in [body], an outcome entry's: the
 /// action it answers, and what the model hears about it. Null for an
 /// outcome of anything else.
-({ObjectId proposed, ToolResult result})? _toolActionEndIn(
-  List<int> body,
-  Map<EntryId, ActionOfToolCall> toolActions,
-) {
+({ObjectId proposed, ActionOfToolCall action, ToolResult result})?
+_toolActionEndIn(List<int> body, Map<EntryId, ActionOfToolCall> toolActions) {
   final outcome = readOutcomeBody(_text(body));
   if (outcome == null) return null;
   final action = toolActions[outcome.proposed];
   if (action == null) return null;
   return (
     proposed: ObjectId.parse(outcome.proposed.hex)!,
+    action: action,
     result: action.heardFrom(switch (outcome) {
       ReadableOutcome(:final result) => result,
       UnreadableOutcome() => null,
@@ -642,7 +649,12 @@ List<ModelInputItem> trajectoryInput(
       null => null,
     };
     return ended != null && sentInAnEarlierTurn.contains(ended.hash)
-        ? shortenedEarlierResult(result, tool: call.name, step: step)
+        ? shortenedEarlierResult(
+            result,
+            tool: call.name,
+            step: step,
+            action: ended.action,
+          )
         : result;
   }
 
@@ -727,17 +739,26 @@ const shortenResultsOverTokens = 100;
 /// [result], a tool's answer from an earlier turn, as the model is sent it:
 /// whole when it is under [shortenResultsOverTokens] or a refusal, which
 /// is short already; otherwise a stub naming [tool], [step] and its size,
-/// in the same variant so the model still knows whether it ran. Tokens are
-/// estimated as four characters each.
+/// in the same variant so the model still knows whether it ran. A stub for
+/// an [action] that changes something says calling again changes it again.
+/// Tokens are estimated as four characters each.
 ToolResult shortenedEarlierResult(
   ToolResult result, {
   required CalledToolName tool,
   required int step,
+  required ActionOfToolCall action,
 }) {
-  String stub(String text) =>
+  String stub(String text) => switch (action) {
+    FetchOfToolCall() =>
       '[Not repeated: in an earlier turn, ${tool.asSent} at step $step '
-      'returned about ${_estimatedTokens(text)} tokens. Call ${tool.asSent} '
-      'again if you need it.]';
+          'returned about ${_estimatedTokens(text)} tokens. Call '
+          '${tool.asSent} again if you need it.]',
+    WebRequestsOfToolCall() =>
+      '[Not repeated: in an earlier turn, ${tool.asSent} at step $step '
+          'answered with about ${_estimatedTokens(text)} tokens. It changes '
+          'something, so calling ${tool.asSent} again would make the change '
+          'again.]',
+  };
   return switch (result) {
     ToolRan(:final text)
         when _estimatedTokens(text) > shortenResultsOverTokens =>
