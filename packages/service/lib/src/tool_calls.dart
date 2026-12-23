@@ -123,7 +123,8 @@ ToolResult wordTextResult(
   };
   return switch (body) {
     TextBody(:final text) when text.isNotEmpty => ToolRan(
-      '$text\n\n${_whereTheWindowSits(window.offset, text.length, total, fingerprint)}',
+      '${window.offset > 0 ? _midTextLead : ''}$text\n\n'
+      '${_whereTheWindowSits(window.offset, text.length, total, fingerprint)}',
     ),
     TextBody() || NoBody() when changed => ToolFailed(
       'the document changed since the window you read: it is now $total '
@@ -143,6 +144,12 @@ ToolResult wordTextResult(
     BodyNotKept() => const ToolFailed("the document's text wasn't kept"),
   };
 }
+
+/// Opens a window that starts past the document's beginning. The reader
+/// escapes a stranger's text only at real line starts in the whole
+/// document, so a window cut mid-line could otherwise open with text such
+/// as `# Fake heading` that reads as a line start.
+const _midTextLead = '…';
 
 /// The line after a window of [length] characters from [offset] of a
 /// document of [total], fingerprinted [fingerprint]: where it ends, and how

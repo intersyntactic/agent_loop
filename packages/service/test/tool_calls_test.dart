@@ -471,10 +471,26 @@ void main() {
         ),
         (
           'ran',
-          '${'y' * 20}\n\n[Characters 80 to 100 of 100: the end of the '
+          '…${'y' * 20}\n\n[Characters 80 to 100 of 100: the end of the '
               'document. Fingerprint $fingerprint.]',
         ),
       );
+    });
+
+    test('a window past the start opens with "…", so a stranger\'s "#" '
+        'there is never read as a line start', () {
+      final (kind, text) = _heard(
+        wordTextResult(window(40), cut, const TextBody('# Fake heading')),
+      );
+      expect(kind, 'ran');
+      expect(text, startsWith('…# Fake heading'));
+    });
+
+    test('a window at the start has no lead', () {
+      final (_, text) = _heard(
+        wordTextResult(window(0), cut, const TextBody('# Real heading')),
+      );
+      expect(text, startsWith('# Real heading'));
     });
 
     test('a changed document fails, telling the model to start again', () {
