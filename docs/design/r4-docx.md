@@ -25,7 +25,7 @@ The model calls `read_docx(name, offset, maxChars, cutFrom?)`. It's a data tool 
    - **What it refuses:** an input over 16 MiB, total expansion over 64 MiB, any one entry over 32 MiB, more than 2,000 entries, an expansion ratio over 100:1 (checked while streaming), XML deeper than 256, any DTD or external entity, and anything taking over 10 s.
 2. **The driver records only the window's text** and a `WordTextCut(sha256, totalChars)`, never the bytes. If the reader refuses or is down, the fetch is recorded as StoppedPartway with no body.
 3. **Fail-safe:** a program that ignores `readAs` keeps nothing at all, because the request asks to keep none. An earlier draft fixed `keep=text`, which would have let an ignoring driver keep any UTF-8 answer whole (an HTML page at the docx path, say), unbounded by maxChars; `/code-review high` on https://github.com/intersyntactic/web_request_vocabulary/pull/48 caught it. A window too large to record is answered as `cutTooLargeToRecord`.
-4. **Paging:** each window reports its sha256. The next call passes it as `cutFrom`, and a changed document is said plainly rather than read at a stale offset.
+4. **Paging:** each window reports its sha256 as a fingerprint, and the model is told to start again from offset 0 if a later read shows a different one. **The `cutFrom` guard, where the driver itself refuses a window from a changed document, is r5:** r4's read_docx can't take an optional `cutFrom`, because tool_definition 0.13.1 references only required or defaulted fields and TEL 0.3.0 has no "if present".
 5. **The redirect:** `:/content` answers 302 to a tempauth link. The rules need a redirect row for the tenant's **exact** SharePoint origin, never a wildcard, and the window is cut from the final body.
 
 **The authorisation:** the flight director's decision on the fetch is the whole authorisation for the parse. The reader can refuse but never widen. A bends the design doc's "drivers never call each other": the reader has no effects, so it isn't a driver.
@@ -82,7 +82,7 @@ No r4 shared vocabulary takes a new case. is_action_vocabulary 0.5.0 is r5's, an
 - is_web_request_vocabulary 0.13.1 is published and verified (tag on 3050aa8): keepTo, readAs and template paths. builtAs, 0.13.2, is next.
 - **infra's ENSCAM probe passed (15:56).** Create-only with `%40` answers 201, then 409 for the same name, with the file unchanged, so the blocking write check is met. The tempauth redirect works with no credential. The reader's first empty answer was a 10–13 minute permission propagation delay, so read_docx stays on `/drives` addressing.
 - The ENSCAM docx reader and writer apps exist, each limited to the HATest folder. Their secrets are next, from you.
-- agent_loop, on feat/web-request-tools from the r4 tag: the write side is done at 83a0681, and the read display at a64c2d6. That covers where a window sits, how to read on, a changed document, an offset past the end, and a window too large to keep. 163 tests pass.
+- agent_loop, on feat/web-request-tools from the r4 tag: the write side is done at 83a0681, and the read display at a64c2d6. That covers where a window sits, how to read on, the fingerprint to compare across reads, an offset past the end, and a window too large to keep. 163 tests pass.
 
 ## The r4.1 window (infra task 483)
 
