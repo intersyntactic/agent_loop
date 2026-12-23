@@ -53,6 +53,14 @@ The model calls `write_docx(name, markdown)`, with both fields plain strings. **
 - **What the model hears:** only name, size and webUrl (which needs a sign-in). A 409 means the name is taken: choose another, don't retry.
 - **Wasted approvals:** the flight director approves the Markdown, and the driver may refuse it at parse time. Nothing goes out, and the model hears why. Checking before sending would put module code in the loop, which is for later.
 
+## A document's own text is escaped, not read as structure
+
+**New since your ruling, for your nod (coordinator task 139).** Without it, a stranger's paragraph that literally says `[comment c1 by …]`, or starts with `# `, reads back exactly like a real marker or heading. The model can't tell the document's words from the reader's structure, and a hostile document could forge structure the model trusts.
+- **The reader escapes.** It puts `\[` before a marker word (`[comment c1 by …`, `[Also in this document: …`), and `\` before a line-start `#`, list marker, `|` or rule. A `\` itself is escaped only where it precedes one of those.
+- **write_docx undoes the same rule**, as CommonMark does: `\#` means a literal `#`. So read and write still speak one dialect, and the round-trip property still holds.
+- **Each tool's description says it in one line:** a backslash before those characters marks them as the document's own text, not structure. The exact line comes from is_docx_module's CHANGELOG.
+- **It ships as** is_docx_module 0.4.0 and is_docx_reader-v0.1.1. The reader's answer, DocxReadAnswer, is unchanged.
+
 ## File names in paths
 
 **New since your ruling.** The tool expression language can't concatenate or encode, so a model-supplied `name` can't reach a path. A new expression case would hit the version trap, since tool_expression 0.4.0 is post-r4.
@@ -74,7 +82,7 @@ No r4 shared vocabulary takes a new case. is_action_vocabulary 0.5.0 is r5's, an
   - `{name}` on PathSegment.
 
   The format stays v5: 0.32.0 refuses the new fields, so it fails closed.
-- **is_docx_module 0.3.0:** the strict Markdown parser, the writer, the reader's caps, and archive ^4.7.1.
+- **is_docx_module 0.3.0, then 0.4.0:** the strict Markdown parser, the writer, the reader's caps and archive ^4.7.1; then escaping of a document's own text (with is_docx_reader-v0.1.1).
 
 ## Status (23 Dec, 16:05)
 
