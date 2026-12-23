@@ -2,7 +2,11 @@
 
 For Nick. Agreed so far with share_point_connector, flight_director, flight-rules-04, web-request-driver, docx-module-65 and infra-57 (23 Dec 2026). Nothing is built. Tested on Enspyr with ENSCAM; Hart once Bedrock works.
 
-## What you decide
+## What you decided
+
+**Ruled 14:50 on 23 Dec (via the coordinator): 1 is A, 2 is yes, 3 is yes. Entra (5) is with infra-57.**
+
+## The decisions as put
 
 1. **Where a stranger's .docx is parsed in r4.** The three options are below. I recommend A. A replaces, for r4, the read design you agreed with docx-module-65 on 16 Dec (its task 106). That design is D below, and it stays the way to go later.
 2. **Tools may write.** A session-agreed rule from 24 Nov (not yours) says no tool may make web requests or write. This lifts it for one new, narrow grant: create a .docx in one folder, never overwrite.
@@ -59,7 +63,7 @@ None of r4's shared vocabularies can take a new case: is_action_vocabulary 0.5.0
 
 - **is_web_request_vocabulary 0.13.1 and 0.13.2** are additive only: new optional fields (`keepTo`, then `builtAs`, and `readAs` if you pick A), named factories and standalone classes, with no new enum value or sealed case. Nothing that pins ^0.13.0 has to move. (0.14.0 is held by draft https://github.com/intersyntactic/web_request_vocabulary/pull/45.)
 - **is_flight_rules 0.33.0** is cut from the v0.32.0 tag, with the new grant kind. Main's held 0.33.0 becomes 0.34.0 and r5's becomes 0.35.0. That needs your go. The rules format stays at v5 plus the new kind (v6 is r5's post shapes); infra and you to confirm.
-- **An r4.1 window on syd.** Old strict readers refuse the new keys, so everything that reads these proposals is redeployed together: agent_loop, flight director, web request driver, the rules tables and the new reader. Still to check: whether the deck chief or docking station parses tool action inputs in a makeup. If either does, it joins the window. For these programs the abort point becomes r4.0; r3's abort stays as it is.
+- **An r4.1 window on syd.** Old strict readers refuse the new keys, so everything that reads them is redeployed together: agent_loop, the flight director and the web request driver (proposals with the new fields); the **deck chief** (it reads every rules version, `RulesTable.fromJson` in packages/service/lib/src/run.dart:336) and the **docking station** (its write-rules-version command parses the table), both because flight_rules 0.32.0 refuses a table with the new grant kind or `savesToFile`; the rules tables; and the new reader. Tool action inputs inside a makeup are opaque expressions to `TrajectoryMakeup.fromJson`, so the new web request fields don't touch the deck chief or the docking station. For these programs the abort point becomes r4.0; r3's abort stays as it is.
 
 ## Work, owners and order
 
