@@ -49,7 +49,7 @@ The model calls `write_docx(name, markdown)`, with both fields plain strings. **
 - **What it refuses, each with a reason the model hears:** setext headings, lazy continuation, code, quotes, HTML, links, images, and bold, italic or code spans.
 - **Parser safety:** the parser is a single linear pass (no recursion, no backtracking) capped at 1 MiB, because its input is model text that a stranger's document could steer.
 - **What the writer proves:** stored zip parts, fixed order, fixed dates and no random ids, so the same input gives the same bytes. A property test checks read(write(parse(md))).text == md. Word is checked by hand once per shape.
-- **The grant:** a new create-only grant kind in flight_rules. It pins the path pattern, PUT only, `@microsoft.graph.conflictBehavior=fail` as mustCarry (without it, Graph replaces the file), the docx body case and the writer account. An ordinary make-web-requests grant would also allow replacing files, DELETE, PATCH and upload sessions.
+- **The grant:** a new create-only grant kind in flight_rules. It pins the path pattern, PUT only, the query option `conflictBehavior=fail` as mustCarry (the row names it decoded, `@microsoft.graph.conflictBehavior`; the path itself always spells `%40`, since 0.4.3 refuses a raw `@`; without the option, Graph replaces the file), the docx body case and the writer account. An ordinary make-web-requests grant would also allow replacing files, DELETE, PATCH and upload sessions.
 - **What the model hears:** only name, size and webUrl (which needs a sign-in). A 409 means the name is taken: choose another, don't retry.
 - **Wasted approvals:** the flight director approves the Markdown, and the driver may refuse it at parse time. Nothing goes out, and the model hears why. Checking before sending would put module code in the loop, which is for later.
 
@@ -59,6 +59,7 @@ The model calls `write_docx(name, markdown)`, with both fields plain strings. **
 - **The fix:** `PathTemplate` and `PathSegment` in **is_web_address_vocabulary 0.4.3**. A request's path may arrive on the wire as `{template, fills}`. web_request's reader resolves it in `fromJson` through `PathTemplate.fill`, encodes each fill as exactly one segment, and refuses the whole request on an empty name, `.`, `..`, `/`, `\`, `:`, a control character, a lone surrogate, or one over the length cap.
 - **What everyone sees:** after reading, only the concrete WebPath exists. **The flight director decides on that resolved path**, never the template, and its decision entry is where the log holds it. The outcome names the decision rather than copying the path.
 - **One rule, one type:** flight_rules' `{name}` hole uses the same `PathSegment`.
+- **Hole names stay strings for r4 (your ruling).** The `name` in `{name}` is written by the tool's author in the template; the model supplies only the value, and that value is the `PathSegment`.
 - **The suffix:** `.docx` sits in the template's literal part, so nothing else can be addressed. The model passes the name without the suffix.
 
 ## Versions
@@ -124,7 +125,7 @@ Two app registrations on ENSCAM, each with `Files.SelectedOperations.Selected` (
 
 ## Checks against ENSCAM before trusting it (share_point task 35)
 
-- `%40microsoft.graph.conflictBehavior=fail` answers 409 and leaves the existing file byte-identical. **If not, write_docx doesn't ship.**
+- **Blocking for writing:** Graph honours `%40microsoft.graph.conflictBehavior=fail`. A second PUT of the same name must answer 409 and leave the existing file byte-identical (sha256 before and after). **If not, write_docx doesn't ship.**
 - `%2F`, `..` and the lookalikes U+2215 and U+FF0F in `{name}` aren't treated as separators.
 - An upload's answer is kept only as name, size and webUrl.
 - Word opens each shape cleanly, checked by hand.
