@@ -499,6 +499,26 @@ void main() {
       expect(text, contains('call again with offset 51'));
     });
 
+    test('a changed document with a start but no text offers no offset to '
+        'read on from', () {
+      final (kind, text) = _heard(
+        wordTextResult(window(40, cutFrom: other), cutAt(40), const NoBody()),
+      );
+      expect(kind, 'failed');
+      expect(text, contains('Start again from offset 0'));
+      expect(text, isNot(contains('call again with offset')));
+    });
+
+    test('a window too large to keep, with a start, offers no offset to read '
+        'on from', () {
+      final (kind, text) = _heard(
+        wordTextResult(window(40), cutAt(40), const BodyTooLargeToRecord()),
+      );
+      expect(kind, 'failed');
+      expect(text, contains('maxChars'));
+      expect(text, isNot(contains('call again with offset')));
+    });
+
     test('a window at the start has no lead', () {
       final (_, text) = _heard(
         wordTextResult(window(0), cut, const TextBody('# Real heading')),
