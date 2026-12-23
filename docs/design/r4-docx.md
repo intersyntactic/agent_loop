@@ -9,7 +9,7 @@ For Nick. Agreed with share_point_connector, flight_director, flight-rules-04, w
   1. A: parse in a per-document reader.
   2. Tools may write, through one narrow new grant.
   3. The version plan.
-- **15:20, through the coordinator:** READ is tested on Enspyr itself (vf2 dropped), so Enspyr gets two rules writes and Hart one later.
+- **15:20, through the coordinator:** READ is tested on Enspyr itself, whose log is disposable; a throwaway rehearsal on vf2, a home LAN box, was dropped. So Enspyr gets two rules writes and Hart one later.
 - **Entra (5)** is with infra-57.
 - **Marked "new since your ruling"** below: three changes the coordinator has put to you. The write input is a Markdown string (there's no new document vocabulary); file names reach paths through a path template; and the abort plan is infra's.
 
