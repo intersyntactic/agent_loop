@@ -445,7 +445,9 @@ void main() {
     final reader = DocxModuleVersion.parse('0.3.0')!;
     final first = Sha256.parse('a' * 64)!;
     final other = Sha256.parse('b' * 64)!;
-    final cut = WordTextCut.of(sha256: first, totalChars: 100)!;
+    WordTextCut cutAt(int start) =>
+        WordTextCut.of(sha256: first, totalChars: 100, start: start)!;
+    final cut = cutAt(0);
     WordTextWindow window(int offset, {Sha256? cutFrom}) => WordTextWindow.of(
       offset: offset,
       maxChars: 40,
@@ -480,10 +482,21 @@ void main() {
     test('a window past the start opens with "…", so a stranger\'s "#" '
         'there is never read as a line start', () {
       final (kind, text) = _heard(
-        wordTextResult(window(40), cut, const TextBody('# Fake heading')),
+        wordTextResult(window(40), cutAt(40), const TextBody('# Fake heading')),
       );
       expect(kind, 'ran');
       expect(text, startsWith('…# Fake heading'));
+    });
+
+    test('where a window sits comes from the answer\'s start, not the '
+        'offset asked for', () {
+      final (kind, text) = _heard(
+        wordTextResult(window(40), cutAt(41), TextBody('z' * 10)),
+      );
+      expect(kind, 'ran');
+      expect(text, startsWith('…'));
+      expect(text, contains('[Characters 41 to 51 of 100'));
+      expect(text, contains('call again with offset 51'));
     });
 
     test('a window at the start has no lead', () {

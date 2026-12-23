@@ -122,9 +122,12 @@ ToolResult wordTextResult(
     null => false,
   };
   return switch (body) {
+    // The reader may start a window one character after the offset asked
+    // for, so it never splits an escape: where the window sits comes from
+    // the answer's own start, never the request's offset.
     TextBody(:final text) when text.isNotEmpty => ToolRan(
-      '${window.offset > 0 ? _midTextLead : ''}$text\n\n'
-      '${_whereTheWindowSits(window.offset, text.length, total, fingerprint)}',
+      '${cut.start > 0 ? _midTextLead : ''}$text\n\n'
+      '${_whereTheWindowSits(cut.start, text.length, total, fingerprint)}',
     ),
     TextBody() || NoBody() when changed => ToolFailed(
       'the document changed since the window you read: it is now $total '
@@ -145,7 +148,7 @@ ToolResult wordTextResult(
   };
 }
 
-/// Opens a window that starts past the document's beginning. The reader
+/// Opens a window whose answer starts past the document's beginning. The reader
 /// escapes a stranger's text only at real line starts in the whole
 /// document, so a window cut mid-line could otherwise open with text such
 /// as `# Fake heading` that reads as a line start.
