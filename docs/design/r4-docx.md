@@ -28,6 +28,8 @@ The model calls `read_docx(name, offset, maxChars)`. It's a tool sent as data by
 
 **Fail-safe pairing.** `WebFetch.readingWordText(...)` always sets `keep=text`, so a program that ignores the new `readAs` field keeps nothing: the zip isn't valid UTF-8 and is refused. The bytes are never kept by mistake.
 
+**If D: the saved file is outside every file grant.** The store is per trajectory and readable only by that trajectory's docx programs, by sha256, and it lies under no root the file driver's ordinary read grants cover. Otherwise downloads become a way in that the file rules never see. The effective save cap is the smaller of the row's cap and the driver's 16 MiB; past it nothing is written.
+
 **Paging.** Each window records the sha256 of the bytes it was cut from. The next call carries that sha256, and if the file changed, the read says so rather than returning text from a different document at a stale offset.
 
 **Fetching.** The fetch is `:/content`, which answers 302 with a tempauth link on the tenant's `*.sharepoint.com`. The rules need a redirect row for that one origin, and the window is cut from the final body.
@@ -65,7 +67,7 @@ None of r4's shared vocabularies can take a new case: is_action_vocabulary 0.5.0
 2. is_docx_module 0.3.0: the writer takes that document; archive ^4.7.1; caps on total size, entry count and depth (docx-module-65).
 3. is_web_request_vocabulary: **0.13.1** is keepTo only (being built, cleared by task 155); **0.13.2** adds builtAs, after (1) and your go on writing. In both, only a dedicated grant can grant the new field. **Trust boundary.**
 4. The docx reader program, a bin of is_docx_module (docx-module-65), released and tagged, then its units on syd (infra-57).
-5. is_flight_rules 0.33.0 (flight-rules-04): the new create-only write grant, and **an explicit per-row opt-in for saving to file**: a fetch grant row carries `savesToFile` (with a size cap), and the flight director calls `GrantedRequest.savingToFile` only under a row that has it. Without the opt-in, every ordinary fetch row would become a download-to-disk row the day saving ships. It's a field on flight_rules' own grant type, not a new case in web_request's ResponseBodyRule, which would hit the version trap. **Trust boundary.**
+5. is_flight_rules 0.33.0 (flight-rules-04): the new create-only write grant, and **an explicit per-row opt-in for saving to file**: a fetch grant row holds `SavesBodyToFile? savesToFile` (the vocabulary's type, `upTo(mostBytes)`, at most 16 MiB). Null means the row never saves, and the flight director can call `GrantedRequest.savingToFile` only with a row's rule. **Never on any-address fetch rows** in r4: a row that could download any URL to disk would be a staging area for whatever the model is talked into fetching (your ruling to widen it later). The format stays v5: a 0.32.0 reader refuses the new fields, so it fails closed. **Trust boundary.**
 6. The web request driver: reader client, builder and outcome fields (web-request-driver). **Trust boundary.**
 7. The flight director: deciding the new grant kind (flight_director). **Trust boundary.**
 8. is_share_point_reading 0.7.0: list_folder, read_docx and write_docx as data tools and their grants. It drops tool_call_handler and docx_module (share_point_connector).
