@@ -14,6 +14,12 @@ import 'package:is_web_request_vocabulary/is_web_request_vocabulary.dart'
         WebFetch,
         BodyNotJson,
         BodyToKeep,
+        BodyTooLargeToRecord,
+        DocxModuleVersion,
+        NoBody,
+        Sha256,
+        WordTextCut,
+        WordTextWindow,
         BytesBody,
         HopRefused,
         Method,
@@ -432,6 +438,66 @@ void main() {
         'refused',
         'denied',
       ));
+    });
+  });
+
+  group('wordTextResult', () {
+    final reader = DocxModuleVersion.parse('0.3.0')!;
+    final first = Sha256.parse('a' * 64)!;
+    final other = Sha256.parse('b' * 64)!;
+    final cut = WordTextCut.of(sha256: first, totalChars: 100)!;
+    WordTextWindow window(int offset, {Sha256? cutFrom}) => WordTextWindow.of(
+      offset: offset,
+      maxChars: 40,
+      readerVersion: reader,
+      cutFrom: cutFrom,
+    )!;
+    final fingerprint = 'a' * 64;
+
+    test('a window short of the end says how to read on', () {
+      expect(_heard(wordTextResult(window(0), cut, TextBody('x' * 40))), (
+        'ran',
+        '${'x' * 40}\n\n[Characters 0 to 40 of 100. To read on, call again '
+            'with offset 40 and cutFrom $fingerprint.]',
+      ));
+    });
+
+    test('the last window says it is the end', () {
+      expect(
+        _heard(
+          wordTextResult(window(80, cutFrom: first), cut, TextBody('y' * 20)),
+        ),
+        (
+          'ran',
+          '${'y' * 20}\n\n[Characters 80 to 100 of 100: the end of the '
+              'document. Fingerprint $fingerprint.]',
+        ),
+      );
+    });
+
+    test('a changed document fails, telling the model to start again', () {
+      final (kind, text) = _heard(
+        wordTextResult(window(40, cutFrom: other), cut, const NoBody()),
+      );
+      expect(kind, 'failed');
+      expect(text, startsWith('the document changed since the window'));
+      expect(text, contains('cutFrom'));
+    });
+
+    test('an offset past the end has nothing, and says how long it is', () {
+      expect(_heard(wordTextResult(window(120), cut, const NoBody())), (
+        'ran',
+        '[Nothing from offset 120: the document has 100 characters, '
+            'fingerprint $fingerprint.]',
+      ));
+    });
+
+    test('a window too large to keep asks for fewer characters', () {
+      final (kind, text) = _heard(
+        wordTextResult(window(0), cut, const BodyTooLargeToRecord()),
+      );
+      expect(kind, 'failed');
+      expect(text, contains('maxChars'));
     });
   });
 

@@ -44,7 +44,7 @@ import 'package:is_tool_definition_vocabulary/is_tool_definition_vocabulary.dart
 import 'package:is_tool_expression_language/is_tool_expression_language.dart'
     show Evaluated, Refused, evaluate;
 import 'package:is_web_request_vocabulary/is_web_request_vocabulary.dart'
-    show ChangingRequests, WebFetch;
+    show ChangingRequests, ResponseBody, WebFetch, WordTextCut, WordTextWindow;
 
 /// The tools among [given] this loop runs, keyed by name: those whose one
 /// action is a fetch or web requests that change something, the actions
@@ -93,8 +93,71 @@ final class FetchOfToolCall extends ActionOfToolCall {
   FetchAction get action => FetchAction(fetch);
 
   @override
-  ToolResult heardFrom(JsonValue? result) =>
-      fetchResult(result == null ? null : _decoded(action, result));
+  ToolResult heardFrom(JsonValue? result) {
+    final outcome = result == null ? null : _decoded(action, result);
+    return switch ((fetch.readAs, outcome)) {
+      (
+        final window?,
+        Ran(output: SuccessfulResponse(wordTextCut: final cut?, :final body)),
+      ) =>
+        wordTextResult(window, cut, body),
+      _ => fetchResult(outcome),
+    };
+  }
+}
+
+/// What the model hears about a window of a Word document's text: the
+/// [body] cut from the document [cut] describes, for [window], with where
+/// it sits and how to read on; or why there is none.
+ToolResult wordTextResult(
+  WordTextWindow window,
+  WordTextCut cut,
+  ResponseBody body,
+) {
+  final total = cut.totalChars;
+  final fingerprint = cut.sha256.hex;
+  final changed = switch (window.cutFrom) {
+    final asked? => asked != cut.sha256,
+    null => false,
+  };
+  return switch (body) {
+    TextBody(:final text) when text.isNotEmpty => ToolRan(
+      '$text\n\n${_whereTheWindowSits(window.offset, text.length, total, fingerprint)}',
+    ),
+    TextBody() || NoBody() when changed => ToolFailed(
+      'the document changed since the window you read: it is now $total '
+      'characters, fingerprint $fingerprint. Read it again from offset 0 '
+      'with that cutFrom, since earlier offsets may point at different text',
+    ),
+    TextBody() || NoBody() => ToolRan(
+      '[Nothing from offset ${window.offset}: the document has $total '
+      'characters, fingerprint $fingerprint.]',
+    ),
+    BodyTooLargeToRecord() => ToolFailed(
+      'the window was too large to keep; ask for fewer characters with '
+      'maxChars. The document has $total characters, fingerprint '
+      '$fingerprint',
+    ),
+    BytesBody() ||
+    BodyNotKept() => const ToolFailed("the document's text wasn't kept"),
+  };
+}
+
+/// The line after a window of [length] characters from [offset] of a
+/// document of [total], fingerprinted [fingerprint]: where it ends, and how
+/// to read on when it doesn't reach the end.
+String _whereTheWindowSits(
+  int offset,
+  int length,
+  int total,
+  String fingerprint,
+) {
+  final end = offset + length;
+  return end >= total
+      ? '[Characters $offset to $end of $total: the end of the document. '
+            'Fingerprint $fingerprint.]'
+      : '[Characters $offset to $end of $total. To read on, call again with '
+            'offset $end and cutFrom $fingerprint.]';
 }
 
 /// A tool call's web requests that change something, such as saving a file.
