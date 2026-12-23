@@ -16,14 +16,14 @@ For Nick. Agreed with share_point_connector, flight_director, flight-rules-04, w
 
 The model calls `read_docx(name, offset, maxChars, cutFrom?)`. It's a data tool from share_point whose one action is a fetch:
 - **what it fetches:** `GET /v1.0/drives/{d}/items/{folder}:/{name}.docx:/content`;
-- **how:** made with `WebFetch.readingWordText`, which fixes `keep=text` and carries `readAs: WordTextWindow(offset, maxChars, readerVersion, cutFrom)`.
+- **how:** made with `WebFetch.readingWordText`, which fixes `keep=none` and carries `readAs: WordTextWindow(offset, maxChars, readerVersion, cutFrom)`. The grant's `ReadsWordText` rule pins the reader version too.
 
 1. The web request driver fetches the bytes (at most 16 MiB) and hands them to the **docx reader** over a local socket.
    - **Confinement:** one fresh process per document (socket-activated, `Accept=yes`), with no network, no credentials, 256 MiB of memory and 10 s.
    - **Who may connect:** only the driver's group; the reader also checks the caller's uid.
    - **What it refuses:** an input over 16 MiB, total expansion over 64 MiB, any one entry over 32 MiB, more than 2,000 entries, an expansion ratio over 100:1 (checked while streaming), XML deeper than 256, any DTD or external entity, and anything taking over 10 s.
 2. **The driver records only the window's text** and a `WordTextCut(sha256, totalChars)`, never the bytes. If the reader refuses or is down, the fetch is recorded as StoppedPartway with no body.
-3. **Fail-safe:** a program that ignores `readAs` keeps nothing, because a zip isn't valid UTF-8 text. The bytes can never be kept by mistake.
+3. **Fail-safe:** a program that ignores `readAs` keeps nothing at all, because the request asks to keep none. An earlier draft fixed `keep=text`, which would have let an ignoring driver keep any UTF-8 answer whole (an HTML page at the docx path, say), unbounded by maxChars; `/code-review high` on https://github.com/intersyntactic/web_request_vocabulary/pull/48 caught it. A window too large to record is answered as `cutTooLargeToRecord`.
 4. **Paging:** each window reports its sha256. The next call passes it as `cutFrom`, and a changed document is said plainly rather than read at a stale offset.
 5. **The redirect:** `:/content` answers 302 to a tempauth link. The rules need a redirect row for the tenant's **exact** SharePoint origin, never a wildcard, and the window is cut from the final body.
 
