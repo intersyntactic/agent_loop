@@ -221,10 +221,10 @@ packages:
     dependency: transitive
     description:
       name: is_flight_rules
-      sha256: d9619d4d94aae4bb26e4dbf1c91b3384927fed8dca84b1d1cab4e760a3eee958
+      sha256: "9db6311e805f33c306cc9983b3a4c12f46517a845c5bd9c1661a3a8ac8a16834"
       url: "https://pub.dev"
     source: hosted
-    version: "0.32.1"
+    version: "0.32.2"
   is_logbook:
     dependency: transitive
     description:
@@ -357,18 +357,18 @@ packages:
     dependency: transitive
     description:
       name: is_web_address_vocabulary
-      sha256: "15cc573bdc296871eaa12c213c178a8fb3f06d890e5543fec55319883ba67a35"
+      sha256: db3397ed040106e9ad55706ec416778924fc2315a233d5f0fa5966f37d17ad25
       url: "https://pub.dev"
     source: hosted
-    version: "0.4.4"
+    version: "0.4.5"
   is_web_request_vocabulary:
     dependency: transitive
     description:
       name: is_web_request_vocabulary
-      sha256: d5466bd88f8098031545c6764950e418d97b23d86f3507fcbb64267dcc22216b
+      sha256: "5716ef4ad21f3d5d770ab79147839d3110585bf04bc8b4797453b434baa6c9ae"
       url: "https://pub.dev"
     source: hosted
-    version: "0.13.1"
+    version: "0.13.2"
   lints:
     dependency: transitive
     description:
