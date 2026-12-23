@@ -469,7 +469,11 @@ void main() {
     test('the last window says it is the end', () {
       expect(
         _heard(
-          wordTextResult(window(80, cutFrom: first), cut, TextBody('y' * 20)),
+          wordTextResult(
+            window(80, cutFrom: first),
+            cutAt(80),
+            TextBody('y' * 20),
+          ),
         ),
         (
           'ran',
