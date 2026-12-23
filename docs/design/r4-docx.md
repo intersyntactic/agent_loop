@@ -56,10 +56,10 @@ The model calls `write_docx(name, markdown)`, with both fields plain strings. **
 ## A document's own text is escaped, not read as structure
 
 **New since your ruling, for your nod (coordinator task 139).** Without it, a stranger's paragraph that literally says `[comment c1 by …]`, or starts with `# `, reads back exactly like a real marker or heading. The model can't tell the document's words from the reader's structure, and a hostile document could forge structure the model trusts.
-- **The reader escapes.** It puts `\[` before a marker word (`[comment c1 by …`, `[Also in this document: …`), and `\` before a line-start `#`, list marker, `|` or rule. A `\` itself is escaped only where it precedes one of those.
-- **write_docx undoes the same rule**, as CommonMark does: `\#` means a literal `#`. So read and write still speak one dialect, and the round-trip property still holds.
-- **Each tool's description says it in one line:** a backslash before those characters marks them as the document's own text, not structure. The exact line comes from is_docx_module's CHANGELOG.
-- **It ships as** is_docx_module 0.4.0 and is_docx_reader-v0.1.1. The reader's answer, DocxReadAnswer, is unchanged.
+- **The rule, as one sentence in code.** `backslashEscapingSentence`, exported by is_docx_module: "A backslash before an ASCII punctuation character, as in \\# or \\[comment, marks that character as the document's own text rather than Markdown or one of the reader's markers, so \\\\ is one backslash; any other backslash is just a backslash." The reader escapes exactly what it names. A test proves that a decoder written from the sentence alone reads 300 hostile generated texts back to the original.
+- **write_docx undoes the same rule**, as CommonMark does: `\\#` means a literal `#`. So read and write still speak one dialect. `**`, `__`, a backtick and `[x](y)` are refused as formatting even when escaped.
+- **Both tool descriptions carry the sentence**, and a test in share_point (is_docx_module as a dev_dependency only) fails if either stops containing the constant. So the descriptions and the reader can't drift.
+- **It ships as** is_docx_module 0.4.0 (https://github.com/intersyntactic/docx_module/pull/49) and is_docx_reader-v0.1.1. The reader's answer, DocxReadAnswer, is unchanged.
 
 ## File names in paths
 
