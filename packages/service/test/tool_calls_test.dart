@@ -15,11 +15,11 @@ import 'package:is_web_request_vocabulary/is_web_request_vocabulary.dart'
         BodyNotJson,
         BodyToKeep,
         BodyTooLargeToRecord,
-        DocxModuleVersion,
+        ProgramRelease,
         NoBody,
         Sha256,
-        WordTextCut,
-        WordTextWindow,
+        TextCut,
+        TextWindow,
         BytesBody,
         HopRefused,
         Method,
@@ -441,23 +441,26 @@ void main() {
     });
   });
 
-  group('wordTextResult', () {
-    final reader = DocxModuleVersion.parse('0.3.0')!;
+  group('textResult', () {
+    final reader = ProgramRelease.parse(
+      name: 'is_docx_module.docx_to_markdown',
+      version: '0.3.0',
+    )!;
     final first = Sha256.parse('a' * 64)!;
     final other = Sha256.parse('b' * 64)!;
-    WordTextCut cutAt(int start) =>
-        WordTextCut.of(sha256: first, totalChars: 100, start: start)!;
+    TextCut cutAt(int start) =>
+        TextCut.of(sha256: first, totalChars: 100, start: start)!;
     final cut = cutAt(0);
-    WordTextWindow window(int offset, {Sha256? cutFrom}) => WordTextWindow.of(
+    TextWindow window(int offset, {Sha256? cutFrom}) => TextWindow.of(
       offset: offset,
       maxChars: 40,
-      readerVersion: reader,
+      reader: reader,
       cutFrom: cutFrom,
     )!;
     final fingerprint = 'a' * 64;
 
     test('a window short of the end says how to read on', () {
-      expect(_heard(wordTextResult(window(0), cut, TextBody('x' * 40))), (
+      expect(_heard(textResult(window(0), cut, TextBody('x' * 40))), (
         'ran',
         '${'x' * 40}\n\n[Characters 0 to 40 of 100, fingerprint '
             '$fingerprint. To read on, call again with offset 40. If a later '
@@ -469,11 +472,7 @@ void main() {
     test('the last window says it is the end', () {
       expect(
         _heard(
-          wordTextResult(
-            window(80, cutFrom: first),
-            cutAt(80),
-            TextBody('y' * 20),
-          ),
+          textResult(window(80, cutFrom: first), cutAt(80), TextBody('y' * 20)),
         ),
         (
           'ran',
@@ -486,7 +485,7 @@ void main() {
     test('a window past the start opens with "…", so a stranger\'s "#" '
         'there is never read as a line start', () {
       final (kind, text) = _heard(
-        wordTextResult(window(40), cutAt(40), const TextBody('# Fake heading')),
+        textResult(window(40), cutAt(40), const TextBody('# Fake heading')),
       );
       expect(kind, 'ran');
       expect(text, startsWith('…# Fake heading'));
@@ -495,7 +494,7 @@ void main() {
     test('where a window sits comes from the answer\'s start, not the '
         'offset asked for', () {
       final (kind, text) = _heard(
-        wordTextResult(window(40), cutAt(41), TextBody('z' * 10)),
+        textResult(window(40), cutAt(41), TextBody('z' * 10)),
       );
       expect(kind, 'ran');
       expect(text, startsWith('…'));
@@ -506,7 +505,7 @@ void main() {
     test('a changed document with a start but no text offers no offset to '
         'read on from', () {
       final (kind, text) = _heard(
-        wordTextResult(window(40, cutFrom: other), cutAt(40), const NoBody()),
+        textResult(window(40, cutFrom: other), cutAt(40), const NoBody()),
       );
       expect(kind, 'failed');
       expect(text, contains('Start again from offset 0'));
@@ -516,7 +515,7 @@ void main() {
     test('a window too large to keep, with a start, offers no offset to read '
         'on from', () {
       final (kind, text) = _heard(
-        wordTextResult(window(40), cutAt(40), const BodyTooLargeToRecord()),
+        textResult(window(40), cutAt(40), const BodyTooLargeToRecord()),
       );
       expect(kind, 'failed');
       expect(text, contains('maxChars'));
@@ -525,14 +524,14 @@ void main() {
 
     test('a window at the start has no lead', () {
       final (_, text) = _heard(
-        wordTextResult(window(0), cut, const TextBody('# Real heading')),
+        textResult(window(0), cut, const TextBody('# Real heading')),
       );
       expect(text, startsWith('# Real heading'));
     });
 
     test('a changed document fails, telling the model to start again', () {
       final (kind, text) = _heard(
-        wordTextResult(window(40, cutFrom: other), cut, const NoBody()),
+        textResult(window(40, cutFrom: other), cut, const NoBody()),
       );
       expect(kind, 'failed');
       expect(text, startsWith('the document changed since the window'));
@@ -540,7 +539,7 @@ void main() {
     });
 
     test('an offset past the end has nothing, and says how long it is', () {
-      expect(_heard(wordTextResult(window(120), cut, const NoBody())), (
+      expect(_heard(textResult(window(120), cut, const NoBody())), (
         'ran',
         '[Nothing from offset 120: the document has 100 characters, '
             'fingerprint $fingerprint.]',
@@ -549,7 +548,7 @@ void main() {
 
     test('a window too large to keep asks for fewer characters', () {
       final (kind, text) = _heard(
-        wordTextResult(window(0), cut, const BodyTooLargeToRecord()),
+        textResult(window(0), cut, const BodyTooLargeToRecord()),
       );
       expect(kind, 'failed');
       expect(text, contains('maxChars'));

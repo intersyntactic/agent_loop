@@ -44,7 +44,7 @@ import 'package:is_tool_definition_vocabulary/is_tool_definition_vocabulary.dart
 import 'package:is_tool_expression_language/is_tool_expression_language.dart'
     show Evaluated, Refused, evaluate;
 import 'package:is_web_request_vocabulary/is_web_request_vocabulary.dart'
-    show ChangingRequests, ResponseBody, WebFetch, WordTextCut, WordTextWindow;
+    show ChangingRequests, ResponseBody, WebFetch, TextCut, TextWindow;
 
 /// The tools among [given] this loop runs, keyed by name: those whose one
 /// action is a fetch or web requests that change something, the actions
@@ -98,23 +98,19 @@ final class FetchOfToolCall extends ActionOfToolCall {
     return switch ((fetch.readAs, outcome)) {
       (
         final window?,
-        Ran(output: SuccessfulResponse(wordTextCut: final cut?, :final body)),
+        Ran(output: SuccessfulResponse(textCut: final cut?, :final body)),
       ) =>
-        wordTextResult(window, cut, body),
+        textResult(window, cut, body),
       _ => fetchResult(outcome),
     };
   }
 }
 
-/// What the model hears about a window of a Word document's text: the
+/// What the model hears about a window of a fetched document's text: the
 /// [body] cut from the document [cut] describes, for [window], with where
 /// it sits and how to read on, with the fingerprint the model compares
 /// across reads to see the document changed; or why there is none.
-ToolResult wordTextResult(
-  WordTextWindow window,
-  WordTextCut cut,
-  ResponseBody body,
-) {
+ToolResult textResult(TextWindow window, TextCut cut, ResponseBody body) {
   final total = cut.totalChars;
   final fingerprint = cut.sha256.hex;
   final changed = switch (window.cutFrom) {
