@@ -108,7 +108,8 @@ final class FetchOfToolCall extends ActionOfToolCall {
 
 /// What the model hears about a window of a Word document's text: the
 /// [body] cut from the document [cut] describes, for [window], with where
-/// it sits and how to read on; or why there is none.
+/// it sits and how to read on, with the fingerprint the model compares
+/// across reads to see the document changed; or why there is none.
 ToolResult wordTextResult(
   WordTextWindow window,
   WordTextCut cut,
@@ -126,8 +127,8 @@ ToolResult wordTextResult(
     ),
     TextBody() || NoBody() when changed => ToolFailed(
       'the document changed since the window you read: it is now $total '
-      'characters, fingerprint $fingerprint. Read it again from offset 0 '
-      'with that cutFrom, since earlier offsets may point at different text',
+      'characters, fingerprint $fingerprint. Start again from offset 0, '
+      'since earlier offsets may point at different text',
     ),
     TextBody() || NoBody() => ToolRan(
       '[Nothing from offset ${window.offset}: the document has $total '
@@ -156,8 +157,10 @@ String _whereTheWindowSits(
   return end >= total
       ? '[Characters $offset to $end of $total: the end of the document. '
             'Fingerprint $fingerprint.]'
-      : '[Characters $offset to $end of $total. To read on, call again with '
-            'offset $end and cutFrom $fingerprint.]';
+      : '[Characters $offset to $end of $total, fingerprint $fingerprint. '
+            'To read on, call again with offset $end. If a later read shows '
+            'a different fingerprint, the document changed: start again from '
+            'offset 0.]';
 }
 
 /// A tool call's web requests that change something, such as saving a file.

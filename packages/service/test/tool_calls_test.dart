@@ -457,8 +457,10 @@ void main() {
     test('a window short of the end says how to read on', () {
       expect(_heard(wordTextResult(window(0), cut, TextBody('x' * 40))), (
         'ran',
-        '${'x' * 40}\n\n[Characters 0 to 40 of 100. To read on, call again '
-            'with offset 40 and cutFrom $fingerprint.]',
+        '${'x' * 40}\n\n[Characters 0 to 40 of 100, fingerprint '
+            '$fingerprint. To read on, call again with offset 40. If a later '
+            'read shows a different fingerprint, the document changed: start '
+            'again from offset 0.]',
       ));
     });
 
@@ -481,7 +483,7 @@ void main() {
       );
       expect(kind, 'failed');
       expect(text, startsWith('the document changed since the window'));
-      expect(text, contains('cutFrom'));
+      expect(text, contains('Start again from offset 0'));
     });
 
     test('an offset past the end has nothing, and says how long it is', () {
