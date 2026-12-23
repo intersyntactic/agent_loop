@@ -76,12 +76,13 @@ No r4 shared vocabulary takes a new case. is_action_vocabulary 0.5.0 is r5's, an
   The format stays v5: 0.32.0 refuses the new fields, so it fails closed.
 - **is_docx_module 0.3.0:** the strict Markdown parser, the writer, the reader's caps, and archive ^4.7.1.
 
-## Status (23 Dec, 15:51)
+## Status (23 Dec, 16:05)
 
 - is_web_address_vocabulary 0.4.3 is published and verified (tag on 916f92f).
-- is_web_request_vocabulary 0.13.1 is next: https://github.com/intersyntactic/web_request_vocabulary/pull/48 (keepTo, readAs, and template reading).
+- is_web_request_vocabulary 0.13.1 is published and verified (tag on 3050aa8): keepTo, readAs and template paths. builtAs, 0.13.2, is next.
+- **infra's ENSCAM probe passed (15:56).** Create-only with `%40` answers 201, then 409 for the same name, with the file unchanged, so the blocking write check is met. The tempauth redirect works with no credential. The reader's first empty answer was a 10–13 minute permission propagation delay, so read_docx stays on `/drives` addressing.
 - The ENSCAM docx reader and writer apps exist, each limited to the HATest folder. Their secrets are next, from you.
-- agent_loop's write side is done on feat/web-request-tools (83a0681); its read display waits on 0.13.1.
+- agent_loop, on feat/web-request-tools from the r4 tag: the write side is done at 83a0681, and the read display at a64c2d6. That covers where a window sits, how to read on, a changed document, an offset past the end, and a window too large to keep. 163 tests pass.
 
 ## The r4.1 window (infra task 483)
 
