@@ -33,7 +33,14 @@ import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart'
     show WhetherSaidByAPerson;
 import 'package:is_node_vocabulary/is_node_vocabulary.dart' show ActorId;
 import 'package:is_web_address_vocabulary/is_web_address_vocabulary.dart'
-    show WebPath;
+    show Origin, WebPath;
+import 'package:is_web_request_vocabulary/is_web_request_vocabulary.dart'
+    show
+        BodyToKeep,
+        ChangingMethod,
+        ChangingRequests,
+        ProposedRequest,
+        WebFetch;
 import 'package:test/test.dart';
 
 import 'given_tool.dart';
@@ -100,10 +107,28 @@ ActionProposed _fetch(String seed, int step, {int call = 0}) => ActionProposed(
   purpose: ProposalPurpose.toolAction,
 );
 
-/// The fetch proposed as [fetch] ended, and the model hears [result].
-ToolActionEnded _fetched(ToolResult result, String fetch) => ToolActionEnded(
+final _graph = Origin.parse('https://graph.microsoft.com')!;
+
+/// A fetch a tool proposes.
+final _aFetch = FetchOfToolCall(WebFetch(_graph, keep: BodyToKeep.text));
+
+/// Web requests a tool proposes that change something.
+final _aChange = WebRequestsOfToolCall(
+  ChangingRequests.of([
+    ProposedRequest.change(_graph, method: ChangingMethod.put),
+  ])!,
+);
+
+/// The tool action proposed as [fetch] ended, and the model hears [result].
+/// It is [_aFetch] unless [action] says otherwise.
+ToolActionEnded _fetched(
+  ToolResult result,
+  String fetch, {
+  ActionOfToolCall? action,
+}) => ToolActionEnded(
   hash: _id('end of $fetch'),
   proposed: _id(fetch),
+  action: action ?? _aFetch,
   result: result,
 );
 
@@ -623,12 +648,15 @@ void main() {
         'returned about 300 tokens. Call list_documents again if you need '
         'it.]';
 
-    List<TrajectoryEvent> earlierTurn(ToolResult result) => [
+    List<TrajectoryEvent> earlierTurn(
+      ToolResult result, {
+      ActionOfToolCall? action,
+    }) => [
       _user('u1'),
       _proposed('p0', 0),
       _agent('a0', 'p0', calls: _callsListDocuments),
       _fetch('f0', 0),
-      _fetched(result, 'f0'),
+      _fetched(result, 'f0', action: action),
       _proposed('p1', 1),
       _agent('a1', 'p1'),
     ];
@@ -665,6 +693,21 @@ void main() {
       ], tools: _tools);
 
       expect(_show(input[2]), 'answer:toolu_1 failed $stub');
+    });
+
+    test('a long result of a change goes as a stub that says calling again '
+        'makes the change again', () {
+      final input = trajectoryInput([
+        ...earlierTurn(ToolRan(longText), action: _aChange),
+        _user('u2'),
+      ], tools: _tools);
+
+      expect(
+        _show(input[2]),
+        'answer:toolu_1 ran [Not repeated: in an earlier turn, list_documents '
+        'at step 0 answered with about 300 tokens. It changes something, so '
+        'calling list_documents again would make the change again.]',
+      );
     });
 
     test('a result under the floor goes whole', () {
