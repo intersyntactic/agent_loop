@@ -65,7 +65,7 @@ None of r4's shared vocabularies can take a new case: is_action_vocabulary 0.5.0
 2. is_docx_module 0.3.0: the writer takes that document; archive ^4.7.1; caps on total size, entry count and depth (docx-module-65).
 3. is_web_request_vocabulary: **0.13.1** is keepTo only (being built, cleared by task 155); **0.13.2** adds builtAs, after (1) and your go on writing. In both, only a dedicated grant can grant the new field. **Trust boundary.**
 4. The docx reader program, a bin of is_docx_module (docx-module-65), released and tagged, then its units on syd (infra-57).
-5. is_flight_rules 0.33.0 (flight-rules-04). **Trust boundary.**
+5. is_flight_rules 0.33.0 (flight-rules-04): the new create-only write grant, and **an explicit per-row opt-in for saving to file**: a fetch grant row carries `savesToFile` (with a size cap), and the flight director calls `GrantedRequest.savingToFile` only under a row that has it. Without the opt-in, every ordinary fetch row would become a download-to-disk row the day saving ships. It's a field on flight_rules' own grant type, not a new case in web_request's ResponseBodyRule, which would hit the version trap. **Trust boundary.**
 6. The web request driver: reader client, builder and outcome fields (web-request-driver). **Trust boundary.**
 7. The flight director: deciding the new grant kind (flight_director). **Trust boundary.**
 8. is_share_point_reading 0.7.0: list_folder, read_docx and write_docx as data tools and their grants. It drops tool_call_handler and docx_module (share_point_connector).
