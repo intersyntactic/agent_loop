@@ -49,8 +49,13 @@ import 'package:is_action_vocabulary/is_action_vocabulary.dart'
         ActionCase,
         FetchAction,
         MakeWebRequestsAction,
+        AskTheModelAction,
         NotAnAction,
-        RunAction;
+        PostAction,
+        ReadAction,
+        ReadBytesAction,
+        RunAction,
+        WriteAction;
 import 'package:is_program_request_vocabulary/is_program_request_vocabulary.dart'
     show
         Args,
@@ -82,14 +87,7 @@ Map<ToolName, OneActionTool> runnableTools(
 ) => {
   for (final MapEntry(:key, :value) in given.entries)
     if (switch (ActionCase.parse(value.action.value)) {
-          ActionCase.fetch ||
-          ActionCase.makeWebRequests ||
-          ActionCase.run => true,
-          ActionCase.read ||
-          ActionCase.readBytes ||
-          ActionCase.write ||
-          ActionCase.post ||
-          ActionCase.askTheModel ||
+          final actionCase? => ActionOfToolCall.runs(actionCase),
           null => false,
         } &&
         key != endTurnWithoutPosting.name)
@@ -100,6 +98,29 @@ Map<ToolName, OneActionTool> runnableTools(
 /// [FetchOfToolCall], a [WebRequestsOfToolCall] or a [RunOfToolCall].
 sealed class ActionOfToolCall {
   const ActionOfToolCall();
+
+  /// Whether this loop runs a tool whose action is [actionCase]: exactly
+  /// the cases [of] answers for.
+  static bool runs(ActionCase actionCase) => switch (actionCase) {
+    ActionCase.fetch || ActionCase.makeWebRequests || ActionCase.run => true,
+    ActionCase.read ||
+    ActionCase.readBytes ||
+    ActionCase.write ||
+    ActionCase.post ||
+    ActionCase.askTheModel => false,
+  };
+
+  /// [action] as a tool call's, or null for one this loop doesn't run.
+  static ActionOfToolCall? of(Action<Object> action) => switch (action) {
+    FetchAction(:final fetch) => FetchOfToolCall(fetch),
+    MakeWebRequestsAction(:final requests) => WebRequestsOfToolCall(requests),
+    RunAction(:final program, :final args) => RunOfToolCall(program, args),
+    ReadAction() ||
+    ReadBytesAction() ||
+    WriteAction() ||
+    PostAction() ||
+    AskTheModelAction() => null,
+  };
 
   /// The action as the flight director reads it.
   Action<Object> get action;
@@ -164,8 +185,9 @@ Outcome<O>? _decoded<O extends Object>(Action<O> action, JsonValue result) {
 }
 
 /// [tools] as the model is shown them: name, description and input schema
-/// only. A tool's action, the expression that works out the address it
-/// fetches and who it goes as, is a person's choice: the model only fills
+/// only. A tool's action, and the expression that works out what it
+/// proposes, such as where it goes and as whom, is a person's choice: the
+/// model only fills
 /// in the call's fields the expression reads, and is never shown it.
 /// [endTurnWithoutPosting] comes last when [mayEndTurnWithoutPosting].
 List<OfferedTool> offeredTools(
@@ -289,26 +311,20 @@ CallToTool _asRunnable(OneActionTool tool, Object proposed) {
     );
   }
   return switch (Action.read(json)) {
-    FetchAction(:final fetch) => CallRuns(tool, action: FetchOfToolCall(fetch)),
-    MakeWebRequestsAction(:final requests) => CallRuns(
-      tool,
-      action: WebRequestsOfToolCall(requests),
-    ),
-    RunAction(:final program, :final args) => CallRuns(
-      tool,
-      action: RunOfToolCall(program, args),
-    ),
     NotAnAction(:final why) => CallCannotRun(
       ToolFailed(
         "${tool.name}'s proposal isn't one the flight director reads: $why",
       ),
     ),
-    Action() => CallCannotRun(
-      ToolFailed(
-        '${tool.name} proposes ${tool.action}, which this loop '
-        "doesn't run",
+    final Action<Object> action => switch (ActionOfToolCall.of(action)) {
+      final runs? => CallRuns(tool, action: runs),
+      null => CallCannotRun(
+        ToolFailed(
+          '${tool.name} proposes ${tool.action}, which this loop '
+          "doesn't run",
+        ),
       ),
-    ),
+    },
   };
 }
 
@@ -354,7 +370,8 @@ ToolResult fetchResult(Outcome<WebResponse>? outcome) => switch (outcome) {
 String _savedFileHeard(SavedFile file) =>
     '[Saved a file: sha256 ${file.sha256.hex}, ${file.sizeInBytes} bytes'
     '${switch (file.contentType) {
-      final type? => ', ${type.value}',
+      // Only type/subtype: a parameter is the site's own text.
+      final type? => ', ${type.value.split(';').first.trim()}',
       null => '',
     }}.]';
 
@@ -385,7 +402,8 @@ ToolResult runResult(Outcome<RunResult>? outcome) => switch (outcome) {
     'it exited $exitCode${_withOutput(output)}',
   ),
   Ran(output: Killed(:final why, :final output)) => ToolFailed(
-    'it was killed: $why${_withOutput(output)}',
+    "it was killed, so it may have partly run; don't retry it: "
+    '$why${_withOutput(output)}',
   ),
 };
 
@@ -420,12 +438,11 @@ ToolRan windowResult(TextWindow window) {
       '[Nothing from offset $start: the document has $total characters.]',
     );
   }
-  return ToolRan(
-    '${start > 0 ? _midTextLead : ''}$text\n\n'
-    '${window.isLast ? '[Characters $start to $end of $total: the end of '
-              'the document.]' : '[Characters $start to $end of $total. To '
-              'read on, call again with offset $end.]'}',
-  );
+  final where = window.isLast
+      ? '[Characters $start to $end of $total: the end of the document.]'
+      : '[Characters $start to $end of $total. The next window starts at '
+            'character $end.]';
+  return ToolRan('${start > 0 ? _midTextLead : ''}$text\n\n$where');
 }
 
 /// Opens a window that starts past the document's beginning. The reader
@@ -455,43 +472,53 @@ ToolResult webRequestsResult(
   NothingRan(:final why) => ToolRefused(why),
   StoppedPartway(:final why, :final done) => _stoppedHeard(
     why,
-    done ?? const [],
+    done,
     requestCount,
   ),
   Ran(output: [final only]) => _changeHeard(only),
   Ran(:final output) => _changesHeard(output),
 };
 
-/// Requests that stopped after [answered] of [requestCount]: each answered
-/// one as heard; then, unless the last answer is the refusal it stopped at,
-/// the request it stopped in, whose effect is unknown; then each one never
+/// Requests that stopped after [answered] of [requestCount], or with which
+/// went through unknown when [answered] is null: each answered one as
+/// heard; then, unless the last answer is the refusal it stopped at, the
+/// request it stopped in, whose effect is unknown; then each one never
 /// sent. Numbered from 1 when there is more than one line.
 ToolFailed _stoppedHeard(
   String why,
-  List<WebResponse> answered,
+  List<WebResponse>? answered,
   int requestCount,
 ) {
+  const mayHaveChanged =
+      "it stopped partway, so it may have changed something; don't retry it";
+  if (answered == null) {
+    return ToolFailed(
+      requestCount == 1
+          ? '$mayHaveChanged: $why'
+          : "$mayHaveChanged. Which of its $requestCount requests went "
+                "through isn't known: $why",
+    );
+  }
   final stoppedAtAnAnswer = switch (answered.lastOrNull) {
     SuccessfulResponse() || null => false,
     UnsuccessfulResponse() || RedirectNotFollowedResponse() => true,
   };
+  final inLimbo = !stoppedAtAnAnswer && answered.length < requestCount;
   final lines = [
     for (final response in answered) _textOf(_changeHeard(response)),
-    if (!stoppedAtAnAnswer)
-      "it stopped partway, so it may have changed something; don't retry "
-          'it: $why',
-    for (
-      var n = answered.length + (stoppedAtAnAnswer ? 1 : 2);
-      n <= requestCount;
-      n++
-    )
+    if (inLimbo) '$mayHaveChanged: $why',
+    for (var n = answered.length + (inLimbo ? 2 : 1); n <= requestCount; n++)
       'not sent',
   ];
+  final numbered = lines.length == 1
+      ? lines.single
+      : [for (final (i, line) in lines.indexed) 'request ${i + 1}: $line']
+            .join('\n');
+  // Every request was answered, yet it stopped: say why, unnumbered.
   return ToolFailed(
-    lines.length == 1
-        ? lines.single
-        : [for (final (i, line) in lines.indexed) 'request ${i + 1}: $line']
-              .join('\n'),
+    !stoppedAtAnAnswer && !inLimbo
+        ? '$numbered\nIt stopped after the last: $why'
+        : numbered,
   );
 }
 

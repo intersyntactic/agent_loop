@@ -357,20 +357,22 @@ Stream<TrajectoryFeedItem> followTrajectoryHistory(
             purpose = upTo != null
                 ? ProposalPurpose.askTheModelForASummary
                 : ProposalPurpose.askTheModel;
-          case FetchAction(:final fetch):
-            toolActions[id] = FetchOfToolCall(fetch);
-            purpose = ProposalPurpose.toolAction;
-          case MakeWebRequestsAction(:final requests):
-            toolActions[id] = WebRequestsOfToolCall(requests);
-            purpose = ProposalPurpose.toolAction;
-          case RunAction(:final program, :final args):
-            toolActions[id] = RunOfToolCall(program, args);
-            purpose = ProposalPurpose.toolAction;
+          case FetchAction() ||
+              MakeWebRequestsAction() ||
+              RunAction() ||
+              ReadAction() ||
+              ReadBytesAction() ||
+              WriteAction():
+            switch (ActionOfToolCall.of(action)) {
+              case final tool?:
+                toolActions[id] = tool;
+                purpose = ProposalPurpose.toolAction;
+              case null:
+                purpose = ProposalPurpose.other;
+            }
           case final PostAction post:
             posts[id] = post;
             purpose = ProposalPurpose.post;
-          case ReadAction() || ReadBytesAction() || WriteAction():
-            purpose = ProposalPurpose.other;
         }
         return [ActionProposed(hash: entry.id, place: place, purpose: purpose)];
       }
@@ -749,10 +751,14 @@ ToolResult shortenedEarlierResult(
   required ActionOfToolCall action,
 }) {
   String stub(String text) => switch (action) {
-    FetchOfToolCall() || RunOfToolCall() =>
+    FetchOfToolCall() =>
       '[Not repeated: in an earlier turn, ${tool.asSent} at step $step '
           'returned about ${_estimatedTokens(text)} tokens. Call '
           '${tool.asSent} again if you need it.]',
+    RunOfToolCall() =>
+      '[Not repeated: in an earlier turn, ${tool.asSent} at step $step '
+          'returned about ${_estimatedTokens(text)} tokens. Calling '
+          '${tool.asSent} again runs its program again.]',
     WebRequestsOfToolCall() =>
       '[Not repeated: in an earlier turn, ${tool.asSent} at step $step '
           'answered with about ${_estimatedTokens(text)} tokens. It changes '

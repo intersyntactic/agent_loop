@@ -41,6 +41,8 @@ import 'package:is_web_request_vocabulary/is_web_request_vocabulary.dart'
         ChangingRequests,
         ProposedRequest,
         WebFetch;
+import 'package:is_program_request_vocabulary/is_program_request_vocabulary.dart'
+    show Args, ProgramName;
 import 'package:test/test.dart';
 
 import 'given_tool.dart';
@@ -117,6 +119,12 @@ final _aChange = WebRequestsOfToolCall(
   ChangingRequests.of([
     ProposedRequest.changeWithNoBody(_graph, method: ChangingMethod.put),
   ])!,
+);
+
+/// A program run a tool proposes.
+final _aRun = RunOfToolCall(
+  ProgramName.parse('docx_to_text')!,
+  Args.parse([])!,
 );
 
 /// The tool action proposed as [fetch] ended, and the model hears [result].
@@ -707,6 +715,21 @@ void main() {
         'answer:toolu_1 ran [Not repeated: in an earlier turn, list_documents '
         'at step 0 answered with about 300 tokens. It changes something, so '
         'calling list_documents again would make the change again.]',
+      );
+    });
+
+    test('a long result of a program run goes as a stub that says calling '
+        'again runs it again', () {
+      final input = trajectoryInput([
+        ...earlierTurn(ToolRan(longText), action: _aRun),
+        _user('u2'),
+      ], tools: _tools);
+
+      expect(
+        _show(input[2]),
+        'answer:toolu_1 ran [Not repeated: in an earlier turn, list_documents '
+        'at step 0 returned about 300 tokens. Calling list_documents again '
+        'runs its program again.]',
       );
     });
 

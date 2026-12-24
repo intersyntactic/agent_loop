@@ -27,7 +27,7 @@
 /// The model is offered the tools among those the trajectory was admitted
 /// with that the loop can run ([runnableTools]), inside the request
 /// ([offeredTools]); it logs the rest once it has caught up. An answer that
-/// calls tools ends its step with each call's fetch, worked out by TEL from
+/// calls tools ends its step with each call's action, worked out by TEL from
 /// the call ([toolCalled]), one at a time, each at its own intent; the next
 /// step asks the model again with every call's result. What to do next is
 /// always read from the history ([stepOwed]), so a restarted loop picks up
