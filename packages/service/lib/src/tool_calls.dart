@@ -388,9 +388,14 @@ ToolResult runResult(Outcome<RunResult>? outcome) => switch (outcome) {
     "it stopped partway, so it may have partly run; don't retry it: $why",
   ),
   Ran(output: TextWindowRead(:final window)) => windowResult(window),
-  Ran(output: BuiltFileSaved(:final file, :final byteCount)) => ToolRan(
-    '[Built a file: sha256 ${file.hex}, $byteCount bytes.]',
-  ),
+  // The type is the flight rule's, the one the file is sent as.
+  Ran(
+    output: BuiltFileSaved(:final file, :final byteCount, :final contentType),
+  ) =>
+    ToolRan(
+      '[Built a file: sha256 ${file.hex}, $byteCount bytes, '
+      '${contentType.value}.]',
+    ),
   Ran(output: ProgramRefused(:final reason, :final line)) => ToolFailed(
     'the program refused it: ${reason.value}'
     '${line == null ? '' : ' (line $line)'}',

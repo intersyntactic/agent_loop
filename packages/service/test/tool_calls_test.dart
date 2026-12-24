@@ -45,6 +45,7 @@ import 'package:is_program_request_vocabulary/is_program_request_vocabulary.dart
         BuiltFileSaved,
         Exited,
         Killed,
+        MediaType,
         ProgramName,
         ProgramRefused,
         ProgramRelease,
@@ -78,6 +79,10 @@ final _folderInput = Input.parse(
     }),
   ),
 )!;
+
+/// A Word document's media type.
+const _docx =
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
 /// Which of [ToolResult]'s variants a result is.
 enum _Heard { ran, failed, refused }
@@ -625,8 +630,14 @@ void main() {
 
     test('a built file is told by its hash and size, never its bytes', () {
       expect(
-        heard(BuiltFileSaved(ObjectId.parse('c' * 64)!, byteCount: 2048)),
-        (_Heard.ran, '[Built a file: sha256 ${'c' * 64}, 2048 bytes.]'),
+        heard(
+          BuiltFileSaved(
+            ObjectId.parse('c' * 64)!,
+            byteCount: 2048,
+            contentType: MediaType.parse(_docx)!,
+          ),
+        ),
+        (_Heard.ran, '[Built a file: sha256 ${'c' * 64}, 2048 bytes, $_docx.]'),
       );
     });
 
