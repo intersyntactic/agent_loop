@@ -115,7 +115,7 @@ final _aFetch = FetchOfToolCall(WebFetch(_graph, keep: BodyToKeep.text));
 /// Web requests a tool proposes that change something.
 final _aChange = WebRequestsOfToolCall(
   ChangingRequests.of([
-    ProposedRequest.change(_graph, method: ChangingMethod.put),
+    ProposedRequest.changeWithNoBody(_graph, method: ChangingMethod.put),
   ])!,
 );
 

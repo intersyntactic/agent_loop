@@ -44,7 +44,7 @@ import 'package:is_web_request_vocabulary/is_web_request_vocabulary.dart'
         ChangingRequests,
         ContentType,
         ProposedRequest,
-        RequestBody,
+        TextRequestBody,
         SuccessfulResponse,
         TextBody,
         UnsuccessfulResponse,
@@ -1055,7 +1055,7 @@ void main() {
             '/v1.0/drives/b!xyz/items/01F:/note.txt:/content',
           )!,
           account: Account.parse('enspyr-test')!,
-          body: const RequestBody('{}', ContentType.json),
+          body: TextRequestBody.of('{}', ContentType.json)!,
         ),
       ])!,
     );
