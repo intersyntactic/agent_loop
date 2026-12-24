@@ -10,7 +10,12 @@ import 'dart:typed_data';
 
 import 'package:is_agent_loop_service/is_agent_loop_service.dart';
 import 'package:is_action_vocabulary/is_action_vocabulary.dart'
-    show AskTheModelAction, FetchAction, ModelRequestEntryId, PostAction;
+    show
+        AskTheModelAction,
+        FetchAction,
+        MakeWebRequestsAction,
+        ModelRequestEntryId,
+        PostAction;
 import 'package:is_agent_loop_entries/is_agent_loop_entries.dart'
     show
         ActionProposedByAgentLoop,
@@ -35,6 +40,11 @@ import 'package:is_tool_call_handler/is_tool_call_handler.dart' show Result;
 import 'package:is_web_request_vocabulary/is_web_request_vocabulary.dart'
     show
         BodyToKeep,
+        ChangingMethod,
+        ChangingRequests,
+        ContentType,
+        ProposedRequest,
+        TextRequestBody,
         SuccessfulResponse,
         TextBody,
         UnsuccessfulResponse,
@@ -702,7 +712,7 @@ void main() {
             SummaryByAgent(:final output, :final upTo) =>
               'summary "${output.text}" '
                   'up to ${upTo == ranHash ? 'ran' : '?'}',
-            FetchEnded() ||
+            ToolActionEnded() ||
             PostEnded() ||
             SaidByUser() ||
             TrajectoryStarted() => '${e.runtimeType}',
@@ -972,9 +982,9 @@ void main() {
           switch (e) {
             ActionProposed(:final place, :final purpose) =>
               'proposed $place ${purpose.name}',
-            FetchEnded(result: ToolRan(:final text)) => 'ran: $text',
-            FetchEnded(result: ToolFailed(:final text)) => 'failed: $text',
-            FetchEnded(result: ToolRefused(:final why)) => 'refused: $why',
+            ToolActionEnded(result: ToolRan(:final text)) => 'ran: $text',
+            ToolActionEnded(result: ToolFailed(:final text)) => 'failed: $text',
+            ToolActionEnded(result: ToolRefused(:final why)) => 'refused: $why',
             SaidByAgent() ||
             ModelCallEndedUnanswered() ||
             PostEnded() ||
@@ -985,16 +995,16 @@ void main() {
           },
       ],
       [
-        'proposed 0.0.0 fetchFromWeb',
+        'proposed 0.0.0 toolAction',
         'ran: 3 files',
-        'proposed 1.0.0 fetchFromWeb',
+        'proposed 1.0.0 toolAction',
         'failed: the site answered 403: accessDenied',
-        'proposed 2.0.0 fetchFromWeb',
+        'proposed 2.0.0 toolAction',
         'refused: no grant lets it out',
-        'proposed 3.0.0 fetchFromWeb',
+        'proposed 3.0.0 toolAction',
         "failed: it stopped partway, so it may have partly happened; don't "
             'retry it: the socket closed',
-        'proposed 4.0.0 fetchFromWeb',
+        'proposed 4.0.0 toolAction',
         "failed: its outcome couldn't be read, so it may have run; don't "
             'retry it',
       ],
@@ -1013,6 +1023,122 @@ void main() {
         'keep': 'text',
       },
     });
+  });
+
+  test('web requests a tool proposed have their outcome come back as a '
+      'change the model is told of', () async {
+    final rootResult = await rawWriter.write(
+      Kind.usersAssignedToTrajectory,
+      Uint8List.fromList(
+        '{"trajectory":"${trajectoryUnderTest.hex}",'
+                '"mission":"${ObjectId.of(Uint8List.fromList('m'.codeUnits)).hex}",'
+                '"loopUser":"$uid","suit":"1002"}'
+            .codeUnits,
+      ),
+    );
+    final root = (rootResult as client.Written).entry;
+    final chain = TrajectoryChain(
+      writer: LogbookWriter('${tmp.path}/logbook.sock'),
+      tip: root,
+    );
+    final returned = StreamController<ReturnedResult>();
+    final link = TrajectoryProposalLink(
+      chain: chain,
+      returned: returned.stream,
+    );
+    final put = MakeWebRequestsAction(
+      ChangingRequests.of([
+        ProposedRequest.change(
+          Origin.parse('https://graph.microsoft.com')!,
+          method: ChangingMethod.put,
+          path: WebPath.parse(
+            '/v1.0/drives/b!xyz/items/01F:/note.txt:/content',
+          )!,
+          account: Account.parse('enspyr-test')!,
+          body: TextRequestBody.of('{}', ContentType.json)!,
+        ),
+      ])!,
+    );
+
+    // Proposes the PUT at [step]'s intent, answering as the flight director
+    // would.
+    Future<void> run(int step, Outcome<List<WebResponse>> outcome) async {
+      final before = chain.tip;
+      final done = ProposesAtNextPlace.forIntent(
+        link,
+        step: step,
+        intent: 0,
+      ).carryOut(put);
+      while (chain.tip == before) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      final proposedEntry = chain.tip!;
+      final proposed = EntryId.parse(proposedEntry.hex)!;
+      final body = jsonEncode(
+        outcomeOfProposedActionToJson(
+          proposed,
+          outcome.toJson((rs) => [for (final r in rs) encodeWebResponse(r)]),
+        ),
+      );
+      final written = await writeOutcomeAsTheModelDriver(
+        rawWriter,
+        uid,
+        proposedEntry,
+        utf8.encode(body),
+      );
+      returned.add((
+        proposed: proposed,
+        resultEntry: EntryId.parse(written.hex)!,
+        body: body,
+      ));
+      await done;
+    }
+
+    await run(0, Ran([SuccessfulResponse(successful(201))]));
+    await run(
+      1,
+      Ran([
+        UnsuccessfulResponse(
+          unsuccessful(409),
+          refusedBecause: 'nameAlreadyExists',
+        ),
+      ]),
+    );
+
+    final items = <TrajectoryFeedItem>[];
+    final sub = followTrajectoryHistory(
+      reader,
+      trajectory: trajectoryUnderTest,
+    ).listen(items.add);
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    await sub.cancel();
+    await returned.close();
+
+    expect(
+      [
+        for (final e in items.whereType<TrajectoryEvent>())
+          switch (e) {
+            ActionProposed(:final place, :final purpose) =>
+              'proposed $place ${purpose.name}',
+            ToolActionEnded(result: ToolRan(:final text)) => 'ran: $text',
+            ToolActionEnded(result: ToolFailed(:final text)) => 'failed: $text',
+            ToolActionEnded(result: ToolRefused(:final why)) => 'refused: $why',
+            SaidByAgent() ||
+            ModelCallEndedUnanswered() ||
+            PostEnded() ||
+            SummaryByAgent() ||
+            SummaryAsked() ||
+            SaidByUser() ||
+            TrajectoryStarted() => '${e.runtimeType}',
+          },
+      ],
+      [
+        'proposed 0.0.0 toolAction',
+        'ran: done: the site answered 201',
+        'proposed 1.0.0 toolAction',
+        'failed: the site answered 409: nameAlreadyExists',
+      ],
+    );
   });
 }
 
