@@ -64,11 +64,14 @@ final _folderInput = Input.parse(
   ),
 )!;
 
+/// Which of [ToolResult]'s variants a result is.
+enum _Heard { ran, failed, refused }
+
 /// [result]'s kind and text, which a test can compare.
-(String, String) _heard(ToolResult result) => switch (result) {
-  ToolRan(:final text) => ('ran', text),
-  ToolFailed(:final text) => ('failed', text),
-  ToolRefused(:final why) => ('refused', why),
+(_Heard, String) _heard(ToolResult result) => switch (result) {
+  ToolRan(:final text) => (_Heard.ran, text),
+  ToolFailed(:final text) => (_Heard.failed, text),
+  ToolRefused(:final why) => (_Heard.refused, why),
 };
 
 ToolCall _call(String name, {String input = '{}'}) => ToolCall(
@@ -283,7 +286,7 @@ void main() {
     );
   });
 
-  test('runnableTools keeps only tools that propose a fetch', () {
+  test('runnableTools keeps tools that propose a fetch and drops a read', () {
     final fetches = _tool('list_documents');
     final reads = givenTool('read_notes', action: 'read');
     expect(runnableTools({fetches.name: fetches, reads.name: reads}).keys, [
@@ -291,8 +294,8 @@ void main() {
     ]);
   });
 
-  // Of an action's inputs, only a web request body can still make
-  // Action.toJson throw, so no tool of this loop may propose web requests.
+  // A tool whose action makes web requests that change something is
+  // offered and runs, beside fetch tools.
   group('a tool that proposes web requests', () {
     // A PUT that creates one note, as TEL writes the action's input: a
     // list of one request.
@@ -395,43 +398,97 @@ void main() {
     );
 
     test("a change that succeeded is heard as the site's kept answer", () {
-      expect(_heard(webRequestsResult(Ran([created]))), (
-        'ran',
+      expect(_heard(webRequestsResult(Ran([created]), requestCount: 1)), (
+        _Heard.ran,
         '{"name":"note.txt","size":2}',
       ));
     });
 
     test('a change that succeeded with nothing kept still happened', () {
-      expect(_heard(webRequestsResult(Ran([noBody]))), (
-        'ran',
+      expect(_heard(webRequestsResult(Ran([noBody]), requestCount: 1)), (
+        _Heard.ran,
         'done: the site answered 201',
       ));
     });
 
-    test("a refused change fails with the site's status and reason", () {
-      expect(_heard(webRequestsResult(Ran([taken]))), (
-        'failed',
+    test('a change that succeeded with an empty kept text still happened', () {
+      final empty = SuccessfulResponse(
+        successful(204),
+        body: const TextBody(''),
+      );
+      expect(_heard(webRequestsResult(Ran([empty]), requestCount: 1)), (
+        _Heard.ran,
+        'done: the site answered 204',
+      ));
+    });
+
+    test("a refused change is heard as the site's status and reason, not "
+        'as a change that may have happened', () {
+      final stopped = StoppedPartway<List<WebResponse>>(
+        why: 'request 1 of 1: 409 nameAlreadyExists',
+        done: [taken],
+      );
+      expect(_heard(webRequestsResult(stopped, requestCount: 1)), (
+        _Heard.failed,
         'the site answered 409: nameAlreadyExists',
       ));
     });
 
-    test('of several changes, a refusal names which went through', () {
-      expect(_heard(webRequestsResult(Ran([noBody, taken]))), (
-        'failed',
+    test('of several changes stopped at a refusal, each is heard: those '
+        'that went through, the refusal, and those never sent', () {
+      final stopped = StoppedPartway<List<WebResponse>>(
+        why: 'request 2 of 3: 409 nameAlreadyExists',
+        done: [noBody, taken],
+      );
+      expect(_heard(webRequestsResult(stopped, requestCount: 3)), (
+        _Heard.failed,
         'request 1: done: the site answered 201\n'
-            'request 2: the site answered 409: nameAlreadyExists',
+            'request 2: the site answered 409: nameAlreadyExists\n'
+            'request 3: not sent',
       ));
     });
 
-    test("an unreadable outcome says it may have changed something", () {
-      expect(_heard(webRequestsResult(null)).$1, 'failed');
+    test('a request that went out with no answer may have changed '
+        'something, after those that went through', () {
+      final stopped = StoppedPartway<List<WebResponse>>(
+        why: 'request 2 of 3 went out with no response: socket closed',
+        done: [noBody],
+      );
+      expect(_heard(webRequestsResult(stopped, requestCount: 3)), (
+        _Heard.failed,
+        'request 1: done: the site answered 201\n'
+            "request 2: it stopped partway, so it may have changed something; "
+            "don't retry it: request 2 of 3 went out with no response: "
+            'socket closed\n'
+            'request 3: not sent',
+      ));
+    });
+
+    test('a first request that went out with no answer may have changed '
+        'something', () {
+      const stopped = StoppedPartway<List<WebResponse>>(
+        why: 'request 1 of 1 went out with no response: timed out',
+        done: null,
+      );
+      expect(_heard(webRequestsResult(stopped, requestCount: 1)), (
+        _Heard.failed,
+        "it stopped partway, so it may have changed something; don't retry "
+            'it: request 1 of 1 went out with no response: timed out',
+      ));
+    });
+
+    test('an unreadable outcome says it may have changed something', () {
+      expect(
+        _heard(webRequestsResult(null, requestCount: 1)).$1,
+        _Heard.failed,
+      );
     });
 
     test('nothing ran is a refusal', () {
-      expect(_heard(webRequestsResult(const NothingRan('denied'))), (
-        'refused',
-        'denied',
-      ));
+      expect(
+        _heard(webRequestsResult(const NothingRan('denied'), requestCount: 1)),
+        (_Heard.refused, 'denied'),
+      );
     });
   });
 

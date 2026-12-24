@@ -107,8 +107,10 @@ final class WebRequestsOfToolCall extends ActionOfToolCall {
   MakeWebRequestsAction get action => MakeWebRequestsAction(requests);
 
   @override
-  ToolResult heardFrom(JsonValue? result) =>
-      webRequestsResult(result == null ? null : _decoded(action, result));
+  ToolResult heardFrom(JsonValue? result) => webRequestsResult(
+    result == null ? null : _decoded(action, result),
+    requestCount: requests.requests.length,
+  );
 }
 
 /// [result] read as [action]'s outcome, or null when it doesn't decode.
@@ -300,25 +302,61 @@ ToolResult fetchResult(Outcome<WebResponse>? outcome) => switch (outcome) {
 /// since a provider refuses a request with a call left unanswered.
 const notRun = ToolFailed('it was not run');
 
-/// What the model hears about a tool's web requests that change something,
-/// whose outcome is [outcome], or null when the outcome couldn't be read.
-/// Unlike a fetch, a change that succeeded with no body kept still happened,
-/// so it is a [ToolRan]; a refusal after an earlier request succeeded says
-/// so, since that change stands.
-ToolResult webRequestsResult(Outcome<List<WebResponse>>? outcome) =>
-    switch (outcome) {
-      null => const ToolFailed(
-        "its outcome couldn't be read, so it may have changed something; "
-        "don't retry it",
-      ),
-      NothingRan(:final why) => ToolRefused(why),
-      StoppedPartway(:final why) => ToolFailed(
-        "it stopped partway, so it may have changed something; don't retry "
-        'it: $why',
-      ),
-      Ran(output: [final only]) => _changeHeard(only),
-      Ran(:final output) => _changesHeard(output),
-    };
+/// What the model hears about a tool's [requestCount] web requests that
+/// change something, whose outcome is [outcome], or null when the outcome
+/// couldn't be read. Unlike a fetch, a change that succeeded with no body
+/// kept still happened, so it is a [ToolRan]; one that stopped says which
+/// requests went through, since those changes stand.
+ToolResult webRequestsResult(
+  Outcome<List<WebResponse>>? outcome, {
+  required int requestCount,
+}) => switch (outcome) {
+  null => const ToolFailed(
+    "its outcome couldn't be read, so it may have changed something; "
+    "don't retry it",
+  ),
+  NothingRan(:final why) => ToolRefused(why),
+  StoppedPartway(:final why, :final done) => _stoppedHeard(
+    why,
+    done ?? const [],
+    requestCount,
+  ),
+  Ran(output: [final only]) => _changeHeard(only),
+  Ran(:final output) => _changesHeard(output),
+};
+
+/// Requests that stopped after [answered] of [requestCount]: each answered
+/// one as heard; then, unless the last answer is the refusal it stopped at,
+/// the request it stopped in, whose effect is unknown; then each one never
+/// sent. Numbered from 1 when there is more than one line.
+ToolFailed _stoppedHeard(
+  String why,
+  List<WebResponse> answered,
+  int requestCount,
+) {
+  final stoppedAtAnAnswer = switch (answered.lastOrNull) {
+    SuccessfulResponse() || null => false,
+    UnsuccessfulResponse() || RedirectNotFollowedResponse() => true,
+  };
+  final lines = [
+    for (final response in answered) _textOf(_changeHeard(response)),
+    if (!stoppedAtAnAnswer)
+      "it stopped partway, so it may have changed something; don't retry "
+          'it: $why',
+    for (
+      var n = answered.length + (stoppedAtAnAnswer ? 1 : 2);
+      n <= requestCount;
+      n++
+    )
+      'not sent',
+  ];
+  return ToolFailed(
+    lines.length == 1
+        ? lines.single
+        : [for (final (i, line) in lines.indexed) 'request ${i + 1}: $line']
+              .join('\n'),
+  );
+}
 
 /// [responses], more than one, each numbered from 1; a [ToolFailed] when
 /// any failed, naming which went through.
@@ -344,7 +382,8 @@ ToolResult _changeHeard(WebResponse response) => switch (response) {
     'the site answered $status, a redirect this tool does not follow; '
     "the request reached the site, so don't repeat it",
   ),
-  SuccessfulResponse(body: TextBody(:final text)) => ToolRan(text),
+  SuccessfulResponse(body: TextBody(:final text)) when text.isNotEmpty =>
+    ToolRan(text),
   SuccessfulResponse(:final status) => ToolRan(
     'done: the site answered $status',
   ),
