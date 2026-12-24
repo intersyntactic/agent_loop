@@ -1,6 +1,12 @@
 /// How the model's own tool calls meet a trajectory's given tools: the
 /// tools it is offered ([offeredTools]), the tool each call names
-/// ([toolCalled]), and what it hears back about a fetch ([fetchResult]).
+/// ([toolCalled]), and what it hears back about a fetch ([fetchResult]),
+/// web requests that change something ([webRequestsResult]) and a program
+/// run ([runResult]).
+///
+/// A document's bytes never reach the model: a fetched file and a built
+/// file are told by sha256 and size, and a document's text only as a
+/// [TextWindow] a reader program answered.
 ///
 /// What the model hears is the loop's to decide, since only it knows what
 /// success means for each kind of action. One rule holds for every kind:
@@ -38,16 +44,35 @@ import 'package:is_model_vocabulary/is_model_vocabulary.dart'
         WellFormedName;
 
 import 'package:is_action_vocabulary/is_action_vocabulary.dart'
-    show Action, ActionCase, FetchAction, MakeWebRequestsAction, NotAnAction;
+    show
+        Action,
+        ActionCase,
+        FetchAction,
+        MakeWebRequestsAction,
+        NotAnAction,
+        RunAction;
+import 'package:is_program_request_vocabulary/is_program_request_vocabulary.dart'
+    show
+        Args,
+        BuiltFileSaved,
+        Exited,
+        Killed,
+        Output,
+        ProgramName,
+        ProgramRefused,
+        RunResult,
+        TextWindow,
+        TextWindowRead;
 import 'package:is_tool_definition_vocabulary/is_tool_definition_vocabulary.dart'
     show OneActionTool, ParameterName, Value;
 import 'package:is_tool_expression_language/is_tool_expression_language.dart'
     show Evaluated, Refused, evaluate;
 import 'package:is_web_request_vocabulary/is_web_request_vocabulary.dart'
-    show ChangingRequests, WebFetch;
+    show ChangingRequests, SavedFile, WebFetch;
 
 /// The tools among [given] this loop runs, keyed by name: those whose one
-/// action is a fetch or web requests that change something, the actions
+/// action is a fetch, web requests that change something or a program run,
+/// the actions
 /// whose outcome this loop knows how to tell the model
 /// ([ActionOfToolCall.heardFrom]). A given tool named as the loop's own
 /// [endTurnWithoutPosting] is left out, so a call by that name means one
@@ -57,11 +82,12 @@ Map<ToolName, OneActionTool> runnableTools(
 ) => {
   for (final MapEntry(:key, :value) in given.entries)
     if (switch (ActionCase.parse(value.action.value)) {
-          ActionCase.fetch || ActionCase.makeWebRequests => true,
+          ActionCase.fetch ||
+          ActionCase.makeWebRequests ||
+          ActionCase.run => true,
           ActionCase.read ||
           ActionCase.readBytes ||
           ActionCase.write ||
-          ActionCase.run ||
           ActionCase.post ||
           ActionCase.askTheModel ||
           null => false,
@@ -71,7 +97,7 @@ Map<ToolName, OneActionTool> runnableTools(
 };
 
 /// The action a tool call proposes, of the kinds this loop runs: a
-/// [FetchOfToolCall] or a [WebRequestsOfToolCall].
+/// [FetchOfToolCall], a [WebRequestsOfToolCall] or a [RunOfToolCall].
 sealed class ActionOfToolCall {
   const ActionOfToolCall();
 
@@ -111,6 +137,21 @@ final class WebRequestsOfToolCall extends ActionOfToolCall {
     result == null ? null : _decoded(action, result),
     requestCount: requests.requests.length,
   );
+}
+
+/// A tool call's run of [program] with [args].
+final class RunOfToolCall extends ActionOfToolCall {
+  const RunOfToolCall(this.program, this.args);
+
+  final ProgramName program;
+  final Args args;
+
+  @override
+  RunAction get action => RunAction(program, args);
+
+  @override
+  ToolResult heardFrom(JsonValue? result) =>
+      runResult(result == null ? null : _decoded(action, result));
 }
 
 /// [result] read as [action]'s outcome, or null when it doesn't decode.
@@ -237,7 +278,11 @@ CallToTool toolCalled(ToolCall call, Map<ToolName, OneActionTool> tools) {
 CallToTool _asRunnable(OneActionTool tool, Object proposed) {
   final JsonObject json;
   try {
-    json = JsonObject.of({'action': tool.action.value, 'input': proposed});
+    json = JsonObject.of({
+      'action': tool.action.value,
+      if (tool.program case final program?) 'executable': program.toJson(),
+      'input': proposed,
+    });
   } on JsonFieldException catch (e) {
     return CallCannotRun(
       ToolFailed("${tool.name}'s proposal isn't JSON: ${e.message}"),
@@ -248,6 +293,10 @@ CallToTool _asRunnable(OneActionTool tool, Object proposed) {
     MakeWebRequestsAction(:final requests) => CallRuns(
       tool,
       action: WebRequestsOfToolCall(requests),
+    ),
+    RunAction(:final program, :final args) => CallRuns(
+      tool,
+      action: RunOfToolCall(program, args),
     ),
     NotAnAction(:final why) => CallCannotRun(
       ToolFailed(
@@ -285,6 +334,9 @@ ToolResult fetchResult(Outcome<WebResponse>? outcome) => switch (outcome) {
     'the site answered $status, a redirect this tool does not follow; '
     "the request reached the site, so don't repeat it",
   ),
+  Ran(output: SuccessfulResponse(savedFile: final saved?)) => ToolRan(
+    _savedFileHeard(saved),
+  ),
   Ran(output: SuccessfulResponse(body: TextBody(:final text))) => ToolRan(text),
   Ran(output: SuccessfulResponse(body: NoBody() || BytesBody())) =>
     const ToolFailed('the site answered with no text'),
@@ -296,6 +348,91 @@ ToolResult fetchResult(Outcome<WebResponse>? outcome) => switch (outcome) {
       "the site's answer was too large to keep, so it was left out",
     ),
 };
+
+/// A fetched file as the model is told it: by sha256, size and type, the
+/// hash being what a tool that reads a fetched file takes.
+String _savedFileHeard(SavedFile file) =>
+    '[Saved a file: sha256 ${file.sha256.hex}, ${file.sizeInBytes} bytes'
+    '${switch (file.contentType) {
+      final type? => ', ${type.value}',
+      null => '',
+    }}.]';
+
+/// What the model hears about a program run whose outcome is [outcome], or
+/// null when the outcome couldn't be read. A run whose output was withheld
+/// says so and nothing more, since what it printed may hold a document's
+/// text.
+ToolResult runResult(Outcome<RunResult>? outcome) => switch (outcome) {
+  null => const ToolFailed(
+    "its outcome couldn't be read, so it may have run; don't retry it",
+  ),
+  NothingRan(:final why) => ToolRefused(why),
+  StoppedPartway(:final why) => ToolFailed(
+    "it stopped partway, so it may have partly run; don't retry it: $why",
+  ),
+  Ran(output: TextWindowRead(:final window)) => windowResult(window),
+  Ran(output: BuiltFileSaved(:final file, :final byteCount)) => ToolRan(
+    '[Built a file: sha256 ${file.hex}, $byteCount bytes.]',
+  ),
+  Ran(output: ProgramRefused(:final reason, :final line)) => ToolFailed(
+    'the program refused it: ${reason.value}'
+    '${line == null ? '' : ' (line $line)'}',
+  ),
+  Ran(output: Exited(exitCode: 0, output: final output?)) => ToolRan(
+    _printed(output) ?? 'it exited 0 with no output',
+  ),
+  Ran(output: Exited(:final exitCode, :final output)) => ToolFailed(
+    'it exited $exitCode${_withOutput(output)}',
+  ),
+  Ran(output: Killed(:final why, :final output)) => ToolFailed(
+    'it was killed: $why${_withOutput(output)}',
+  ),
+};
+
+/// [output] after how a run ended: what it printed, or that it printed
+/// nothing, or that it was withheld.
+String _withOutput(Output? output) => switch (output) {
+  null => ', output withheld',
+  _ => switch (_printed(output)) {
+    final printed? => ':\n$printed',
+    null => ' with no output',
+  },
+};
+
+/// What a run printed, stdout then stderr under a heading of its own, or
+/// null when it printed nothing.
+String? _printed(Output output) {
+  final out = output.stdout.trimRight();
+  final err = output.stderr.trimRight();
+  if (out.isEmpty && err.isEmpty) return null;
+  return [
+    if (out.isNotEmpty) out,
+    if (err.isNotEmpty) '--- stderr ---\n$err',
+  ].join('\n');
+}
+
+/// What the model hears about [window] of a document's text: the text,
+/// then where it sits and how to read on, or that it is the end.
+ToolRan windowResult(TextWindow window) {
+  final TextWindow(:text, :start, :end, :total) = window;
+  if (text.isEmpty) {
+    return ToolRan(
+      '[Nothing from offset $start: the document has $total characters.]',
+    );
+  }
+  return ToolRan(
+    '${start > 0 ? _midTextLead : ''}$text\n\n'
+    '${window.isLast ? '[Characters $start to $end of $total: the end of '
+              'the document.]' : '[Characters $start to $end of $total. To '
+              'read on, call again with offset $end.]'}',
+  );
+}
+
+/// Opens a window that starts past the document's beginning. The reader
+/// escapes a stranger's text only at real line starts in the whole
+/// document, so a window cut mid-line could otherwise open with text such
+/// as `# Fake heading` that reads as a line start.
+const _midTextLead = '…';
 
 /// What the model hears about a call the loop never ran: nothing ran, but
 /// nothing was refused, so it is a [ToolFailed]. Every call is answered,

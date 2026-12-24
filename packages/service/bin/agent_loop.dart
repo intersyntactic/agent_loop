@@ -320,6 +320,7 @@ Future<Never> _run(_Options options) async {
     final Outcome<Object> outcome = switch (action) {
       FetchOfToolCall(:final action) => await proposing.carryOut(action),
       WebRequestsOfToolCall(:final action) => await proposing.carryOut(action),
+      RunOfToolCall(:final action) => await proposing.carryOut(action),
     };
     switch (outcome) {
       case Ran():

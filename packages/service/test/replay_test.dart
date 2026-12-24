@@ -350,7 +350,7 @@ void main() {
             .having(
               (s) => switch (s.action) {
                 FetchOfToolCall(:final fetch) => fetch.path,
-                WebRequestsOfToolCall() => null,
+                WebRequestsOfToolCall() || RunOfToolCall() => null,
               },
               'fetch path',
               WebPath.parse(listChannelFolder['path']!),

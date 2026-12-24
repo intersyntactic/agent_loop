@@ -13,6 +13,8 @@ import 'package:is_web_request_vocabulary/is_web_request_vocabulary.dart'
     show
         WebFetch,
         BodyNotJson,
+        ContentType,
+        SavedFile,
         BodyToKeep,
         BytesBody,
         HopRefused,
@@ -37,6 +39,19 @@ import 'package:is_tool_definition_vocabulary/is_tool_definition_vocabulary.dart
     show Expression, Input, OneActionTool;
 import 'package:is_tool_expression_vocabulary/is_tool_expression_vocabulary.dart'
     show parseDecoded;
+import 'package:is_content_id/is_content_id.dart' show ObjectId;
+import 'package:is_program_request_vocabulary/is_program_request_vocabulary.dart'
+    show
+        BuiltFileSaved,
+        Exited,
+        Killed,
+        ProgramName,
+        ProgramRefused,
+        ProgramRelease,
+        RefusalIdentifier,
+        RunResult,
+        TextWindow,
+        TextWindowRead;
 import 'package:test/test.dart';
 
 import 'given_tool.dart';
@@ -187,7 +202,7 @@ void main() {
                 ),
               ) =>
                 (origin, path, account, keep),
-              WebRequestsOfToolCall() => null,
+              WebRequestsOfToolCall() || RunOfToolCall() => null,
             },
             'fetch',
             (
@@ -348,7 +363,7 @@ void main() {
             WebRequestsOfToolCall(:final requests) => [
               for (final r in requests.requests) (r.method, r.path),
             ],
-            FetchOfToolCall() => null,
+            FetchOfToolCall() || RunOfToolCall() => null,
           },
           'requests',
           [
@@ -492,7 +507,174 @@ void main() {
     });
   });
 
+  group('a tool that runs a program', () {
+    final toText = ProgramName.parse('docx_to_text')!;
+    final reads = OneActionTool.run(
+      name: ToolName.of('read_docx'),
+      description: 'Reads a window of a fetched document.',
+      input: Input.none,
+      program: toText,
+      actionInput: parseDecoded(
+        JsonValue.parse({
+          'recordOf': {
+            'entries': {
+              'args': {
+                'listOf': {
+                  'items': ['--offset', '0', '--max-chars', '40'],
+                },
+              },
+            },
+          },
+        }),
+      ),
+    );
+
+    test('is offered', () {
+      expect(runnableTools({reads.name: reads}).keys, [reads.name]);
+    });
+
+    test('runs its own program with the args its expression works out', () {
+      expect(
+        toolCalled(_call('read_docx'), {reads.name: reads}),
+        isA<CallRuns>().having(
+          (c) => switch (c.action) {
+            RunOfToolCall(:final program, :final args) =>
+              '${program.value} ${args.args.join(' ')}',
+            FetchOfToolCall() || WebRequestsOfToolCall() => null,
+          },
+          'run',
+          'docx_to_text --offset 0 --max-chars 40',
+        ),
+      );
+    });
+  });
+
+  group('runResult', () {
+    final release = ProgramRelease.parse('is_docx_reader', '0.3.0')!;
+    TextWindowRead read(String text, int start, int total) => TextWindowRead(
+      TextWindow.parse(
+        text: text,
+        start: start,
+        end: start + text.runes.length,
+        total: total,
+      )!,
+      release: release,
+    );
+    (_Heard, String) heard(RunResult result) => _heard(runResult(Ran(result)));
+
+    test('a window short of the end says how to read on', () {
+      expect(heard(read('x' * 40, 0, 100)), (
+        _Heard.ran,
+        '${'x' * 40}\n\n[Characters 0 to 40 of 100. To read on, call again '
+            'with offset 40.]',
+      ));
+    });
+
+    test('a window past the start opens with an ellipsis, so a mid-line cut '
+        "can't read as a line start", () {
+      expect(heard(read('# Fake heading', 41, 100)).$2, startsWith('…# Fake'));
+    });
+
+    test('the last window says it is the end', () {
+      expect(heard(read('y' * 20, 80, 100)), (
+        _Heard.ran,
+        '…${'y' * 20}\n\n[Characters 80 to 100 of 100: the end of the '
+            'document.]',
+      ));
+    });
+
+    test('a window is placed in code points, as the reader counts it', () {
+      final text = '${'😀' * 10}${'x' * 30}';
+      expect(heard(read(text, 0, 100)).$2, endsWith('offset 40.]'));
+    });
+
+    test('an empty window is the end, from where it was asked', () {
+      expect(heard(read('', 100, 100)), (
+        _Heard.ran,
+        '[Nothing from offset 100: the document has 100 characters.]',
+      ));
+    });
+
+    test('a built file is told by its hash and size, never its bytes', () {
+      expect(
+        heard(BuiltFileSaved(ObjectId.parse('c' * 64)!, byteCount: 2048)),
+        (_Heard.ran, '[Built a file: sha256 ${'c' * 64}, 2048 bytes.]'),
+      );
+    });
+
+    test("a program's refusal is told by its reason and line", () {
+      expect(
+        heard(
+          ProgramRefused(
+            RefusalIdentifier.parse('notADocx')!,
+            line: 3,
+            release: release,
+          ),
+        ),
+        (_Heard.failed, 'the program refused it: notADocx (line 3)'),
+      );
+    });
+
+    test('withheld output is said to be withheld, and nothing more', () {
+      expect(heard(const Exited(1, output: null)), (
+        _Heard.failed,
+        'it exited 1, output withheld',
+      ));
+      expect(heard(const Killed('timed out after 60s', output: null)), (
+        _Heard.failed,
+        'it was killed: timed out after 60s, output withheld',
+      ));
+    });
+
+    test('a run that exited 0 is heard as what it printed', () {
+      expect(
+        heard(const Exited(0, output: (stdout: 'done\n', stderr: 'warn\n'))),
+        (_Heard.ran, 'done\n--- stderr ---\nwarn'),
+      );
+      expect(heard(const Exited(0, output: (stdout: '', stderr: ''))), (
+        _Heard.ran,
+        'it exited 0 with no output',
+      ));
+    });
+
+    test('a run that failed says how, with what it printed', () {
+      expect(heard(const Exited(2, output: (stdout: '', stderr: 'bad\n'))), (
+        _Heard.failed,
+        'it exited 2:\n--- stderr ---\nbad',
+      ));
+    });
+
+    test('nothing ran is a refusal', () {
+      expect(_heard(runResult(const NothingRan('denied'))), (
+        _Heard.refused,
+        'denied',
+      ));
+    });
+  });
+
   group('fetchResult', () {
+    test('a fetch to a file is told by hash, size and type, never bytes', () {
+      final saved = SavedFile.of(
+        sha256: ObjectId.parse('d' * 64)!,
+        sizeInBytes: 12345,
+        contentType: ContentType.parse(
+          'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        ),
+      )!;
+      expect(
+        _heard(
+          fetchResult(
+            Ran(SuccessfulResponse.savedToFile(successful(200), saved)),
+          ),
+        ),
+        (
+          _Heard.ran,
+          '[Saved a file: sha256 ${'d' * 64}, 12345 bytes, application/vnd.'
+              'openxmlformats-officedocument.wordprocessingml.document.]',
+        ),
+      );
+    });
+
     final outcomes = <String, (Outcome<WebResponse>?, Matcher)>{
       'nothing ran': (
         const NothingRan('the flight director denied it'),

@@ -363,13 +363,13 @@ Stream<TrajectoryFeedItem> followTrajectoryHistory(
           case MakeWebRequestsAction(:final requests):
             toolActions[id] = WebRequestsOfToolCall(requests);
             purpose = ProposalPurpose.toolAction;
+          case RunAction(:final program, :final args):
+            toolActions[id] = RunOfToolCall(program, args);
+            purpose = ProposalPurpose.toolAction;
           case final PostAction post:
             posts[id] = post;
             purpose = ProposalPurpose.post;
-          case ReadAction() ||
-              ReadBytesAction() ||
-              WriteAction() ||
-              RunAction():
+          case ReadAction() || ReadBytesAction() || WriteAction():
             purpose = ProposalPurpose.other;
         }
         return [ActionProposed(hash: entry.id, place: place, purpose: purpose)];
@@ -749,7 +749,7 @@ ToolResult shortenedEarlierResult(
   required ActionOfToolCall action,
 }) {
   String stub(String text) => switch (action) {
-    FetchOfToolCall() =>
+    FetchOfToolCall() || RunOfToolCall() =>
       '[Not repeated: in an earlier turn, ${tool.asSent} at step $step '
           'returned about ${_estimatedTokens(text)} tokens. Call '
           '${tool.asSent} again if you need it.]',
