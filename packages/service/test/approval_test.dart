@@ -354,6 +354,24 @@ void main() {
       );
     });
 
+    test('a verdict logged after a proposal, before its outcome, is not '
+        'covered by it', () {
+      expect(
+        _owed([
+          ..._waiting(),
+          _tick('someone'),
+          _again(0),
+          _tick('nick'),
+          _callWaits('again0'),
+        ]),
+        isA<LaterProposalOwed>().having(
+          (o) => o.place,
+          'place',
+          ProposedAgainAfterVerdict.at(_callPlace, 1),
+        ),
+      );
+    });
+
     for (final (how, result) in [
       ('ran', const ToolRan('3 files')),
       ('failed', const ToolFailed('the site answered 500')),
