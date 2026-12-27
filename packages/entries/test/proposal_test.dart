@@ -41,6 +41,10 @@ final _each = <Action<Object>>[
     ModelRequestEntryId(request: fixtureEntryId('the request')),
   ),
   PostAction(PostContent(text: PostText.parse('done')!)),
+  PostApprovalCardAction(
+    deniedProposal: fixtureEntryId('the denied proposal'),
+    why: PostText.parse('the customer asked for it')!,
+  ),
 ];
 
 void main() {

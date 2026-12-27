@@ -10,17 +10,17 @@ workspace:
 
 dependency_overrides:
   is_relayed_event_vocabulary:
-    git: {url: https://github.com/intersyntactic/relayed_event_vocabulary, ref: 6fb9e4509e7b1754e6bc0c6d0cbcae3144993c84}
+    git: {url: https://github.com/intersyntactic/relayed_event_vocabulary, ref: 36983a8614f28134a9e94ba2bc232ad0545db19e}
   is_node_vocabulary:
     git: {url: https://github.com/intersyntactic/node_vocabulary, ref: b72c08e2b372c36e44e9b1444f9ef4c65dcf799b}
   is_conversation_vocabulary:
-    git: {url: https://github.com/intersyntactic/conversation_vocabulary, ref: f52d26f2e248590ddba6d154a8ba61773c7fe968}
+    git: {url: https://github.com/intersyntactic/conversation_vocabulary, ref: 960fd36429a9df59016a5a81f15fc2066dc04e00}
   is_action_vocabulary:
-    git: {url: https://github.com/intersyntactic/action_vocabulary, ref: e439ebf8222d1f615013a7d788eaa0073833c169}
+    git: {url: https://github.com/intersyntactic/action_vocabulary, ref: 3766eb6006c1bf4e04630a24f73881ed994e28cc}
   is_tool_definition_vocabulary:
-    git: {url: https://github.com/intersyntactic/tool_definition_vocabulary, ref: b2bd4ddb8e83ff5351c1633c0fd2b5b2771f1f70}
+    git: {url: https://github.com/intersyntactic/tool_definition_vocabulary, ref: a35a48cad3967e43e2cdde3ef6dc35c2ccc81e35}
   is_flight_rules:
-    git: {url: https://github.com/intersyntactic/flight_rules, ref: 342dc494ae1fac118662872bc205bff20d0849e4}
+    git: {url: https://github.com/intersyntactic/flight_rules, ref: 0df5b31c376f1e7f6b3efba21269fa38a60b477f}
   is_tool_expression_language:
     git: {url: https://github.com/intersyntactic/tool_expression_language, ref: ec0e886d5c24f996ac899c9d144a69093aa9fb73}
   is_tool_call_handler:
@@ -28,4 +28,6 @@ dependency_overrides:
   is_docking_station_entries:
     git: {url: https://github.com/intersyntactic/docking_station, path: packages/entries, ref: 6ccb124943d6e5745ad3b6f5e24e6f1b2c2a73b7}
   is_outcome_vocabulary:
-    git: {url: https://github.com/intersyntactic/outcome_vocabulary, ref: 778aba1f76b56d38edd97ee333ccc37f2c67bfbe}
+    git: {url: https://github.com/intersyntactic/outcome_vocabulary, ref: a82e572bfc2dc8f35704537974bb84537f9860c7}
+  is_model_vocabulary:
+    git: {url: https://github.com/intersyntactic/model_vocabulary, ref: 1a12e9d06251800ef021cae6b7d14dbeb24127c7}

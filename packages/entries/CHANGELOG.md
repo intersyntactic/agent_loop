@@ -10,7 +10,9 @@
   proposed at, a new sealed `FirstProposalOfAnAction` that
   `ProposedForAnIntent` and `ProposedForThePost` extend, so a model call has
   neither. An exhaustive switch over `PlaceInTrajectory` needs the new cases.
-- On `is_action_vocabulary` ^0.6.0.
+- On `is_action_vocabulary` ^0.6.0, whose `PostApprovalCardAction` a loop
+  may propose, `is_model_vocabulary` ^0.11.1, `is_outcome_vocabulary` ^0.6.0 and
+  `is_program_request_vocabulary` ^0.8.1.
 
 ## 0.5.0
 

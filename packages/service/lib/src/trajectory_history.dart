@@ -23,6 +23,7 @@ import 'package:is_action_vocabulary/is_action_vocabulary.dart'
         FetchAction,
         MakeWebRequestsAction,
         PostAction,
+        PostApprovalCardAction,
         ReadAction,
         ReadBytesAction,
         RunAction,
@@ -401,6 +402,8 @@ Stream<TrajectoryFeedItem> followTrajectoryHistory(
           case final PostAction post:
             posts[id] = post;
             purpose = ProposalPurpose.post;
+          case PostApprovalCardAction():
+            purpose = ProposalPurpose.other;
         }
         return [ActionProposed(hash: entry.id, place: place, purpose: purpose)];
       }

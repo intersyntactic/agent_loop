@@ -165,8 +165,8 @@ packages:
     dependency: "direct overridden"
     description:
       path: "."
-      ref: e439ebf8222d1f615013a7d788eaa0073833c169
-      resolved-ref: e439ebf8222d1f615013a7d788eaa0073833c169
+      ref: "3766eb6006c1bf4e04630a24f73881ed994e28cc"
+      resolved-ref: "3766eb6006c1bf4e04630a24f73881ed994e28cc"
       url: "https://github.com/intersyntactic/action_vocabulary"
     source: git
     version: "0.6.0"
@@ -182,8 +182,8 @@ packages:
     dependency: "direct overridden"
     description:
       path: "."
-      ref: f52d26f2e248590ddba6d154a8ba61773c7fe968
-      resolved-ref: f52d26f2e248590ddba6d154a8ba61773c7fe968
+      ref: "960fd36429a9df59016a5a81f15fc2066dc04e00"
+      resolved-ref: "960fd36429a9df59016a5a81f15fc2066dc04e00"
       url: "https://github.com/intersyntactic/conversation_vocabulary"
     source: git
     version: "0.17.0"
@@ -224,8 +224,8 @@ packages:
     dependency: "direct overridden"
     description:
       path: "."
-      ref: "342dc494ae1fac118662872bc205bff20d0849e4"
-      resolved-ref: "342dc494ae1fac118662872bc205bff20d0849e4"
+      ref: "0df5b31c376f1e7f6b3efba21269fa38a60b477f"
+      resolved-ref: "0df5b31c376f1e7f6b3efba21269fa38a60b477f"
       url: "https://github.com/intersyntactic/flight_rules"
     source: git
     version: "0.34.0"
@@ -254,13 +254,14 @@ packages:
     source: hosted
     version: "0.11.0"
   is_model_vocabulary:
-    dependency: transitive
+    dependency: "direct overridden"
     description:
-      name: is_model_vocabulary
-      sha256: "2cac5f02765ed415b9e43714aea7eafa7fe82a383018dfa8f9bd602b8d33a503"
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.10.0"
+      path: "."
+      ref: "1a12e9d06251800ef021cae6b7d14dbeb24127c7"
+      resolved-ref: "1a12e9d06251800ef021cae6b7d14dbeb24127c7"
+      url: "https://github.com/intersyntactic/model_vocabulary"
+    source: git
+    version: "0.11.1"
   is_node_vocabulary:
     dependency: "direct overridden"
     description:
@@ -274,11 +275,11 @@ packages:
     dependency: "direct overridden"
     description:
       path: "."
-      ref: "778aba1f76b56d38edd97ee333ccc37f2c67bfbe"
-      resolved-ref: "778aba1f76b56d38edd97ee333ccc37f2c67bfbe"
+      ref: a82e572bfc2dc8f35704537974bb84537f9860c7
+      resolved-ref: a82e572bfc2dc8f35704537974bb84537f9860c7
       url: "https://github.com/intersyntactic/outcome_vocabulary"
     source: git
-    version: "0.5.1"
+    version: "0.6.0"
   is_program_request_vocabulary:
     dependency: transitive
     description:
@@ -307,8 +308,8 @@ packages:
     dependency: "direct overridden"
     description:
       path: "."
-      ref: "6fb9e4509e7b1754e6bc0c6d0cbcae3144993c84"
-      resolved-ref: "6fb9e4509e7b1754e6bc0c6d0cbcae3144993c84"
+      ref: "36983a8614f28134a9e94ba2bc232ad0545db19e"
+      resolved-ref: "36983a8614f28134a9e94ba2bc232ad0545db19e"
       url: "https://github.com/intersyntactic/relayed_event_vocabulary"
     source: git
     version: "0.13.0"
@@ -325,8 +326,8 @@ packages:
     dependency: "direct overridden"
     description:
       path: "."
-      ref: b2bd4ddb8e83ff5351c1633c0fd2b5b2771f1f70
-      resolved-ref: b2bd4ddb8e83ff5351c1633c0fd2b5b2771f1f70
+      ref: a35a48cad3967e43e2cdde3ef6dc35c2ccc81e35
+      resolved-ref: a35a48cad3967e43e2cdde3ef6dc35c2ccc81e35
       url: "https://github.com/intersyntactic/tool_definition_vocabulary"
     source: git
     version: "0.14.1"

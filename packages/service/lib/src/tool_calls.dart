@@ -52,6 +52,7 @@ import 'package:is_action_vocabulary/is_action_vocabulary.dart'
         AskTheModelAction,
         NotAnAction,
         PostAction,
+        PostApprovalCardAction,
         ReadAction,
         ReadBytesAction,
         RunAction,
@@ -107,6 +108,7 @@ sealed class ActionOfToolCall {
     ActionCase.readBytes ||
     ActionCase.write ||
     ActionCase.post ||
+    ActionCase.postApprovalCard ||
     ActionCase.askTheModel => false,
   };
 
@@ -119,6 +121,7 @@ sealed class ActionOfToolCall {
     ReadBytesAction() ||
     WriteAction() ||
     PostAction() ||
+    PostApprovalCardAction() ||
     AskTheModelAction() => null,
   };
 
