@@ -41,11 +41,15 @@ import 'package:is_docking_station_entries/is_docking_station_entries.dart'
         MessageSaidAdmitted,
         SaidOnTrajectory,
         SaidStartsTrajectory,
+        ShownMessageJudgedOnTrajectory,
         decodeDecision;
 import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart'
-    show MessageSaid, WhetherSaidByAPerson;
+    show MessageSaid, ShownMessageJudged, WhetherSaidByAPerson;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
-    show AddressInExternalSystem;
+    show
+        AddressInExternalSystem,
+        ServerAssignedMessageId,
+        VerdictOnShownMessage;
 import 'package:checked_json/checked_json.dart'
     show JsonObject, VouchedJsonValue;
 import 'package:is_flight_rules/is_flight_rules.dart' show TrajectoryMakeup;
@@ -136,6 +140,30 @@ final class SaidByUser extends TrajectoryEvent {
   /// Where this was said, in the external system it came from: a post answering
   /// this turn goes back here.
   final AddressInExternalSystem address;
+}
+
+/// Someone's [verdict] on [to], a message the agent posted, such as a press
+/// of a card's button, read from its `event-admitted-to-mission` entry. It
+/// can reach the logbook before the outcome that records [to] as posted,
+/// since a person can press while the post's driver is still writing.
+///
+/// The model is shown nothing of it: whether [from] may approve anything is
+/// the flight director's to say, and this alone doesn't.
+final class ShownMessageJudgedByUser extends TrajectoryEvent {
+  const ShownMessageJudgedByUser({
+    required super.hash,
+    required this.from,
+    required this.to,
+    required this.verdict,
+  });
+
+  final ActorId from;
+
+  /// The id its platform's server gave the message, as the post's outcome
+  /// records it.
+  final ServerAssignedMessageId to;
+
+  final VerdictOnShownMessage verdict;
 }
 
 /// The model's output to a call this loop proposed, read from the flight
@@ -300,14 +328,14 @@ final Set<Kind> kindsTheLoopReads = {
 };
 
 /// Every event on [trajectory], live, in logbook order: the loop's own
-/// summary markers and proposals, and every `MessageSaid` the docking
-/// station admitted to it. trajectory_runner's feed hands each loop only its
+/// summary markers and proposals, and every `MessageSaid` and
+/// `ShownMessageJudged` the docking station admitted to it. trajectory_runner's feed hands each loop only its
 /// own trajectory, but the logbook itself grants reads by kind, never by
 /// trajectory, so each entry is kept only when it is this one's: a
 /// proposal or marker when the service
 /// says its chain is [trajectory]'s, an admission when it names
 /// [trajectory] (or, starting one, is it). An admission whose reading is
-/// not something said (a join, a change) is skipped: this loop has nothing
+/// neither (a join, a change) is skipped: this loop has nothing
 /// to render for it yet.
 ///
 /// The relay's raw events are not subscribed to: what the loop needs of an
@@ -450,6 +478,24 @@ Stream<TrajectoryFeedItem> followTrajectoryHistory(
         'admission ${entry.id.hex} does not read as a docking station '
         'decision',
       );
+    }
+    if (decision case ShownMessageJudgedOnTrajectory(
+      trajectory: final on,
+      translatedEvent: ShownMessageJudged(
+        :final from,
+        :final to,
+        :final verdict,
+      ),
+    )) {
+      return [
+        if (on == trajectory)
+          ShownMessageJudgedByUser(
+            hash: entry.id,
+            from: from,
+            to: to,
+            verdict: verdict,
+          ),
+      ];
     }
     if (decision is! MessageSaidAdmitted) return const [];
     final onThisTrajectory = switch (decision) {
@@ -697,6 +743,7 @@ List<ModelInputItem> trajectoryInput(
         ToolActionEnded() ||
         PostEnded() ||
         SummaryAsked() ||
+        ShownMessageJudgedByUser() ||
         TrajectoryStarted() => const [],
       },
   ];
@@ -727,6 +774,7 @@ Set<ObjectId> _toolResultsSentInAnEarlierTurn(List<TrajectoryEvent> history) {
           SummaryByAgent() ||
           SummaryAsked() ||
           ActionProposed() ||
+          ShownMessageJudgedByUser() ||
           TrajectoryStarted():
         continue;
     }
@@ -828,6 +876,7 @@ bool mayEndTurnWithoutPosting(List<TrajectoryEvent> history) =>
           PostEnded() ||
           SummaryByAgent() ||
           SummaryAsked() ||
+          ShownMessageJudgedByUser() ||
           TrajectoryStarted():
         continue;
     }
@@ -886,6 +935,7 @@ String shownText(ModelOutput output) => switch (output) {
       case TrajectoryStarted(:final makeup):
         return (makeup: makeup, why: null);
       case SaidByUser() ||
+          ShownMessageJudgedByUser() ||
           SaidByAgent() ||
           ModelCallEndedUnanswered() ||
           ToolActionEnded() ||
@@ -923,6 +973,7 @@ String shownText(ModelOutput output) => switch (output) {
           SummaryByAgent() ||
           SummaryAsked() ||
           ActionProposed() ||
+          ShownMessageJudgedByUser() ||
           TrajectoryStarted():
         continue;
     }
@@ -950,6 +1001,7 @@ SaidByUser? unansweredTurn(List<TrajectoryEvent> history) {
           SummaryByAgent() ||
           SummaryAsked() ||
           ActionProposed() ||
+          ShownMessageJudgedByUser() ||
           TrajectoryStarted():
         continue;
     }

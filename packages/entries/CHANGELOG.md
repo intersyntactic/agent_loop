@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.6.0
+
+- An action that waits on a person's yes has two more kinds of
+  `PlaceInTrajectory`: `ProposedForAnApprovalCard`, its card, written
+  `[step, intent, action, "approval-card"]`, and `ProposedAgainAfterVerdict`,
+  each later proposal, written `[step, intent, action, "again", time]`. For
+  a post, `intent` is `"post"`. Both hold the place the action was first
+  proposed at, a new sealed `FirstProposalOfAnAction` that
+  `ProposedForAnIntent` and `ProposedForThePost` extend, so a model call has
+  neither. An exhaustive switch over `PlaceInTrajectory` needs the new cases.
+- On `is_action_vocabulary` ^0.6.0.
+
 ## 0.5.0
 
 - On the r4.1 docx-on-files vocabularies: `is_action_vocabulary` ^0.4.1,

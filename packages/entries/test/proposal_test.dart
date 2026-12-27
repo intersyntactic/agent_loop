@@ -181,11 +181,57 @@ void main() {
     expect(ProposedForTheModelCall.at(1), isNot(ProposedForTheModelCall.at(2)));
   });
 
+  test("an action's approval card and its later proposals have places named "
+      'from its first, read back strictly', () {
+    final call = ProposedForAnIntent.at(2, 1, 5);
+    final post = ProposedForThePost.at(2, 1);
+    final places = [
+      ProposedForAnApprovalCard.of(call),
+      ProposedForAnApprovalCard.of(post),
+      ProposedAgainAfterVerdict.at(call, 0),
+      ProposedAgainAfterVerdict.at(post, 3),
+    ];
+    expect(
+      [for (final p in places) p.toJson()],
+      [
+        [2, 1, 5, 'approval-card'],
+        [2, 'post', 1, 'approval-card'],
+        [2, 1, 5, 'again', 0],
+        [2, 'post', 1, 'again', 3],
+      ],
+    );
+    for (final place in places) {
+      expect(
+        PlaceInTrajectory.parse(jsonDecode(jsonEncode(place.toJson()))),
+        place,
+      );
+    }
+    expect({...places, call, post}, hasLength(6));
+    for (final json in [
+      [2, 'model-call', 'approval-card'],
+      [2, 'model-call', 'again', 0],
+      [2, 1, 5, 'approval-card', 0],
+      [2, 1, 5, 'approval-card', 'approval-card'],
+      [2, 1, 5, 'again'],
+      [2, 1, 5, 'again', -1],
+      [2, 1, 5, 'again', '0'],
+      [2, 1, 5, 'again', 0, 'again', 0],
+      [2, -1, 5, 'approval-card'],
+      [2, 'post', -1, 'again', 0],
+    ]) {
+      expect(PlaceInTrajectory.parse(json), isNull, reason: '$json');
+    }
+    expect(() => ProposedAgainAfterVerdict.at(call, -1), throwsArgumentError);
+  });
+
   test('within a step the model call comes first, then each intent, then the '
       "post's actions", () {
     final inOrder = <PlaceInTrajectory>[
       ProposedForTheModelCall.at(1),
       ProposedForAnIntent.at(1, 0, 0),
+      ProposedForAnApprovalCard.of(ProposedForAnIntent.at(1, 0, 0)),
+      ProposedAgainAfterVerdict.at(ProposedForAnIntent.at(1, 0, 0), 0),
+      ProposedAgainAfterVerdict.at(ProposedForAnIntent.at(1, 0, 0), 1),
       ProposedForAnIntent.at(1, 0, 9),
       ProposedForAnIntent.at(1, 1, 0),
       ProposedForThePost.at(1, 0),

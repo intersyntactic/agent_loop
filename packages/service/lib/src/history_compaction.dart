@@ -62,6 +62,7 @@ bool _isSummaryCall(TrajectoryEvent event) => switch (event) {
   ToolActionEnded() ||
   PostEnded() ||
   ActionProposed() ||
+  ShownMessageJudgedByUser() ||
   TrajectoryStarted() => false,
 };
 

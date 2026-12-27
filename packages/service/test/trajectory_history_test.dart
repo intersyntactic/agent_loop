@@ -34,6 +34,7 @@ import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart'
         EventKey,
         MessageSaid,
         PersonChoseCallSettings,
+        ShownMessageJudged,
         WhetherForTheAgent,
         WhetherSaidByAPerson;
 import 'package:is_tool_call_handler/is_tool_call_handler.dart' show Result;
@@ -67,7 +68,9 @@ import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
         PinName,
         PostEndpoint,
         ReceivedText,
+        ServerAssignedMessageId,
         SourceMessageId,
+        HeldOffVerdict,
         UserSaid;
 import 'package:is_model_vocabulary/is_model_vocabulary.dart'
     show Effort, ModelAndAccount, ModelName, ToolFailed, ToolRan, ToolRefused;
@@ -337,6 +340,59 @@ void main() {
       [for (final e in items.whereType<TrajectoryEvent>()) e.hash],
       [mine],
     );
+  });
+
+  test("keeps a verdict on a message the agent posted, only its own "
+      "trajectory's, and shows the model nothing of it", () async {
+    var written = 0;
+    Future<ObjectId> judge(String message, {required TrajectoryId on}) async {
+      final n = written++;
+      final raw = await rawWriter.write(
+        Kind.parse('event')!,
+        Uint8List.fromList(utf8.encode('{"n":$n}')),
+      );
+      final (kind, body) = encodeDecision(
+        ShownMessageJudgedOnTrajectory(
+          (raw as client.Written).entry,
+          by: DecidedBy.rules,
+          translatedEvent: ShownMessageJudged(
+            addressInExternalSystem: AddressInExternalSystem.parse('teams:c1')!,
+            containingAddress: null,
+            addressedTo: null,
+            postEndpoint: null,
+            from: ActorId.parse('teams:u1')!,
+            key: EventKey.parse('k$n')!,
+            to: ServerAssignedMessageId.parse(message)!,
+            verdict: const HeldOffVerdict(),
+          ),
+          trajectory: on,
+        ),
+      );
+      return ((await rawWriter.write(kind, body)) as client.Written).entry;
+    }
+
+    await judge('card-1', on: TrajectoryId.parse('b2' * 32)!);
+    final mine = await judge('card-2', on: trajectoryUnderTest);
+
+    final items = <TrajectoryFeedItem>[];
+    final sub = followTrajectoryHistory(
+      reader,
+      trajectory: trajectoryUnderTest,
+    ).listen(items.add);
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    await sub.cancel();
+    final found = items.whereType<TrajectoryEvent>().toList();
+
+    expect(
+      found.single,
+      isA<ShownMessageJudgedByUser>()
+          .having((e) => e.hash, 'hash', mine)
+          .having((e) => e.from, 'from', ActorId.parse('teams:u1'))
+          .having((e) => e.to, 'to', ServerAssignedMessageId.parse('card-2'))
+          .having((e) => e.verdict, 'verdict', isA<HeldOffVerdict>()),
+    );
+    expect(_itemsOf(found), isEmpty);
+    expect(unansweredTurn(found), isNull);
   });
 
   group('the makeup a trajectory was admitted with', () {
@@ -714,6 +770,7 @@ void main() {
             ToolActionEnded() ||
             PostEnded() ||
             SaidByUser() ||
+            ShownMessageJudgedByUser() ||
             TrajectoryStarted() => '${e.runtimeType}',
           },
       ],
@@ -990,6 +1047,7 @@ void main() {
             SummaryByAgent() ||
             SummaryAsked() ||
             SaidByUser() ||
+            ShownMessageJudgedByUser() ||
             TrajectoryStarted() => '${e.runtimeType}',
           },
       ],
@@ -1128,6 +1186,7 @@ void main() {
             SummaryByAgent() ||
             SummaryAsked() ||
             SaidByUser() ||
+            ShownMessageJudgedByUser() ||
             TrajectoryStarted() => '${e.runtimeType}',
           },
       ],
