@@ -14,7 +14,7 @@ dependency_overrides:
   is_node_vocabulary:
     git: {url: https://github.com/intersyntactic/node_vocabulary, ref: b72c08e2b372c36e44e9b1444f9ef4c65dcf799b}
   is_conversation_vocabulary:
-    git: {url: https://github.com/intersyntactic/conversation_vocabulary, ref: 1529f66caa692204dce93fb8b14560096d1a6b00}
+    git: {url: https://github.com/intersyntactic/conversation_vocabulary, ref: f52d26f2e248590ddba6d154a8ba61773c7fe968}
   is_action_vocabulary:
     git: {url: https://github.com/intersyntactic/action_vocabulary, ref: e439ebf8222d1f615013a7d788eaa0073833c169}
   is_tool_definition_vocabulary:
@@ -27,3 +27,5 @@ dependency_overrides:
     git: {url: https://github.com/intersyntactic/tool_call_handler, ref: 720fa7ad9c87d6a3af3dcbf7680a682a042fb5a9}
   is_docking_station_entries:
     git: {url: https://github.com/intersyntactic/docking_station, path: packages/entries, ref: 6ccb124943d6e5745ad3b6f5e24e6f1b2c2a73b7}
+  is_outcome_vocabulary:
+    git: {url: https://github.com/intersyntactic/outcome_vocabulary, ref: 778aba1f76b56d38edd97ee333ccc37f2c67bfbe}

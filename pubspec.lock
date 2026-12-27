@@ -182,8 +182,8 @@ packages:
     dependency: "direct overridden"
     description:
       path: "."
-      ref: "1529f66caa692204dce93fb8b14560096d1a6b00"
-      resolved-ref: "1529f66caa692204dce93fb8b14560096d1a6b00"
+      ref: f52d26f2e248590ddba6d154a8ba61773c7fe968
+      resolved-ref: f52d26f2e248590ddba6d154a8ba61773c7fe968
       url: "https://github.com/intersyntactic/conversation_vocabulary"
     source: git
     version: "0.17.0"
@@ -271,13 +271,14 @@ packages:
     source: git
     version: "0.1.1"
   is_outcome_vocabulary:
-    dependency: transitive
+    dependency: "direct overridden"
     description:
-      name: is_outcome_vocabulary
-      sha256: "4906262e203dc02422a5b2c07e54db0c26e0a996df389678cc6f985f6f5a72eb"
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.5.0"
+      path: "."
+      ref: "778aba1f76b56d38edd97ee333ccc37f2c67bfbe"
+      resolved-ref: "778aba1f76b56d38edd97ee333ccc37f2c67bfbe"
+      url: "https://github.com/intersyntactic/outcome_vocabulary"
+    source: git
+    version: "0.5.1"
   is_program_request_vocabulary:
     dependency: transitive
     description:
