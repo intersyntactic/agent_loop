@@ -161,7 +161,7 @@ void main() {
     // The admission that admits the user's message, exactly as the
     // docking station would encode it.
     final admission = SaidOnTrajectory(
-      DeliveryItem.first(rawEventEntry),
+      rawEventEntry,
       by: DecidedBy.rules,
       translatedEvent: MessageSaid(
         addressInExternalSystem: AddressInExternalSystem.parse('teams:c1')!,
@@ -300,7 +300,7 @@ void main() {
       final event = (raw as client.Written).entry;
       final (kind, body) = encodeDecision(switch (on) {
         null => SaidStartsTrajectory(
-          DeliveryItem.first(event),
+          event,
           by: DecidedBy.rules,
           translatedEvent: said,
           mission: const StartsMission(),
@@ -308,7 +308,7 @@ void main() {
           trajectoryMakeup: JsonObject.of({'programsNetwork': 'nowhere'}),
         ),
         final trajectory => SaidOnTrajectory(
-          DeliveryItem.first(event),
+          event,
           by: DecidedBy.rules,
           translatedEvent: said,
           trajectory: trajectory,
@@ -376,14 +376,14 @@ void main() {
         );
         final (kind, body) = encodeDecision(switch (rules) {
           null => SaidOnTrajectory(
-            DeliveryItem.first(event),
+            event,
             by: DecidedBy.rules,
             translatedEvent: said,
             trajectory: trajectory,
             startsTurn: true,
           ),
           final makeup => SaidStartsTrajectory(
-            DeliveryItem.first(event),
+            event,
             by: DecidedBy.rules,
             translatedEvent: said,
             mission: const StartsMission(),
@@ -532,7 +532,7 @@ void main() {
       final asked = await rawEvent(0);
       final (saidKind, saidBody) = encodeDecision(
         SaidOnTrajectory(
-          DeliveryItem.first(asked),
+          asked,
           by: DecidedBy.rules,
           translatedEvent: MessageSaid(
             addressInExternalSystem: AddressInExternalSystem.parse('teams:c1')!,
@@ -559,7 +559,7 @@ void main() {
       final chose = await rawEvent(1);
       final (choiceKind, choiceBody) = encodeDecision(
         EventAboutEarlierMessageOnTrajectory(
-          DeliveryItem.first(chose),
+          chose,
           by: DecidedBy.rules,
           translatedEvent: PersonChoseCallSettings(
             addressInExternalSystem: AddressInExternalSystem.parse('teams:c1')!,
