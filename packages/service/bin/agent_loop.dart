@@ -27,7 +27,7 @@
 /// The model is offered the tools among those the trajectory was admitted
 /// with that the loop can run ([runnableTools]), inside the request
 /// ([offeredTools]); it logs the rest once it has caught up. An answer that
-/// calls tools ends its step with each call's fetch, worked out by TEL from
+/// calls tools ends its step with each call's action, worked out by TEL from
 /// the call ([toolCalled]), one at a time, each at its own intent; the next
 /// step asks the model again with every call's result. What to do next is
 /// always read from the history ([stepOwed]), so a restarted loop picks up
@@ -56,7 +56,7 @@ import 'package:is_model_vocabulary/is_model_vocabulary.dart'
         ProposedToolCalls,
         ToolName;
 import 'package:is_action_vocabulary/is_action_vocabulary.dart'
-    show AskTheModelAction, FetchAction, ModelRequestEntryId;
+    show AskTheModelAction, ModelRequestEntryId;
 import 'package:is_agent_loop_entries/is_agent_loop_entries.dart'
     show
         HistorySummaryAsked,
@@ -66,12 +66,10 @@ import 'package:is_agent_loop_entries/is_agent_loop_entries.dart'
         ProposedForThePost;
 import 'package:is_tool_call_handler/is_tool_call_handler.dart'
     show Done, Failed, NeedsAction, Result;
-import 'package:is_web_request_vocabulary/is_web_request_vocabulary.dart'
-    show WebFetch;
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_logbook_client/is_logbook_client.dart' show LogbookReader;
 import 'package:is_outcome_vocabulary/is_outcome_vocabulary.dart'
-    show NothingRan, Ran, StoppedPartway;
+    show NothingRan, Outcome, Ran, StoppedPartway;
 import 'package:is_trajectory_os_user_vocabulary/is_trajectory_os_user_vocabulary.dart'
     show LoopUser;
 import 'package:is_node_vocabulary/is_node_vocabulary.dart' show EntryId;
@@ -304,21 +302,26 @@ Future<Never> _run(_Options options) async {
     }
   }
 
-  // Proposes [fetch], [tool]'s action, at [place], and logs how it ended.
-  // What the model hears of the outcome is read from history.
+  // Proposes [action], [tool]'s, at [place], and logs how it ended. What
+  // the model hears of the outcome is read from history.
   Future<void> runTool(
     ProposedForAnIntent place,
     OneActionTool tool,
-    WebFetch fetch,
+    ActionOfToolCall action,
   ) async {
     final ProposedForAnIntent(:step, :intent) = place;
     latestOwn = place;
     stdout.writeln('agent_loop: running tool ${tool.name} at $place');
-    final outcome = await ProposesAtNextPlace.forIntent(
+    final proposing = ProposesAtNextPlace.forIntent(
       link,
       step: step,
       intent: intent,
-    ).carryOut(FetchAction(fetch));
+    );
+    final Outcome<Object> outcome = switch (action) {
+      FetchOfToolCall(:final action) => await proposing.carryOut(action),
+      WebRequestsOfToolCall(:final action) => await proposing.carryOut(action),
+      RunOfToolCall(:final action) => await proposing.carryOut(action),
+    };
     switch (outcome) {
       case Ran():
         stdout.writeln('agent_loop: tool ${tool.name} ran at $place');
@@ -358,8 +361,8 @@ Future<Never> _run(_Options options) async {
           'failure notice',
           turnAndStep: turnAndStep,
         );
-      case ToolActionOwed(:final place, :final tool, :final fetch):
-        await runTool(place, tool, fetch);
+      case ToolActionOwed(:final place, :final tool, :final action):
+        await runTool(place, tool, action);
       case ModelCallsSpent(:final step):
         await sayBack(
           step,

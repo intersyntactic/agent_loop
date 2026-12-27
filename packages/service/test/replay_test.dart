@@ -33,7 +33,16 @@ import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart'
     show WhetherSaidByAPerson;
 import 'package:is_node_vocabulary/is_node_vocabulary.dart' show ActorId;
 import 'package:is_web_address_vocabulary/is_web_address_vocabulary.dart'
-    show WebPath;
+    show Origin, WebPath;
+import 'package:is_web_request_vocabulary/is_web_request_vocabulary.dart'
+    show
+        BodyToKeep,
+        ChangingMethod,
+        ChangingRequests,
+        ProposedRequest,
+        WebFetch;
+import 'package:is_program_request_vocabulary/is_program_request_vocabulary.dart'
+    show Args, ProgramName;
 import 'package:test/test.dart';
 
 import 'given_tool.dart';
@@ -97,13 +106,37 @@ PostEnded _posted(String post, [PostArrival arrival = PostArrival.inFull]) =>
 ActionProposed _fetch(String seed, int step, {int call = 0}) => ActionProposed(
   hash: _id(seed),
   place: ProposedForAnIntent.at(step, call, 0),
-  purpose: ProposalPurpose.fetchFromWeb,
+  purpose: ProposalPurpose.toolAction,
 );
 
-/// The fetch proposed as [fetch] ended, and the model hears [result].
-FetchEnded _fetched(ToolResult result, String fetch) => FetchEnded(
+final _graph = Origin.parse('https://graph.microsoft.com')!;
+
+/// A fetch a tool proposes.
+final _aFetch = FetchOfToolCall(WebFetch(_graph, keep: BodyToKeep.text));
+
+/// Web requests a tool proposes that change something.
+final _aChange = WebRequestsOfToolCall(
+  ChangingRequests.of([
+    ProposedRequest.changeWithNoBody(_graph, method: ChangingMethod.put),
+  ])!,
+);
+
+/// A program run a tool proposes.
+final _aRun = RunOfToolCall(
+  ProgramName.parse('docx_to_text')!,
+  Args.parse([])!,
+);
+
+/// The tool action proposed as [fetch] ended, and the model hears [result].
+/// It is [_aFetch] unless [action] says otherwise.
+ToolActionEnded _fetched(
+  ToolResult result,
+  String fetch, {
+  ActionOfToolCall? action,
+}) => ToolActionEnded(
   hash: _id('end of $fetch'),
   proposed: _id(fetch),
+  action: action ?? _aFetch,
   result: result,
 );
 
@@ -323,7 +356,10 @@ void main() {
             .having((s) => s.place, 'place', ProposedForAnIntent.at(0, 0, 0))
             .having((s) => s.tool, 'tool', same(_listDocuments))
             .having(
-              (s) => s.fetch.path,
+              (s) => switch (s.action) {
+                FetchOfToolCall(:final fetch) => fetch.path,
+                WebRequestsOfToolCall() || RunOfToolCall() => null,
+              },
               'fetch path',
               WebPath.parse(listChannelFolder['path']!),
             ),
@@ -620,12 +656,15 @@ void main() {
         'returned about 300 tokens. Call list_documents again if you need '
         'it.]';
 
-    List<TrajectoryEvent> earlierTurn(ToolResult result) => [
+    List<TrajectoryEvent> earlierTurn(
+      ToolResult result, {
+      ActionOfToolCall? action,
+    }) => [
       _user('u1'),
       _proposed('p0', 0),
       _agent('a0', 'p0', calls: _callsListDocuments),
       _fetch('f0', 0),
-      _fetched(result, 'f0'),
+      _fetched(result, 'f0', action: action),
       _proposed('p1', 1),
       _agent('a1', 'p1'),
     ];
@@ -662,6 +701,36 @@ void main() {
       ], tools: _tools);
 
       expect(_show(input[2]), 'answer:toolu_1 failed $stub');
+    });
+
+    test('a long result of a change goes as a stub that says calling again '
+        'makes the change again', () {
+      final input = trajectoryInput([
+        ...earlierTurn(ToolRan(longText), action: _aChange),
+        _user('u2'),
+      ], tools: _tools);
+
+      expect(
+        _show(input[2]),
+        'answer:toolu_1 ran [Not repeated: in an earlier turn, list_documents '
+        'at step 0 answered with about 300 tokens. It changes something, so '
+        'calling list_documents again would make the change again.]',
+      );
+    });
+
+    test('a long result of a program run goes as a stub that says calling '
+        'again runs it again', () {
+      final input = trajectoryInput([
+        ...earlierTurn(ToolRan(longText), action: _aRun),
+        _user('u2'),
+      ], tools: _tools);
+
+      expect(
+        _show(input[2]),
+        'answer:toolu_1 ran [Not repeated: in an earlier turn, list_documents '
+        'at step 0 returned about 300 tokens. Calling list_documents again '
+        'runs its program again.]',
+      );
     });
 
     test('a result under the floor goes whole', () {

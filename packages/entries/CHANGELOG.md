@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.0
+
+- On the r4.1 docx-on-files vocabularies: `is_action_vocabulary` ^0.4.1,
+  `is_program_request_vocabulary` ^0.8.0, `is_web_request_vocabulary`
+  ^0.14.0 and `is_conversation_vocabulary` ^0.14.1. An action this loop
+  proposes may be a program run naming its `executable`, whose stdin may
+  be a fetched file, and a web request's body is text or a built file
+  named by its sha256. `ActionProposedByAgentLoop.read` reads them as
+  those vocabularies do; the entries' own types are unchanged.
+
 ## 0.4.0
 
 - On `is_action_vocabulary` ^0.4.0, the round that renames a sign-in to an

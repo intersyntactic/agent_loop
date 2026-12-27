@@ -23,10 +23,10 @@ ProposedRequest teamsPost(String text) => ProposedRequest.change(
   method: ChangingMethod.post,
   path: conversation,
   account: hart,
-  body: RequestBody(
+  body: TextRequestBody.of(
     jsonEncode({'type': 'message', 'text': text}),
     ContentType.json,
-  ),
+  )!,
 );
 
 /// One action of every case.
