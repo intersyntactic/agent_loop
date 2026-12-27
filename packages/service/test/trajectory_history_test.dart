@@ -11,22 +11,28 @@ import 'dart:typed_data';
 import 'package:is_agent_loop_service/is_agent_loop_service.dart';
 import 'package:is_action_vocabulary/is_action_vocabulary.dart'
     show
+        Action,
         AskTheModelAction,
         FetchAction,
         MakeWebRequestsAction,
         ModelRequestEntryId,
-        PostAction;
+        PostAction,
+        PostApprovalCardAction;
 import 'package:is_agent_loop_entries/is_agent_loop_entries.dart'
     show
         ActionProposedByAgentLoop,
         HistorySummaryAsked,
-        ProposedForTheModelCall;
+        ProposedAgainAfterVerdict,
+        ProposedForAnApprovalCard,
+        ProposedForTheModelCall,
+        ProposedForThePost;
 import 'package:is_outcome_vocabulary/is_outcome_vocabulary.dart'
     show
         Outcome,
         NothingRan,
         Ran,
         StoppedPartway,
+        WhatWouldFixIt,
         outcomeOfProposedActionToJson;
 import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart'
     show
@@ -71,7 +77,8 @@ import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
         ServerAssignedMessageId,
         SourceMessageId,
         HeldOffVerdict,
-        UserSaid;
+        UserSaid,
+        encodePostedMessage;
 import 'package:is_model_vocabulary/is_model_vocabulary.dart'
     show Effort, ModelAndAccount, ModelName, ToolFailed, ToolRan, ToolRefused;
 import 'package:checked_json/checked_json.dart' show JsonObject;
@@ -393,6 +400,118 @@ void main() {
     );
     expect(_itemsOf(found), isEmpty);
     expect(unansweredTurn(found), isNull);
+  });
+
+  test('an action that needs approval, its card and its later proposal are '
+      'read back from the logbook as the loop wrote them', () async {
+    final rootResult = await rawWriter.write(
+      Kind.usersAssignedToTrajectory,
+      Uint8List.fromList(
+        '{"trajectory":"${trajectoryUnderTest.hex}",'
+                '"mission":"${ObjectId.of(Uint8List.fromList('m'.codeUnits)).hex}",'
+                '"loopUser":"$uid","suit":"1002"}'
+            .codeUnits,
+      ),
+    );
+    final chain = TrajectoryChain(
+      writer: LogbookWriter('${tmp.path}/logbook.sock'),
+      tip: (rootResult as client.Written).entry,
+    );
+    final returned = StreamController<ReturnedResult>();
+    final link = TrajectoryProposalLink(
+      chain: chain,
+      returned: returned.stream,
+    );
+
+    // Proposes [action] through [proposing], and answers it with [outcome].
+    Future<EntryId> run<O extends Object>(
+      Action<O> action,
+      ProposesAtNextPlace proposing,
+      Outcome<O> outcome,
+      Object? Function(O output) outputToJson,
+    ) async {
+      final before = chain.tip;
+      final done = proposing.carryOut(action);
+      while (chain.tip == before) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      final proposedEntry = chain.tip!;
+      final proposed = EntryId.parse(proposedEntry.hex)!;
+      final body = jsonEncode(
+        outcomeOfProposedActionToJson(proposed, outcome.toJson(outputToJson)),
+      );
+      final written = await writeOutcomeAsTheModelDriver(
+        rawWriter,
+        uid,
+        proposedEntry,
+        utf8.encode(body),
+      );
+      returned.add((
+        proposed: proposed,
+        resultEntry: EntryId.parse(written.hex)!,
+        body: body,
+      ));
+      await done;
+      return proposed;
+    }
+
+    final first = ProposedForThePost.at(0, 0);
+    final denied = await run(
+      _aPost,
+      ProposesAtNextPlace.forThePost(link, step: 0),
+      const NothingRan(
+        "needs a person's approval",
+        whatWouldFixIt: WhatWouldFixIt.getApproval,
+      ),
+      (_) => null,
+    );
+    final cardId = ServerAssignedMessageId.parse('m-card')!;
+    await run(
+      PostApprovalCardAction(deniedProposal: denied, why: noReasonGiven),
+      ProposesAtNextPlace.forTheApprovalCard(link, first: first),
+      Ran([
+        PostedMessage.answering(
+          PostEndpoint.of(PlatformName.parse('teams')!, {
+            PinName.parse('conversation')!: 'c1',
+          })!,
+          cardId,
+        ),
+      ]),
+      (messages) => [for (final m in messages) encodePostedMessage(m)],
+    );
+    await run(
+      _aPost,
+      ProposesAtNextPlace.afterVerdict(
+        link,
+        place: ProposedAgainAfterVerdict.at(first, 0),
+      ),
+      const NothingRan('the rules changed since the card was posted'),
+      (_) => null,
+    );
+
+    final items = <TrajectoryFeedItem>[];
+    final sub = followTrajectoryHistory(
+      reader,
+      trajectory: trajectoryUnderTest,
+    ).listen(items.add);
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    await sub.cancel();
+    final found = items.whereType<TrajectoryEvent>().toList();
+
+    expect(
+      [for (final e in found.whereType<ActionProposed>()) (e.place, e.purpose)],
+      [
+        (first, ProposalPurpose.post),
+        (ProposedForAnApprovalCard.of(first), ProposalPurpose.approvalCard),
+        (ProposedAgainAfterVerdict.at(first, 0), ProposalPurpose.post),
+      ],
+    );
+    expect(
+      [for (final e in found.whereType<PostEnded>()) e.needsApproval?.content],
+      [_aPost.content, null],
+    );
+    expect(found.whereType<ApprovalCardEnded>().single.posted, {cardId});
+    expect(actionsSettled(found, latestOwn: lastPlace(found)), isTrue);
   });
 
   group('the makeup a trajectory was admitted with', () {
@@ -771,6 +890,7 @@ void main() {
             PostEnded() ||
             SaidByUser() ||
             ShownMessageJudgedByUser() ||
+            ApprovalCardEnded() ||
             TrajectoryStarted() => '${e.runtimeType}',
           },
       ],
@@ -1048,6 +1168,7 @@ void main() {
             SummaryAsked() ||
             SaidByUser() ||
             ShownMessageJudgedByUser() ||
+            ApprovalCardEnded() ||
             TrajectoryStarted() => '${e.runtimeType}',
           },
       ],
@@ -1187,6 +1308,7 @@ void main() {
             SummaryAsked() ||
             SaidByUser() ||
             ShownMessageJudgedByUser() ||
+            ApprovalCardEnded() ||
             TrajectoryStarted() => '${e.runtimeType}',
           },
       ],

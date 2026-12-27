@@ -56,11 +56,13 @@ import 'package:is_model_vocabulary/is_model_vocabulary.dart'
         ProposedToolCalls,
         ToolName;
 import 'package:is_action_vocabulary/is_action_vocabulary.dart'
-    show AskTheModelAction, ModelRequestEntryId;
+    show Action, AskTheModelAction, ModelRequestEntryId;
 import 'package:is_agent_loop_entries/is_agent_loop_entries.dart'
     show
         HistorySummaryAsked,
         PlaceInTrajectory,
+        ProposedAgainAfterVerdict,
+        ProposedForAnApprovalCard,
         ProposedForAnIntent,
         ProposedForTheModelCall,
         ProposedForThePost;
@@ -92,8 +94,10 @@ const _systemPrompt =
     'Here is how it works. You run nothing yourself. When you use a tool, '
     'you propose an action: the flight director checks it against what '
     'this conversation allows, then carries it out or refuses it, and you '
-    'are told which. What you post goes back to the conversation you were '
-    'asked in, through the flight director too. Every request to you, and '
+    'are told which. Some actions need a person to approve them first: a '
+    'card then asks for you, giving what you wrote beside the tool call as '
+    'your reason, so say why when you call one. What you post goes back to '
+    'the conversation you were asked in, through the flight director too. Every request to you, and '
     'every action and its outcome, is written to a logbook, so what you do '
     'here is seen and kept. You have only the tools offered to you, and '
     'none when none are offered. In a long conversation, earlier parts may '
@@ -302,6 +306,18 @@ Future<Never> _run(_Options options) async {
     }
   }
 
+  // Logs how [what] ended.
+  void logEnd(String what, Outcome<Object> outcome) {
+    switch (outcome) {
+      case Ran():
+        stdout.writeln('agent_loop: $what ran');
+      case NothingRan(:final why):
+        stderr.writeln('agent_loop: $what refused: $why');
+      case StoppedPartway(:final why):
+        stderr.writeln('agent_loop: $what stopped partway: $why');
+    }
+  }
+
   // Proposes [action], [tool]'s, at [place], and logs how it ended. What
   // the model hears of the outcome is read from history.
   Future<void> runTool(
@@ -322,16 +338,38 @@ Future<Never> _run(_Options options) async {
       WebRequestsOfToolCall(:final action) => await proposing.carryOut(action),
       RunOfToolCall(:final action) => await proposing.carryOut(action),
     };
-    switch (outcome) {
-      case Ran():
-        stdout.writeln('agent_loop: tool ${tool.name} ran at $place');
-      case NothingRan(:final why):
-        stderr.writeln('agent_loop: tool ${tool.name} refused at $place: $why');
-      case StoppedPartway(:final why):
-        stderr.writeln(
-          'agent_loop: tool ${tool.name} stopped partway at $place: $why',
-        );
-    }
+    logEnd('tool ${tool.name} at $place', outcome);
+  }
+
+  // Proposes [owed]'s card. A person's verdict on it arrives in history.
+  Future<void> askForApproval(ApprovalCardOwed owed) async {
+    final ApprovalCardOwed(:first, :card) = owed;
+    latestOwn = ProposedForAnApprovalCard.of(first);
+    stdout.writeln('agent_loop: asking for approval of the action at $first');
+    logEnd(
+      'approval card for $first',
+      await ProposesAtNextPlace.forTheApprovalCard(
+        link,
+        first: first,
+      ).carryOut(card),
+    );
+  }
+
+  // Proposes [action] again at [place], now that its card was judged. What
+  // the model hears of the outcome is read from history.
+  Future<void> proposeAgain(
+    ProposedAgainAfterVerdict place,
+    Action<Object> action,
+  ) async {
+    latestOwn = place;
+    stdout.writeln('agent_loop: proposing again at $place');
+    logEnd(
+      'action proposed again at $place',
+      await ProposesAtNextPlace.afterVerdict(
+        link,
+        place: place,
+      ).carryOut(action),
+    );
   }
 
   // Does whatever the history owes now, if anything.
@@ -363,6 +401,10 @@ Future<Never> _run(_Options options) async {
         );
       case ToolActionOwed(:final place, :final tool, :final action):
         await runTool(place, tool, action);
+      case final ApprovalCardOwed owed:
+        await askForApproval(owed);
+      case LaterProposalOwed(:final place, :final action):
+        await proposeAgain(place, action);
       case ModelCallsSpent(:final step):
         await sayBack(
           step,

@@ -19,6 +19,7 @@
 /// [offeredTools] the tools beside them.
 library;
 
+export 'src/approval.dart';
 export 'src/history_compaction.dart';
 export 'src/kind_the_loop_writes.dart';
 export 'src/logbook_writer.dart';

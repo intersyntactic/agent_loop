@@ -63,6 +63,7 @@ bool _isSummaryCall(TrajectoryEvent event) => switch (event) {
   PostEnded() ||
   ActionProposed() ||
   ShownMessageJudgedByUser() ||
+  ApprovalCardEnded() ||
   TrajectoryStarted() => false,
 };
 
