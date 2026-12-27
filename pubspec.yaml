@@ -7,3 +7,23 @@ environment:
 workspace:
   - packages/entries
   - packages/service
+
+dependency_overrides:
+  is_relayed_event_vocabulary:
+    git: {url: https://github.com/intersyntactic/relayed_event_vocabulary, ref: 5f9c4c56768f0bc438c100fa5c74b235945f1093}
+  is_node_vocabulary:
+    git: {url: https://github.com/intersyntactic/node_vocabulary, ref: b72c08e2b372c36e44e9b1444f9ef4c65dcf799b}
+  is_conversation_vocabulary:
+    git: {url: https://github.com/intersyntactic/conversation_vocabulary, ref: 9c58691761b27fbde94db5cc3be4644a97fea4f0}
+  is_action_vocabulary:
+    git: {url: https://github.com/intersyntactic/action_vocabulary, ref: e439ebf8222d1f615013a7d788eaa0073833c169}
+  is_tool_definition_vocabulary:
+    git: {url: https://github.com/intersyntactic/tool_definition_vocabulary, ref: b2bd4dd}
+  is_flight_rules:
+    git: {url: https://github.com/intersyntactic/flight_rules, ref: 462747a75b46527d7a680607deba85f0290efe12}
+  is_tool_expression_language:
+    git: {url: https://github.com/intersyntactic/tool_expression_language, ref: ec0e886}
+  is_tool_call_handler:
+    git: {url: https://github.com/intersyntactic/tool_call_handler, ref: c541919}
+  is_docking_station_entries:
+    git: {url: https://github.com/intersyntactic/docking_station, path: packages/entries, ref: 9e7a872e22791df94d62f43a4d473d0c6fb4601d}

@@ -45,10 +45,10 @@ packages:
     dependency: transitive
     description:
       name: checked_json
-      sha256: "15c3884f6bc7517623f53cfc4c37f9038b2955a8dac732eaa28ecc5231b339de"
+      sha256: "4a04af5a4cdf8746ac309bf60346af23089187e007ea88311d503a2849935907"
       url: "https://pub.dev"
     source: hosted
-    version: "0.7.6"
+    version: "0.7.7"
   cli_config:
     dependency: transitive
     description:
@@ -162,13 +162,14 @@ packages:
     source: hosted
     version: "0.2.0"
   is_action_vocabulary:
-    dependency: transitive
+    dependency: "direct overridden"
     description:
-      name: is_action_vocabulary
-      sha256: "77aa82330514d348a4087d6697edb21355370f1fa264c52da36428c523207ac2"
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.4.1"
+      path: "."
+      ref: e439ebf8222d1f615013a7d788eaa0073833c169
+      resolved-ref: e439ebf8222d1f615013a7d788eaa0073833c169
+      url: "https://github.com/intersyntactic/action_vocabulary"
+    source: git
+    version: "0.6.0"
   is_content_id:
     dependency: transitive
     description:
@@ -178,13 +179,14 @@ packages:
     source: hosted
     version: "0.2.1"
   is_conversation_vocabulary:
-    dependency: transitive
+    dependency: "direct overridden"
     description:
-      name: is_conversation_vocabulary
-      sha256: f441e1b4a28fcd2c8cc8b6920c15349b9f457a7049ef669475f7a69651b093c0
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.14.1"
+      path: "."
+      ref: "9c58691761b27fbde94db5cc3be4644a97fea4f0"
+      resolved-ref: "9c58691761b27fbde94db5cc3be4644a97fea4f0"
+      url: "https://github.com/intersyntactic/conversation_vocabulary"
+    source: git
+    version: "0.17.0"
   is_deck_chief_entries:
     dependency: transitive
     description:
@@ -194,13 +196,14 @@ packages:
     source: hosted
     version: "0.4.0"
   is_docking_station_entries:
-    dependency: transitive
+    dependency: "direct overridden"
     description:
-      name: is_docking_station_entries
-      sha256: a5e404b82bfb0bbc1337f30f69bce739eb9502e39852869002fd48d8348402a4
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.37.0"
+      path: "packages/entries"
+      ref: "9e7a872e22791df94d62f43a4d473d0c6fb4601d"
+      resolved-ref: "9e7a872e22791df94d62f43a4d473d0c6fb4601d"
+      url: "https://github.com/intersyntactic/docking_station"
+    source: git
+    version: "0.38.0"
   is_driver_version_check:
     dependency: transitive
     description:
@@ -218,13 +221,14 @@ packages:
     source: hosted
     version: "0.9.0"
   is_flight_rules:
-    dependency: transitive
+    dependency: "direct overridden"
     description:
-      name: is_flight_rules
-      sha256: "124e8a72ee0d2ba5c6008a706407a8ec9b8a7ab2aa3c2b2139d68c2ce0645f8a"
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.33.1"
+      path: "."
+      ref: "462747a75b46527d7a680607deba85f0290efe12"
+      resolved-ref: "462747a75b46527d7a680607deba85f0290efe12"
+      url: "https://github.com/intersyntactic/flight_rules"
+    source: git
+    version: "0.34.0"
   is_logbook:
     dependency: transitive
     description:
@@ -258,13 +262,14 @@ packages:
     source: hosted
     version: "0.10.0"
   is_node_vocabulary:
-    dependency: transitive
+    dependency: "direct overridden"
     description:
-      name: is_node_vocabulary
-      sha256: "1b4dc782228a9224ba6cf8c6ce9ba8853cd49ace57f153b2a93c4a13ecc664d3"
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.1.0"
+      path: "."
+      ref: b72c08e2b372c36e44e9b1444f9ef4c65dcf799b
+      resolved-ref: b72c08e2b372c36e44e9b1444f9ef4c65dcf799b
+      url: "https://github.com/intersyntactic/node_vocabulary"
+    source: git
+    version: "0.1.1"
   is_outcome_vocabulary:
     dependency: transitive
     description:
@@ -281,6 +286,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.8.1"
+  is_refusal_vocabulary:
+    dependency: transitive
+    description:
+      name: is_refusal_vocabulary
+      sha256: "644f60d4c47622c461170e824ac1e3a1758e99698945d481fbfa2b24ad14a78c"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.2.0"
   is_relative_path_vocabulary:
     dependency: transitive
     description:
@@ -290,45 +303,49 @@ packages:
     source: hosted
     version: "0.2.2"
   is_relayed_event_vocabulary:
-    dependency: transitive
+    dependency: "direct overridden"
     description:
-      name: is_relayed_event_vocabulary
-      sha256: "190d7fc74e120b7f2186074ddd32c9131c72e7b1e1bbb878c4974075ec753b9e"
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.12.0"
+      path: "."
+      ref: "5f9c4c56768f0bc438c100fa5c74b235945f1093"
+      resolved-ref: "5f9c4c56768f0bc438c100fa5c74b235945f1093"
+      url: "https://github.com/intersyntactic/relayed_event_vocabulary"
+    source: git
+    version: "0.13.0"
   is_tool_call_handler:
-    dependency: transitive
+    dependency: "direct overridden"
     description:
-      name: is_tool_call_handler
-      sha256: a1e0d536ca4a5a6b4d3063e66b796ab428f9b86a9093c45cd0204372caece8e2
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.5.1"
+      path: "."
+      ref: c541919
+      resolved-ref: c54191952f103fb45825ea316ff879a3a9a7b016
+      url: "https://github.com/intersyntactic/tool_call_handler"
+    source: git
+    version: "0.7.0"
   is_tool_definition_vocabulary:
-    dependency: transitive
+    dependency: "direct overridden"
     description:
-      name: is_tool_definition_vocabulary
-      sha256: "64ed1ed8b55415147ae2430fbf22c72e74527bc11002e214a4af9f5e9adbf552"
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.13.2"
+      path: "."
+      ref: b2bd4dd
+      resolved-ref: b2bd4ddb8e83ff5351c1633c0fd2b5b2771f1f70
+      url: "https://github.com/intersyntactic/tool_definition_vocabulary"
+    source: git
+    version: "0.14.1"
   is_tool_expression_language:
-    dependency: transitive
+    dependency: "direct overridden"
     description:
-      name: is_tool_expression_language
-      sha256: cbee5f5496a298e6238be0fc67bf3a811cc653fe81ff2be4e154a504901e5d46
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.3.0"
+      path: "."
+      ref: ec0e886
+      resolved-ref: ec0e886d5c24f996ac899c9d144a69093aa9fb73
+      url: "https://github.com/intersyntactic/tool_expression_language"
+    source: git
+    version: "0.4.0"
   is_tool_expression_vocabulary:
     dependency: transitive
     description:
       name: is_tool_expression_vocabulary
-      sha256: "7d99fdf846e9b0ac43eeb5283b4ef00f3a8e87e476a43520171d97ce281725c1"
+      sha256: d807890723898e6e429ef0bb3ded7d9b03ae6d12380d8d092014de0fdccf4cb5
       url: "https://pub.dev"
     source: hosted
-    version: "0.3.0"
+    version: "0.4.0"
   is_trajectory_os_user_vocabulary:
     dependency: transitive
     description:
