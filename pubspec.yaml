@@ -10,20 +10,20 @@ workspace:
 
 dependency_overrides:
   is_relayed_event_vocabulary:
-    git: {url: https://github.com/intersyntactic/relayed_event_vocabulary, ref: 5f9c4c56768f0bc438c100fa5c74b235945f1093}
+    git: {url: https://github.com/intersyntactic/relayed_event_vocabulary, ref: 6fb9e4509e7b1754e6bc0c6d0cbcae3144993c84}
   is_node_vocabulary:
     git: {url: https://github.com/intersyntactic/node_vocabulary, ref: b72c08e2b372c36e44e9b1444f9ef4c65dcf799b}
   is_conversation_vocabulary:
-    git: {url: https://github.com/intersyntactic/conversation_vocabulary, ref: 9c58691761b27fbde94db5cc3be4644a97fea4f0}
+    git: {url: https://github.com/intersyntactic/conversation_vocabulary, ref: 1529f66caa692204dce93fb8b14560096d1a6b00}
   is_action_vocabulary:
     git: {url: https://github.com/intersyntactic/action_vocabulary, ref: e439ebf8222d1f615013a7d788eaa0073833c169}
   is_tool_definition_vocabulary:
-    git: {url: https://github.com/intersyntactic/tool_definition_vocabulary, ref: b2bd4dd}
+    git: {url: https://github.com/intersyntactic/tool_definition_vocabulary, ref: b2bd4ddb8e83ff5351c1633c0fd2b5b2771f1f70}
   is_flight_rules:
-    git: {url: https://github.com/intersyntactic/flight_rules, ref: 462747a75b46527d7a680607deba85f0290efe12}
+    git: {url: https://github.com/intersyntactic/flight_rules, ref: 342dc494ae1fac118662872bc205bff20d0849e4}
   is_tool_expression_language:
-    git: {url: https://github.com/intersyntactic/tool_expression_language, ref: ec0e886}
+    git: {url: https://github.com/intersyntactic/tool_expression_language, ref: ec0e886d5c24f996ac899c9d144a69093aa9fb73}
   is_tool_call_handler:
-    git: {url: https://github.com/intersyntactic/tool_call_handler, ref: c541919}
+    git: {url: https://github.com/intersyntactic/tool_call_handler, ref: 720fa7ad9c87d6a3af3dcbf7680a682a042fb5a9}
   is_docking_station_entries:
-    git: {url: https://github.com/intersyntactic/docking_station, path: packages/entries, ref: 9e7a872e22791df94d62f43a4d473d0c6fb4601d}
+    git: {url: https://github.com/intersyntactic/docking_station, path: packages/entries, ref: 6ccb124943d6e5745ad3b6f5e24e6f1b2c2a73b7}
