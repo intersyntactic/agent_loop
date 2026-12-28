@@ -227,6 +227,23 @@ void main() {
       expect((owed! as ApprovalCardOwed).card.why, noReasonGiven);
     });
 
+    test('gives a long reason cut to fit, never through a character', () {
+      String why(String text) =>
+          (_owed([..._called(text: text), _callWaits('first')])!
+                  as ApprovalCardOwed)
+              .card
+              .why
+              .value;
+
+      expect(why('a' * longestReason), 'a' * longestReason);
+      for (final text in ['a' * 2000, '😀' * 1000, 'a${'😀' * 1000}']) {
+        final cut = why(text);
+        expect(cut.length, lessThanOrEqualTo(longestReason));
+        expect(cut, endsWith('… (cut to fit)'));
+        expect(cut.runes.where((r) => r >= 0xD800 && r < 0xE000), isEmpty);
+      }
+    });
+
     test('is awaited before anything else is owed', () {
       expect(
         _owed([..._called(), _callWaits('first'), _card(_callPlace)]),
@@ -436,7 +453,8 @@ void main() {
       ]);
     });
 
-    test('a call a summary now covers is still said to have ended', () {
+    test("a call a summary now covers still gets its result, as the call's "
+        'answer', () {
       final input = _input([
         ..._waiting(),
         SummaryByAgent(
@@ -450,8 +468,53 @@ void main() {
         _callEnded('again0', const ToolRan('3 files')),
       ]);
 
-      expect(input, hasLength(2));
-      expect(input.last, contains('it ran.]'));
+      expect(input, [
+        endsWith('so far'),
+        'calls',
+        'ran:3 files',
+        contains('it ran. Its result now stands'),
+      ]);
+    });
+
+    test('a call a summary covers stays out of view while it waits', () {
+      final input = _input([
+        ..._waiting(),
+        SummaryByAgent(
+          hash: _id('summary'),
+          proposed: _id('summary call'),
+          output: const FinishedModelOutput(text: 'so far'),
+          upTo: _id('end of post1'),
+        ),
+        _tick('someone'),
+        _again(0),
+        _callWaits('again0'),
+      ]);
+
+      expect(input, [endsWith('so far')]);
+    });
+
+    test("the model can't end its turn in silence, though a bot began it", () {
+      final byABot = [
+        SaidByUser(
+          hash: _id('b1'),
+          author: ActorId.parse('teams:bot')!,
+          text: 'b1',
+          startsTurn: true,
+          address: AddressInExternalSystem.parse('teams:c1')!,
+          byAPerson: WhetherSaidByAPerson.saidByABot,
+        ),
+        ..._waiting().skip(1),
+      ];
+      expect(mayEndTurnWithoutPosting(byABot), isTrue);
+      expect(
+        mayEndTurnWithoutPosting([
+          ...byABot,
+          _tick('nick'),
+          _again(0),
+          _callEnded('again0', const ToolRan('3 files')),
+        ]),
+        isFalse,
+      );
     });
 
     test('the calls the model may make for a message count afresh', () {
@@ -546,33 +609,13 @@ void main() {
       expect(_owed([...history, _user('u2')]), isA<ModelCallOwed>());
     });
 
-    test('refused for good after a verdict brings one model call, which '
-        'hears it', () {
+    test('refused for good after a verdict is told, without a model call '
+        'whose answer would need a card too', () {
       final refused = endedAgain(PostArrival.notSent);
 
-      expect(
-        _owed(refused),
-        isA<ModelCallOwed>().having(
-          (o) => o.after,
-          'after',
-          _id('end of again0'),
-        ),
-      );
+      expect(_owed(refused), isNull);
       expect(_input(refused).last, contains("It was refused, and wasn't sent"));
-      expect(
-        _owed([
-          ...refused,
-          _model(1),
-          _answered(1, 'Sorry.'),
-          _proposed('post1', ProposedForThePost.at(1, 0), ProposalPurpose.post),
-          PostEnded(
-            hash: _id('end of post1'),
-            proposed: _id('post1'),
-            arrival: PostArrival.notSent,
-          ),
-        ]),
-        isNull,
-      );
+      expect(_owed([...refused, _user('u2')]), isA<ModelCallOwed>());
     });
 
     test('that may have arrived in part after a verdict is told, without a '
@@ -592,6 +635,46 @@ void main() {
         untold,
       );
       expect(_input(endedAgain(PostArrival.inFull)), untold);
+    });
+
+    test('tried again after a newer one ended leaves the notice about the '
+        'newer one', () {
+      List<TrajectoryEvent> newer(PostArrival arrival) => [
+        ...denied,
+        _card(_postPlace),
+        _cardPosted,
+        _user('u2'),
+        _model(1),
+        _answered(1, 'newer'),
+        _proposed('post1', ProposedForThePost.at(1, 0), ProposalPurpose.post),
+        PostEnded(
+          hash: _id('end of post1'),
+          proposed: _id('post1'),
+          arrival: arrival,
+        ),
+        _tick('nick'),
+        _again(0, first: _postPlace, purpose: ProposalPurpose.post),
+      ];
+      PostEnded older(PostArrival arrival) => PostEnded(
+        hash: _id('end of again0'),
+        proposed: _id('again0'),
+        arrival: arrival,
+      );
+
+      expect(
+        noticeOfPreviousPost([
+          ...newer(PostArrival.notSent),
+          older(PostArrival.inFull),
+        ]),
+        contains("wasn't sent"),
+      );
+      expect(
+        noticeOfPreviousPost([
+          ...newer(PostArrival.inFull),
+          older(PostArrival.notSent),
+        ]),
+        isNull,
+      );
     });
 
     test('is said to be waiting, not unsent, while its card is up', () {

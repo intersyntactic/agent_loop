@@ -183,8 +183,9 @@ StepOwed? approvalStepOwed(List<TrajectoryEvent> history) {
 }
 
 /// Why the agent asks to do the action first proposed at [first]: what it
-/// wrote beside the tool call, or [noReasonGiven]; for the loop's own post,
-/// which the model writes no reason for, [reasonForAPost].
+/// wrote beside the tool call, cut to [longestReason], or [noReasonGiven];
+/// for the loop's own post, which the model writes no reason for,
+/// [reasonForAPost].
 PostText _whyTheAgentAsks(
   List<TrajectoryEvent> history,
   FirstProposalOfAnAction first,
@@ -198,8 +199,23 @@ PostText _whyTheAgentAsks(
       .whereType<SaidByAgent>()
       .where((e) => e.proposed == call?.hash)
       .firstOrNull;
-  return PostText.parse(replaceNonInterchangeCharacters(said?.text ?? '')) ??
-      noReasonGiven;
+  final text = replaceNonInterchangeCharacters(said?.text ?? '').trim();
+  return PostText.parse(_cutToFit(text)) ?? noReasonGiven;
+}
+
+/// The most of a reason a card carries, in UTF-16 units. A platform refuses
+/// a whole card over its limit, and Teams allows a reason 1000 once
+/// characters such as `*` are escaped, which can double them.
+const longestReason = 500;
+
+/// [text] whole when it fits in [longestReason], otherwise cut to fit and
+/// ended by a note saying so. Never cuts a surrogate pair in two.
+String _cutToFit(String text) {
+  if (text.length <= longestReason) return text;
+  const note = '… (cut to fit)';
+  var end = longestReason - note.length;
+  if (text.codeUnitAt(end - 1) & 0xFC00 == 0xD800) end--;
+  return '${text.substring(0, end)}$note';
 }
 
 /// What a card gives as the agent's reason when the agent wrote none.

@@ -53,6 +53,7 @@ import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart'
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show
         AddressInExternalSystem,
+        PostedMessage,
         ServerAssignedMessageId,
         VerdictOnShownMessage;
 import 'package:checked_json/checked_json.dart'
@@ -284,7 +285,7 @@ final class ApprovalCardEnded extends TrajectoryEvent {
   }) : notPostedBecause = null;
 
   /// Not known to be posted, because [why]. One that stopped partway may
-  /// have been, but no outcome names the message, so no verdict on it can
+  /// have been, but its outcome names no message, so no verdict on it can
   /// be matched.
   const ApprovalCardEnded.notPosted({
     required super.hash,
@@ -680,12 +681,15 @@ ApprovalCardEnded? _cardEndIn(
   if (outcome case ReadableOutcome(:final result)) {
     try {
       return switch (card.outcomeFromJson(result)) {
-        Ran(output: []) => notPosted('it was posted as no message'),
-        Ran(:final output) => ApprovalCardEnded.posted(
+        Ran(output: [_, ...] && final List<PostedMessage> output) ||
+        StoppedPartway(
+          done: [_, ...] && final List<PostedMessage> output,
+        ) => ApprovalCardEnded.posted(
           hash: entry.id,
           proposed: proposed,
           posted: {for (final message in output) message.id},
         ),
+        Ran() => notPosted('it was posted as no message'),
         NothingRan(:final why) => notPosted(why),
         StoppedPartway(:final why) => notPosted('it stopped partway: $why'),
       };
@@ -739,22 +743,37 @@ _postEndIn(List<int> body, Map<EntryId, PostAction> posts) {
 /// What the next post opens with, from how the latest post in [history]
 /// got on: null when it arrived in full or there is none. A fixed sentence,
 /// never the flight director's reason, which goes only to the logbook.
-String? noticeOfPreviousPost(List<TrajectoryEvent> history) =>
-    switch (history.whereType<PostEnded>().lastOrNull?.arrival) {
-      null || PostArrival.inFull => null,
-      PostArrival.notSent when _latestPostWaits(history) =>
-        '⚠️ My previous message is waiting for someone to approve it.',
-      PostArrival.maybePartway =>
-        '⚠️ My previous message may not have arrived in full.',
-      PostArrival.notSent => "⚠️ My previous message wasn't sent.",
-    };
+String? noticeOfPreviousPost(List<TrajectoryEvent> history) {
+  final end = _endOfNewestPost(history);
+  return switch (end?.arrival) {
+    null || PostArrival.inFull => null,
+    PostArrival.notSent when _waits(history, end!) =>
+      '⚠️ My previous message is waiting for someone to approve it.',
+    PostArrival.maybePartway =>
+      '⚠️ My previous message may not have arrived in full.',
+    PostArrival.notSent => "⚠️ My previous message wasn't sent.",
+  };
+}
 
-/// Whether the latest post in [history] still waits for a person's
-/// approval, its card posted.
-bool _latestPostWaits(List<TrajectoryEvent> history) {
-  final latest = history.whereType<PostEnded>().last;
-  if (latest.needsApproval == null) return false;
-  final first = _proposalOf(history, latest.proposed)?.place.first;
+/// The latest end in [history] of the post first proposed last. An older
+/// post tried again after a verdict can end after a newer one did.
+PostEnded? _endOfNewestPost(List<TrajectoryEvent> history) {
+  PostEnded? newest;
+  var newestStep = -1;
+  for (final end in history.whereType<PostEnded>()) {
+    final step = _proposalOf(history, end.proposed)?.place.step ?? newestStep;
+    if (step < newestStep) continue;
+    newest = end;
+    newestStep = step;
+  }
+  return newest;
+}
+
+/// Whether the post [end] ended still waits for a person's approval, its
+/// card posted.
+bool _waits(List<TrajectoryEvent> history, PostEnded end) {
+  if (end.needsApproval == null) return false;
+  final first = _proposalOf(history, end.proposed)?.place.first;
   if (first == null) return false;
   final cardEnd = ActionNeedingApproval.at(history, first)?.cardEnd;
   return cardEnd != null && cardEnd.notPostedBecause == null;
@@ -907,14 +926,9 @@ String _toldAfterVerdict(List<TrajectoryEvent> history, ToolActionEnded end) {
     ToolFailed() => 'it failed, and may have partly run',
     ToolRefused() => 'it was refused, and nothing ran',
   };
-  final inView = history.any(
-    (e) => e is ActionProposed && e.asksTheModel && e.place.step == step,
-  );
   return '[From the program that runs you, not from a person: the tool call '
       'you made at step $step, which was waiting for approval, was tried '
-      'again: $how.'
-      '${inView ? ' Its result now stands where that call is answered.' : ''}'
-      ']';
+      'again: $how. Its result now stands where that call is answered.]';
 }
 
 /// Tells the model, where it happened, that the card for a post of the
@@ -1080,9 +1094,10 @@ ToolResult _answerTo(
 
 /// Whether the loop's next model call on [history] offers
 /// [endTurnWithoutPosting]: only when the latest message that starts a
-/// turn, and every message since, was said by a bot. A message that may
-/// be a person's ([WhetherSaidByAPerson.notKnown]) counts as one, so an
-/// agent never goes quiet on a person.
+/// turn, and every message since, was said by a bot, and nothing was
+/// proposed again since after someone answered its approval card. A message
+/// that may be a person's ([WhetherSaidByAPerson.notKnown]) counts as one,
+/// so an agent never goes quiet on a person.
 bool mayEndTurnWithoutPosting(List<TrajectoryEvent> history) =>
     _endingTheTurnOffered(history).next;
 
@@ -1102,6 +1117,8 @@ bool mayEndTurnWithoutPosting(List<TrajectoryEvent> history) =>
         if (byAPerson != WhetherSaidByAPerson.saidByABot) offered = false;
       case ActionProposed(asksTheModel: true, :final hash):
         if (offered) offeredAt.add(hash);
+      case ActionProposed(place: ProposedAgainAfterVerdict()):
+        offered = false;
       case ActionProposed() ||
           SaidByAgent() ||
           ModelCallEndedUnanswered() ||
@@ -1319,11 +1336,11 @@ const maxModelCallsPerMessage = 8;
 /// has caused [maxModelCallsPerMessage] calls.
 ///
 /// Before any of these comes an approval card, or a proposal after a verdict
-/// on one ([approvalStepOwed]). A tool action that ended after a verdict, or
-/// a post refused after one, is owed a model call as a message is, so the
-/// model hears how it ended and whoever answered the card hears back. A card
-/// that wasn't posted is owed none: the answer would need a card too, and
-/// could fail the same way without end.
+/// on one ([approvalStepOwed]). A tool action that ended after a verdict is
+/// owed a model call as a message is, so the model hears how it ended. A
+/// post is owed none, whether its card wasn't posted or it was refused after
+/// a verdict: the answer would be another post needing another card, so
+/// someone who refused one would be asked again without end.
 ///
 /// With a [compactMargin], a summary is owed too: first one whose
 /// [SummaryAsked] marker was written but whose call never went out, at the
@@ -1436,19 +1453,13 @@ StepOwed? _conversationStepOwed(
   return ModelCallOwed(after: said.hash);
 }
 
-/// The latest tool action that ended, or post that was refused, in [history]
-/// after a verdict on its approval card with no model call proposed since:
-/// the model hasn't heard.
-TrajectoryEvent? _untoldAfterVerdict(List<TrajectoryEvent> history) => history
+/// The latest tool action in [history] that ended after a verdict on its
+/// approval card with no model call proposed since: the model hasn't heard.
+ToolActionEnded? _untoldAfterVerdict(List<TrajectoryEvent> history) => history
     .reversed
     .takeWhile((e) => !(e is ActionProposed && e.asksTheModel))
-    .where(
-      (e) =>
-          (e is ToolActionEnded && _endedAfterVerdict(history, e) != null) ||
-          (e is PostEnded &&
-              e.arrival == PostArrival.notSent &&
-              _postEndedAfterVerdict(history, e) != null),
-    )
+    .whereType<ToolActionEnded>()
+    .where((e) => _endedAfterVerdict(history, e) != null)
     .firstOrNull;
 
 /// Whether this loop has proposed [step]'s post in [history].

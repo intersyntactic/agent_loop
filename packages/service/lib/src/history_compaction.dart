@@ -13,7 +13,10 @@
 library;
 
 import 'package:is_agent_loop_entries/is_agent_loop_entries.dart'
-    show ProposedForTheModelCall;
+    show
+        ProposedAgainAfterVerdict,
+        ProposedForAnIntent,
+        ProposedForTheModelCall;
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_model_vocabulary/is_model_vocabulary.dart'
     show FinishedModelOutput, ModelInputItem, ToolName, UserSaid;
@@ -32,7 +35,10 @@ const summaryInstruction =
 
 /// What the model is shown of [history]: everything, until a summary has
 /// come back; after that, the latest finished summary in place of every
-/// event it covers, then the events after its boundary. Summary calls' own
+/// event it covers, then each covered step a tool call of which ended since,
+/// after a verdict on its approval card, then the events after its boundary.
+/// Such a step is kept so the result has a call to answer: anywhere else, a
+/// site's text would read as something a person said. Summary calls' own
 /// markers, proposals and outputs are never part of the conversation (one
 /// that ended unanswered shows nothing anyway), so they are left out either
 /// way. A summary whose boundary [history] does
@@ -47,9 +53,58 @@ List<TrajectoryEvent> requestWindow(List<TrajectoryEvent> history) {
     if (summary.output is! FinishedModelOutput) continue;
     final upToAt = conversation.indexWhere((e) => e.hash == summary.upTo);
     if (upToAt < 0) continue;
-    return [summary, ...conversation.skip(upToAt + 1)];
+    final covered = conversation.sublist(0, upToAt + 1);
+    final since = conversation.sublist(upToAt + 1);
+    return [summary, ..._stepsEndedSince(since, covered), ...since];
   }
   return conversation;
+}
+
+/// The events of each step in [covered] a tool call of which was proposed
+/// again in [since] and has ended there for good: the model call, its answer,
+/// and the tool actions and cards it led to.
+Iterable<TrajectoryEvent> _stepsEndedSince(
+  List<TrajectoryEvent> since,
+  List<TrajectoryEvent> covered,
+) {
+  final ended = {
+    for (final event in since)
+      if (event case ToolActionEnded(needsApproval: false, :final proposed))
+        proposed,
+  };
+  final steps = {
+    for (final event in since)
+      if (event
+          case ActionProposed(
+            :final hash,
+            place: ProposedAgainAfterVerdict(
+              first: ProposedForAnIntent(:final step),
+            ),
+          )
+          when ended.contains(hash))
+        step,
+  };
+  final proposed = {
+    for (final event in covered)
+      if (event case ActionProposed(:final hash, :final place)
+          when steps.contains(place.step))
+        hash,
+  };
+  return covered.where(
+    (event) => switch (event) {
+      ActionProposed(:final hash) => proposed.contains(hash),
+      SaidByAgent(proposed: final of) ||
+      ToolActionEnded(proposed: final of) ||
+      ApprovalCardEnded(proposed: final of) => proposed.contains(of),
+      SaidByUser() ||
+      ModelCallEndedUnanswered() ||
+      PostEnded() ||
+      SummaryByAgent() ||
+      SummaryAsked() ||
+      ShownMessageJudgedByUser() ||
+      TrajectoryStarted() => false,
+    },
+  );
 }
 
 /// Whether [event] belongs to a summary call rather than the conversation.
