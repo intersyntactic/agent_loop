@@ -863,14 +863,20 @@ List<ModelInputItem> trajectoryInput(
         ToolActionEnded() when _endedAfterVerdict(history, event) != null => [
           UserSaid(_toldAfterVerdict(history, event)),
         ],
+        final ApprovalCardEnded end => [
+          if (_toldOfUnpostedCard(history, end) case final told?)
+            UserSaid(told),
+        ],
+        final PostEnded end => [
+          if (_toldOfPostTriedAgain(history, end) case final told?)
+            UserSaid(told),
+        ],
         ActionProposed() ||
         SaidByAgent() ||
         ModelCallEndedUnanswered() ||
         ToolActionEnded() ||
-        PostEnded() ||
         SummaryAsked() ||
         ShownMessageJudgedByUser() ||
-        ApprovalCardEnded() ||
         TrajectoryStarted() => const [],
       },
   ];
@@ -909,6 +915,65 @@ String _toldAfterVerdict(List<TrajectoryEvent> history, ToolActionEnded end) {
       'again: $how.'
       '${inView ? ' Its result now stands where that call is answered.' : ''}'
       ']';
+}
+
+/// Tells the model, where it happened, that the card for a post of the
+/// loop's own wasn't posted; null for a card that was, and for a tool call's,
+/// which the call's answer tells of. It gives no reason, since a reason can
+/// hold a platform's text, which must never read as something a person said.
+String? _toldOfUnpostedCard(
+  List<TrajectoryEvent> history,
+  ApprovalCardEnded end,
+) {
+  if (end.notPostedBecause == null) return null;
+  if (_proposalOf(history, end.proposed)?.place case ProposedForAnApprovalCard(
+    first: ProposedForThePost(:final step),
+  )) {
+    return _toldOfPost(
+      step,
+      "the card asking for it wasn't posted. The post wasn't sent, and nobody "
+      'will be asked to approve it',
+    );
+  }
+  return null;
+}
+
+/// Tells the model, where it happened, that a post tried again after a
+/// verdict didn't arrive in full; null for any other end of a post. Like
+/// [_toldOfUnpostedCard], it gives no reason.
+String? _toldOfPostTriedAgain(List<TrajectoryEvent> history, PostEnded end) {
+  final step = _postEndedAfterVerdict(history, end)?.step;
+  if (step == null) return null;
+  return switch (end.arrival) {
+    PostArrival.inFull => null,
+    PostArrival.maybePartway => _toldOfPost(
+      step,
+      'it was tried again after someone answered the card. It may not have '
+      'arrived in full',
+    ),
+    PostArrival.notSent => _toldOfPost(
+      step,
+      'it was tried again after someone answered the card. It was refused, '
+      "and wasn't sent",
+    ),
+  };
+}
+
+String _toldOfPost(int step, String how) =>
+    '[From the program that runs you, not from a person: the post for '
+    "step $step needed a person's approval, and $how.]";
+
+/// Where [end]'s post was first proposed, when [end] settles a proposal made
+/// after a verdict on its approval card; null for any other end, and for one
+/// that still needs approval.
+FirstProposalOfAnAction? _postEndedAfterVerdict(
+  List<TrajectoryEvent> history,
+  PostEnded end,
+) {
+  final place = _proposalOf(history, end.proposed)?.place;
+  return end.needsApproval == null && place is ProposedAgainAfterVerdict
+      ? place.first
+      : null;
 }
 
 /// Leads a summary's text, so the model reads it as its own earlier notes
@@ -1254,8 +1319,11 @@ const maxModelCallsPerMessage = 8;
 /// has caused [maxModelCallsPerMessage] calls.
 ///
 /// Before any of these comes an approval card, or a proposal after a verdict
-/// on one ([approvalStepOwed]). A tool action that ended after a verdict is
-/// owed a model call as a message is, so the model hears how it ended.
+/// on one ([approvalStepOwed]). A tool action that ended after a verdict, or
+/// a post refused after one, is owed a model call as a message is, so the
+/// model hears how it ended and whoever answered the card hears back. A card
+/// that wasn't posted is owed none: the answer would need a card too, and
+/// could fail the same way without end.
 ///
 /// With a [compactMargin], a summary is owed too: first one whose
 /// [SummaryAsked] marker was written but whose call never went out, at the
@@ -1368,13 +1436,19 @@ StepOwed? _conversationStepOwed(
   return ModelCallOwed(after: said.hash);
 }
 
-/// The latest tool action in [history] that ended after a verdict on its
-/// approval card with no model call proposed since: the model hasn't heard.
-ToolActionEnded? _untoldAfterVerdict(List<TrajectoryEvent> history) => history
+/// The latest tool action that ended, or post that was refused, in [history]
+/// after a verdict on its approval card with no model call proposed since:
+/// the model hasn't heard.
+TrajectoryEvent? _untoldAfterVerdict(List<TrajectoryEvent> history) => history
     .reversed
     .takeWhile((e) => !(e is ActionProposed && e.asksTheModel))
-    .whereType<ToolActionEnded>()
-    .where((e) => _endedAfterVerdict(history, e) != null)
+    .where(
+      (e) =>
+          (e is ToolActionEnded && _endedAfterVerdict(history, e) != null) ||
+          (e is PostEnded &&
+              e.arrival == PostArrival.notSent &&
+              _postEndedAfterVerdict(history, e) != null),
+    )
     .firstOrNull;
 
 /// Whether this loop has proposed [step]'s post in [history].

@@ -495,28 +495,103 @@ void main() {
       ),
     ];
 
+    final ticked = [...denied, _card(_postPlace), _cardPosted, _tick('nick')];
+    List<TrajectoryEvent> endedAgain(
+      PostArrival arrival, {
+      PostAction? needsApproval,
+    }) => [
+      ...ticked,
+      _again(0, first: _postPlace, purpose: ProposalPurpose.post),
+      PostEnded(
+        hash: _id('end of again0'),
+        proposed: _id('again0'),
+        arrival: arrival,
+        needsApproval: needsApproval,
+      ),
+    ];
+
     test('is carded and proposed again as it was', () {
       expect(
         _owed(denied),
-        isA<ApprovalCardOwed>().having((o) => o.first, 'first', _postPlace),
+        isA<ApprovalCardOwed>()
+            .having((o) => o.first, 'first', _postPlace)
+            .having((o) => o.card.why, 'why', reasonForAPost),
       );
-      final ticked = [...denied, _card(_postPlace), _cardPosted, _tick('nick')];
       expect(
         _owed(ticked),
         isA<LaterProposalOwed>().having((o) => o.action, 'action', _post),
       );
+      expect(_owed(endedAgain(PostArrival.inFull)), isNull);
+    });
+
+    test('whose card was not posted is told to the model in fixed words, and '
+        'brings no model call of its own', () {
+      final history = [
+        ...denied,
+        _card(_postPlace),
+        _cardNotPosted('text a site wrote'),
+      ];
+
+      expect(_owed(history), isNull);
+      expect(_input(history), [
+        'user:u1',
+        'agent:the answer',
+        allOf(
+          startsWith('user:[From the program that runs you, not from a person'),
+          contains('step 0'),
+          contains("the card asking for it wasn't posted"),
+          isNot(contains('text a site wrote')),
+        ),
+      ]);
+      expect(_owed([...history, _user('u2')]), isA<ModelCallOwed>());
+    });
+
+    test('refused for good after a verdict brings one model call, which '
+        'hears it', () {
+      final refused = endedAgain(PostArrival.notSent);
+
+      expect(
+        _owed(refused),
+        isA<ModelCallOwed>().having(
+          (o) => o.after,
+          'after',
+          _id('end of again0'),
+        ),
+      );
+      expect(_input(refused).last, contains("It was refused, and wasn't sent"));
       expect(
         _owed([
-          ...ticked,
-          _again(0, first: _postPlace, purpose: ProposalPurpose.post),
+          ...refused,
+          _model(1),
+          _answered(1, 'Sorry.'),
+          _proposed('post1', ProposedForThePost.at(1, 0), ProposalPurpose.post),
           PostEnded(
-            hash: _id('end of again0'),
-            proposed: _id('again0'),
-            arrival: PostArrival.inFull,
+            hash: _id('end of post1'),
+            proposed: _id('post1'),
+            arrival: PostArrival.notSent,
           ),
         ]),
         isNull,
       );
+    });
+
+    test('that may have arrived in part after a verdict is told, without a '
+        'model call that could post it twice', () {
+      final partway = endedAgain(PostArrival.maybePartway);
+
+      expect(_owed(partway), isNull);
+      expect(_input(partway).last, contains('may not have arrived in full'));
+    });
+
+    test('is not told while it waits, nor once it arrives', () {
+      final untold = ['user:u1', 'agent:the answer'];
+
+      expect(_input([...denied, _card(_postPlace), _cardPosted]), untold);
+      expect(
+        _input(endedAgain(PostArrival.notSent, needsApproval: _post)),
+        untold,
+      );
+      expect(_input(endedAgain(PostArrival.inFull)), untold);
     });
 
     test('is said to be waiting, not unsent, while its card is up', () {

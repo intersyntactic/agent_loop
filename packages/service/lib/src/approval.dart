@@ -182,13 +182,14 @@ StepOwed? approvalStepOwed(List<TrajectoryEvent> history) {
   return null;
 }
 
-/// Why the agent asks to do the action first proposed at [first], in its own
-/// words: what it wrote beside the tool call, or [noReasonGiven].
+/// Why the agent asks to do the action first proposed at [first]: what it
+/// wrote beside the tool call, or [noReasonGiven]; for the loop's own post,
+/// which the model writes no reason for, [reasonForAPost].
 PostText _whyTheAgentAsks(
   List<TrajectoryEvent> history,
   FirstProposalOfAnAction first,
 ) {
-  if (first is! ProposedForAnIntent) return noReasonGiven;
+  if (first is! ProposedForAnIntent) return reasonForAPost;
   final call = history
       .whereType<ActionProposed>()
       .where((e) => e.asksTheModel && e.place.step == first.step)
@@ -204,6 +205,13 @@ PostText _whyTheAgentAsks(
 /// What a card gives as the agent's reason when the agent wrote none.
 final noReasonGiven = PostText.parse(
   "I didn't say why.",
+)!; // A fixed text that isn't blank, so it always parses.
+
+/// What a card gives as the agent's reason for a post of the loop's own: an
+/// answer, or a notice such as that a model call failed.
+final reasonForAPost = PostText.parse(
+  "This is my next message here, and I can't post it until someone approves "
+  'it.',
 )!; // A fixed text that isn't blank, so it always parses.
 
 /// What the model hears for a call that needs approval it doesn't have yet.
