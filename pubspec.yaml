@@ -9,25 +9,43 @@ workspace:
   - packages/service
 
 dependency_overrides:
-  is_relayed_event_vocabulary:
-    git: {url: https://github.com/intersyntactic/relayed_event_vocabulary, ref: 36983a8614f28134a9e94ba2bc232ad0545db19e}
+  is_conversation_vocabulary:
+    git: {url: https://github.com/intersyntactic/conversation_vocabulary, ref: dd22a7b37496f3237d3dc3f4af6f549b879b6915}
   is_node_vocabulary:
     git: {url: https://github.com/intersyntactic/node_vocabulary, ref: b72c08e2b372c36e44e9b1444f9ef4c65dcf799b}
-  is_conversation_vocabulary:
-    git: {url: https://github.com/intersyntactic/conversation_vocabulary, ref: 960fd36429a9df59016a5a81f15fc2066dc04e00}
-  is_action_vocabulary:
-    git: {url: https://github.com/intersyntactic/action_vocabulary, ref: 3766eb6006c1bf4e04630a24f73881ed994e28cc}
+  is_relayed_event_vocabulary:
+    git: {url: https://github.com/intersyntactic/relayed_event_vocabulary, ref: 04775db4001445737b2b297b741aa076c48b19ff}
   is_tool_definition_vocabulary:
-    git: {url: https://github.com/intersyntactic/tool_definition_vocabulary, ref: a35a48cad3967e43e2cdde3ef6dc35c2ccc81e35}
-  is_flight_rules:
-    git: {url: https://github.com/intersyntactic/flight_rules, ref: 0df5b31c376f1e7f6b3efba21269fa38a60b477f}
+    git: {url: https://github.com/intersyntactic/tool_definition_vocabulary, ref: 9181e6f1ab54dcd596fb54f10427b862f5fc9cdb}
+  is_action_vocabulary:
+    git: {url: https://github.com/intersyntactic/action_vocabulary, ref: a5dd90c3b990c562e63b7bc71624b6e564e90cdc}
   is_tool_expression_language:
     git: {url: https://github.com/intersyntactic/tool_expression_language, ref: ec0e886d5c24f996ac899c9d144a69093aa9fb73}
+  is_flight_rules:
+    git: {url: https://github.com/intersyntactic/flight_rules, ref: a54915e82e57fdd64cd4768f23937aed438e21cc}
   is_tool_call_handler:
-    git: {url: https://github.com/intersyntactic/tool_call_handler, ref: 720fa7ad9c87d6a3af3dcbf7680a682a042fb5a9}
+    git: {url: https://github.com/intersyntactic/tool_call_handler, ref: 1893519a896530ebf14aa34528298fa234aab002}
   is_docking_station_entries:
     git: {url: https://github.com/intersyntactic/docking_station, path: packages/entries, ref: 6ccb124943d6e5745ad3b6f5e24e6f1b2c2a73b7}
   is_outcome_vocabulary:
     git: {url: https://github.com/intersyntactic/outcome_vocabulary, ref: a82e572bfc2dc8f35704537974bb84537f9860c7}
   is_model_vocabulary:
-    git: {url: https://github.com/intersyntactic/model_vocabulary, ref: 1a12e9d06251800ef021cae6b7d14dbeb24127c7}
+    git: {url: https://github.com/intersyntactic/model_vocabulary, ref: 78e12dfc34639cfe21451763da221cf546166a31}
+  is_logbook_vocabulary:
+    git: {url: https://github.com/intersyntactic/logbook, path: packages/vocabulary, ref: 5408727041b4b9a5e6e89f51523b187ca5e2db48}
+  is_logbook_client:
+    git: {url: https://github.com/intersyntactic/logbook, path: packages/client, ref: 5408727041b4b9a5e6e89f51523b187ca5e2db48}
+  is_append_only_record:
+    git: {url: https://github.com/intersyntactic/logbook, path: packages/append_only_record, ref: 5408727041b4b9a5e6e89f51523b187ca5e2db48}
+  is_logbook_service:
+    git: {url: https://github.com/intersyntactic/logbook, path: packages/service, ref: 5408727041b4b9a5e6e89f51523b187ca5e2db48}
+  is_unix_socket_user_check:
+    git: {url: https://github.com/intersyntactic/unix_socket_user_check, ref: 54277b21879544bc3b1b91831e6795ad84f891fa}
+  is_driver_version_check:
+    git: {url: https://github.com/intersyntactic/driver_version_check, ref: eee4484a9012a09c57c0fcbf99079615ba937fcd}
+  is_web_request_vocabulary:
+    git: {url: https://github.com/intersyntactic/web_request_vocabulary, ref: 232e08efa1276997bfe05282976e850b859af57e}
+  is_program_request_vocabulary:
+    git: {url: https://github.com/intersyntactic/program_request_vocabulary, ref: a653fad0d32d97e63645ae5ef9a388680579984e}
+  is_file_request_vocabulary:
+    git: {url: https://github.com/intersyntactic/file_request_vocabulary, ref: 57b9ba01cb7189c3d5eca2767f34b15b4dc3f7bd}

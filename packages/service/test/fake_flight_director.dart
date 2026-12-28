@@ -8,7 +8,7 @@ import 'dart:typed_data';
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_driver_version_check/is_driver_version_check.dart'
     show DriverVersion, DriverVersionExpectedBody;
-import 'package:is_logbook/service.dart'
+import 'package:is_logbook_service/is_logbook_service.dart'
     show
         Alive,
         DriverProcess,

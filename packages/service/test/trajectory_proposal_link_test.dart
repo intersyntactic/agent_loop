@@ -12,8 +12,7 @@ import 'package:is_action_vocabulary/is_action_vocabulary.dart'
 import 'package:is_agent_loop_entries/is_agent_loop_entries.dart'
     show ProposalOfAction, ProposedForTheModelCall;
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
-import 'package:is_logbook/is_logbook.dart';
-import 'package:is_logbook/service.dart';
+import 'package:is_logbook_service/is_logbook_service.dart';
 import 'package:is_logbook_vocabulary/is_logbook_vocabulary.dart' show Kind;
 import 'package:is_logbook_client/is_logbook_client.dart'
     show Entry, LogbookReader, ReadUnreachable;
@@ -42,7 +41,9 @@ void main() {
     tmp = Directory.systemTemp.createTempSync('agent_loop_proposal_link_test_');
     final uid = Process.runSync('id', ['-u']).stdout.toString().trim();
     service = await LogbookService.start(
-      Logbook.open(Directory('${tmp.path}/logbook')..createSync())!,
+      LogbookService.openRecord(
+        Directory('${tmp.path}/logbook')..createSync(),
+      )!,
       loopSenderTable(uid, standIns: ['users-assigned-to-trajectory']),
       File('${tmp.path}/logbook.sock'),
       readSocket: File('${tmp.path}/logbook.read.sock'),

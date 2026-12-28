@@ -66,6 +66,8 @@ import 'package:is_web_address_vocabulary/is_web_address_vocabulary.dart'
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show
         AddressInExternalSystem,
+        ApprovalCardSecretSha256,
+        CardButton,
         ConversationKind,
         PostContent,
         PostText,
@@ -86,8 +88,7 @@ import 'package:is_docking_station_entries/is_docking_station_entries.dart';
 import 'package:is_flight_rules/is_flight_rules.dart'
     show ProgramsNetwork, TrajectoryMakeup;
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
-import 'package:is_logbook/is_logbook.dart';
-import 'package:is_logbook/service.dart';
+import 'package:is_logbook_service/is_logbook_service.dart';
 import 'package:is_logbook_vocabulary/is_logbook_vocabulary.dart' show Kind;
 import 'package:is_logbook_client/is_logbook_client.dart' show LogbookReader;
 import 'package:is_logbook_client/is_logbook_client.dart' as client;
@@ -121,7 +122,9 @@ void main() {
     tmp = Directory.systemTemp.createTempSync('agent_loop_history_test_');
     uid = Process.runSync('id', ['-u']).stdout.toString().trim();
     service = await LogbookService.start(
-      Logbook.open(Directory('${tmp.path}/logbook')..createSync())!,
+      LogbookService.openRecord(
+        Directory('${tmp.path}/logbook')..createSync(),
+      )!,
       loopSenderTable(
         uid,
         standIns: [
@@ -370,7 +373,10 @@ void main() {
             from: ActorId.parse('teams:u1')!,
             key: EventKey.parse('k$n')!,
             to: ServerAssignedMessageId.parse(message)!,
-            verdict: const HeldOffVerdict(),
+            approvalCardSecretSha256: ApprovalCardSecretSha256.parse(
+              'c3' * 32,
+            )!,
+            button: CardButton.refuse,
           ),
           trajectory: on,
         ),

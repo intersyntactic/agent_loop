@@ -5,7 +5,7 @@ import 'dart:typed_data';
 
 import 'package:is_agent_loop_service/is_agent_loop_service.dart'
     show KindTheLoopWrites, kindsTheLoopReads;
-import 'package:is_logbook/service.dart' show SenderTable;
+import 'package:is_logbook_service/is_logbook_service.dart' show SenderTable;
 
 /// [uid] may write every kind the loop writes, as the live table grants
 /// `loop-N`, plus [standIns]: the kinds the test writes in place of the

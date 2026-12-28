@@ -11,8 +11,10 @@
   `ProposedForAnIntent` and `ProposedForThePost` extend, so a model call has
   neither. An exhaustive switch over `PlaceInTrajectory` needs the new cases.
 - On `is_action_vocabulary` ^0.6.0, whose `PostApprovalCardAction` a loop
-  may propose, `is_model_vocabulary` ^0.11.1, `is_outcome_vocabulary` ^0.6.0 and
-  `is_program_request_vocabulary` ^0.8.1.
+  may propose, `is_outcome_vocabulary` ^0.6.0 and `is_logbook_vocabulary`
+  ^0.12.0. The actions `ActionProposedByAgentLoop.read` reads are those of
+  `is_program_request_vocabulary` ^0.9.0, `is_web_request_vocabulary` ^0.15.0
+  and `is_file_request_vocabulary` ^0.10.0.
 
 ## 0.5.0
 

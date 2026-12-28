@@ -21,12 +21,12 @@ dependencies:
   is_deck_chief_entries: ^0.4.0
   is_docking_station_entries: ^0.38.0
   is_flight_rules: ^0.34.0
-  is_logbook_client: ^0.16.0
-  is_logbook_vocabulary: ^0.11.0
+  is_logbook_client: ^0.17.0
+  is_logbook_vocabulary: ^0.12.0
   is_node_vocabulary: ^0.1.1
   is_model_vocabulary: ^0.11.1
   is_outcome_vocabulary: ^0.6.0
-  is_program_request_vocabulary: ^0.8.1
+  is_program_request_vocabulary: ^0.9.0
   is_relayed_event_vocabulary: ^0.13.0
   is_tool_call_handler: ^0.7.0
   is_tool_definition_vocabulary: ^0.14.1
@@ -34,15 +34,15 @@ dependencies:
   is_tool_expression_vocabulary: ^0.4.0
   is_trajectory_os_user_vocabulary: ^0.4.0
   is_web_address_vocabulary: ^0.4.2
-  is_web_request_vocabulary: ^0.14.0
+  is_web_request_vocabulary: ^0.15.0
 
 dev_dependencies:
   is_account_vocabulary: ^0.2.0
   # Tests start a real LogbookService; nothing outside test/ may import it.
-  is_logbook: ^0.17.0
+  is_logbook_service: ^0.18.0
   # The model driver's version, which a test's take runs.
-  is_driver_version_check: ^0.10.0
-  is_file_request_vocabulary: ^0.9.0
+  is_driver_version_check: ^0.11.0
+  is_file_request_vocabulary: ^0.10.0
   is_relative_path_vocabulary: ^0.2.1
   lints: ^6.1.0
   test: ^1.33.0
