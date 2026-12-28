@@ -284,9 +284,8 @@ final class ApprovalCardEnded extends TrajectoryEvent {
     required this.posted,
   }) : notPostedBecause = null;
 
-  /// Not known to be posted, because [why]. One that stopped partway may
-  /// have been, but its outcome names no message, so no verdict on it can
-  /// be matched.
+  /// Not posted in full, because [why]. One that stopped partway may show in
+  /// the conversation, but the flight director counts no verdict on it.
   const ApprovalCardEnded.notPosted({
     required super.hash,
     required this.proposed,
@@ -681,14 +680,12 @@ ApprovalCardEnded? _cardEndIn(
   if (outcome case ReadableOutcome(:final result)) {
     try {
       return switch (card.outcomeFromJson(result)) {
-        Ran(output: [_, ...] && final List<PostedMessage> output) ||
-        StoppedPartway(
-          done: [_, ...] && final List<PostedMessage> output,
-        ) => ApprovalCardEnded.posted(
-          hash: entry.id,
-          proposed: proposed,
-          posted: {for (final message in output) message.id},
-        ),
+        Ran(output: [_, ...] && final List<PostedMessage> output) =>
+          ApprovalCardEnded.posted(
+            hash: entry.id,
+            proposed: proposed,
+            posted: {for (final message in output) message.id},
+          ),
         Ran() => notPosted('it was posted as no message'),
         NothingRan(:final why) => notPosted(why),
         StoppedPartway(:final why) => notPosted('it stopped partway: $why'),

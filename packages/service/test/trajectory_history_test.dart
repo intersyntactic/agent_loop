@@ -417,13 +417,15 @@ void main() {
       cardId,
     ),
   ];
-  for (final (how, cardOutcome) in <(String, Outcome<List<PostedMessage>>)>[
-    ('posted', Ran(postedCard)),
-    (
-      'posted in part',
-      StoppedPartway(why: 'the second message failed', done: postedCard),
-    ),
-  ]) {
+  for (final (how, cardOutcome, posted)
+      in <(String, Outcome<List<PostedMessage>>, Set<ServerAssignedMessageId>)>[
+        ('posted', Ran(postedCard), {cardId}),
+        (
+          'posted in part',
+          StoppedPartway(why: 'the second message failed', done: postedCard),
+          {},
+        ),
+      ]) {
     test('an action that needs approval, its card $how and its later proposal '
         'are read back from the logbook as the loop wrote them', () async {
       final rootResult = await rawWriter.write(
@@ -530,7 +532,7 @@ void main() {
         ],
         [_aPost.content, null],
       );
-      expect(found.whereType<ApprovalCardEnded>().single.posted, {cardId});
+      expect(found.whereType<ApprovalCardEnded>().single.posted, posted);
       expect(actionsSettled(found, latestOwn: lastPlace(found)), isTrue);
     });
   }
