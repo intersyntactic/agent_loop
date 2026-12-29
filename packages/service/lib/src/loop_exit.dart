@@ -83,8 +83,12 @@ String withoutQuotedText(Object error) => switch (error) {
   OutcomeUnreadable() ||
   EntryUnreadable() => '$error',
   ReadFailure() => switch (error) {
-    // Quotes the line it couldn't read, which may be part of an entry.
-    ReadBroken() => 'ReadBroken',
+    // Can quote the line it couldn't read, which may be part of an entry, so
+    // only the entry it names, if any, is kept.
+    ReadBroken(:final why) => [
+      'ReadBroken',
+      ?_entryNamedFirst.stringMatch(why),
+    ].join(': '),
     ReadUnreachable() ||
     ReadFailed() ||
     ReadRefused() ||
@@ -92,6 +96,8 @@ String withoutQuotedText(Object error) => switch (error) {
   },
   _ => '${error.runtimeType}',
 };
+
+final _entryNamedFirst = RegExp(r'^entry [0-9a-f]{64}\b');
 
 /// A logbook feed the loop follows ended: the logbook's read side, or
 /// trajectory_runner's feed in front of it, went away.

@@ -170,7 +170,7 @@ Future<Never> _run(_Options options) async {
   // footered with [turnAndStep] and with [usage] when the model call
   // reported it. Whether it may go, and where, is the flight director's to
   // decide, and its refusal is kept in the logbook; the loop also logs that
-  // it was refused, since there is no other way back.
+  // it did not go in full, since there is no other way back.
   Future<void> sayBack(
     int step,
     String text,
@@ -193,8 +193,9 @@ Future<Never> _run(_Options options) async {
     switch (sent) {
       case Done(:final value):
         stdout.writeln('agent_loop: $what sent, in $value message(s)');
+      // Refused, or stopped partway with some of it posted: its result says.
       case Failed():
-        stderr.writeln('agent_loop: $what refused');
+        stderr.writeln('agent_loop: $what was not sent in full');
       case NeedsAction():
         throw StateError('runToEnd returned an action still needed');
     }

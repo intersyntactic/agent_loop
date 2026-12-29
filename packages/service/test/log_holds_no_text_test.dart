@@ -317,6 +317,7 @@ void main() {
     ).timeout(const Duration(seconds: 80));
 
     expect(ran.printed, contains('model answered'));
+    expect(ran.printed, contains('answer at step 2 was not sent in full'));
     expect(ran.printed, contains('summary call failed'));
     expect(ran.printed, isNot(contains(_marker)));
     expect(ran.outcomes, hasLength(7));
@@ -324,6 +325,34 @@ void main() {
       expect(ran.printed, contains(outcome.hex));
     }
   }, timeout: const Timeout(Duration(seconds: 90)));
+
+  test('a write answered with something else is not quoted', () async {
+    final socket = '${tmp.path}/other.sock';
+    final other = await ServerSocket.bind(
+      InternetAddress(socket, type: InternetAddressType.unix),
+      0,
+    );
+    addTearDown(other.close);
+    other.listen((connection) async {
+      connection.write('$_marker\n');
+      await connection.close();
+    });
+
+    await expectLater(
+      LogbookWriter(socket).append(
+        KindTheLoopWrites.modelRequestPiece.kind,
+        ObjectId.of(Uint8List.fromList([1])),
+        utf8.encode('x'),
+      ),
+      throwsA(
+        isA<LogbookWriteUncertain>().having(
+          withoutQuotedText,
+          'logged',
+          allOf(contains("doesn't read"), isNot(contains(_marker))),
+        ),
+      ),
+    );
+  });
 
   test('names the entry of a failed model call, and quotes neither it nor '
       'the outcome that ends the program', () async {

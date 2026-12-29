@@ -93,6 +93,14 @@ void main() {
       }
     });
 
+    test('which entry the logbook sent broken, and none of what it sent', () {
+      final entry = 'ab' * 32;
+      expect(
+        withoutQuotedText(ReadBroken('entry $entry: its header is not $text')),
+        'ReadBroken: entry $entry',
+      );
+    });
+
     test('which outcome did not read, and not why', () {
       final outcome = EntryId.parse('cd' * 32)!;
       expect(

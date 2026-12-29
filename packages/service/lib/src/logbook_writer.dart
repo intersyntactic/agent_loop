@@ -87,7 +87,18 @@ final class LogbookWriter {
       ),
       client.WriteRefused(:final why) => throw LogbookWriteRefused(why),
       client.WriteFailed(:final why) => throw LogbookWriteUncertain(why),
-      client.Unanswered(:final why) => throw LogbookWriteUncertain(why),
+      client.Unanswered(:final why) => throw LogbookWriteUncertain(
+        _whyUnanswered(why),
+      ),
     };
   }
 }
+
+/// [why] a write went unanswered, when it is that no answer came; an answer
+/// that doesn't read is quoted in it, so that goes unquoted.
+String _whyUnanswered(String why) =>
+    _noAnswerCame.hasMatch(why) ? why : "an answer that doesn't read";
+
+final _noAnswerCame = RegExp(
+  r'^(closed before answering$|no answer within |socket: )',
+);
