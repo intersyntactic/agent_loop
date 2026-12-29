@@ -44,7 +44,10 @@ final class TrajectoryProposalLink implements ProposesActionsThroughTheLogbook {
   }) {
     _subscription = returned.listen(
       (result) {
-        stdout.writeln('agent_loop: saw result for ${result.proposed.hex}');
+        stdout.writeln(
+          'agent_loop: saw result ${result.resultEntry.hex} '
+          'for ${result.proposed.hex}',
+        );
         final waiting = _waiting.remove(result.proposed);
         if (waiting != null) {
           waiting.complete(result);
