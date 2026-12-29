@@ -21,8 +21,8 @@
 /// writer. So the loop knows no external system and holds no account.
 ///
 /// When the model call is refused, the step's post says why, so its sender
-/// decides what to do. A refused post is only logged: the way back to the
-/// person is what failed.
+/// decides what to do. A refused post is said nowhere but in its outcome entry:
+/// the way back to the person is what failed.
 ///
 /// The model is offered the tools among those the trajectory was admitted
 /// with that the loop can run ([runnableTools]), inside the request
@@ -42,24 +42,18 @@
 /// of its own, once nothing else is owed, and later requests send the
 /// summary in place of what it covers (lib/src/history_compaction.dart).
 ///
-/// What this program prints is kept outside the logbook, so it names entries
-/// and never quotes text a person, the model, a tool or a platform wrote: a
-/// refusal's or failure's reason can hold any of those, and is read in the
-/// result entry that [TrajectoryProposalLink] prints the id of.
+/// This program prints only what the logbook can't show: that it started, what
+/// it was assigned and that it caught up, what it leaves undone, and why it
+/// ended. What it does is in its entries and their outcomes, so none of that
+/// is printed. What it prints is kept outside the logbook, so it names entries
+/// and never quotes text a person, the model, a tool or a platform wrote.
 library;
 
 import 'dart:io';
 
 import 'package:is_agent_loop_service/is_agent_loop_service.dart';
 import 'package:is_model_vocabulary/is_model_vocabulary.dart'
-    show
-        CutOffModelOutput,
-        FinishedModelOutput,
-        ModelOutput,
-        ModelRequest,
-        ModelUsage,
-        ProposedToolCalls,
-        ToolName;
+    show ModelOutput, ModelRequest, ModelUsage, ToolName;
 import 'package:is_action_vocabulary/is_action_vocabulary.dart'
     show Action, AskTheModelAction, ModelRequestEntryId;
 import 'package:is_agent_loop_entries/is_agent_loop_entries.dart'
@@ -72,11 +66,9 @@ import 'package:is_agent_loop_entries/is_agent_loop_entries.dart'
         ProposedForTheModelCall,
         ProposedForThePost;
 import 'package:is_tool_call_handler/is_tool_call_handler.dart'
-    show Done, Failed, NeedsAction, Result;
+    show Done, NeedsAction, Result;
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_logbook_client/is_logbook_client.dart' show LogbookReader;
-import 'package:is_outcome_vocabulary/is_outcome_vocabulary.dart'
-    show NothingRan, Outcome, Ran, StoppedPartway;
 import 'package:is_trajectory_os_user_vocabulary/is_trajectory_os_user_vocabulary.dart'
     show LoopUser;
 import 'package:is_node_vocabulary/is_node_vocabulary.dart' show EntryId;
@@ -173,12 +165,10 @@ Future<Never> _run(_Options options) async {
   // Posts [text] back to whoever started the trajectory, as [step]'s post,
   // footered with [turnAndStep] and with [usage] when the model call
   // reported it. Whether it may go, and where, is the flight director's to
-  // decide, and its refusal is kept in the logbook; the loop also logs that
-  // it did not go in full, since there is no other way back.
+  // decide, and its outcome entry says how it ended.
   Future<void> sayBack(
     int step,
-    String text,
-    String what, {
+    String text, {
     ({int turn, int step})? turnAndStep,
     ModelUsage? usage,
   }) async {
@@ -188,21 +178,8 @@ Future<Never> _run(_Options options) async {
       turnAndStep: turnAndStep,
       notice: noticeOfPreviousPost(history),
     );
-    stdout.writeln('agent_loop: proposing the $what at step $step');
-    final sent = await runToEnd(
-      post,
-      ProposesAtNextPlace.forThePost(link, step: step),
-    );
+    await runToEnd(post, ProposesAtNextPlace.forThePost(link, step: step));
     latestOwn = ProposedForThePost.at(step, 0);
-    switch (sent) {
-      case Done(:final value):
-        stdout.writeln('agent_loop: $what sent, in $value message(s)');
-      // Refused, or stopped partway with some of it posted: its result says.
-      case Failed():
-        stderr.writeln('agent_loop: $what was not sent in full');
-      case NeedsAction():
-        throw StateError('runToEnd returned an action still needed');
-    }
   }
 
   // Asks the model at the next step, to answer [after]: a message, or a
@@ -233,27 +210,16 @@ Future<Never> _run(_Options options) async {
       request: request,
       builtFrom: [for (final e in window) e.hash],
     );
-    stdout.writeln('agent_loop: recorded model-request ${requestHash.hex}');
 
     final step = nextStep++;
     latestOwn = ProposedForTheModelCall.at(step);
-    final Result<ModelOutput> outcome = await runToEnd(
-      _askTheModel(requestHash),
-      ProposesAtNextPlace.forTheModelCall(link, step: step),
-    );
     // What is said back, if anything, is owed by the history once the
     // outcome arrives there (PostOwed, FailureNoticeOwed), so a loop that
     // restarts in between still says it.
-    switch (outcome) {
-      case Done(:final value):
-        stdout.writeln(
-          'agent_loop: model answered, ${value.text.length} characters',
-        );
-      case Failed():
-        stdout.writeln('agent_loop: model call failed');
-      case NeedsAction():
-        throw StateError('runToEnd returned an action still needed');
-    }
+    await runToEnd(
+      _askTheModel(requestHash),
+      ProposesAtNextPlace.forTheModelCall(link, step: step),
+    );
   }
 
   // Asks the model to summarize the window up to [upTo], as a step of its
@@ -296,72 +262,43 @@ Future<Never> _run(_Options options) async {
       ).encode(),
       builtFrom: [for (final e in summary.covered) e.hash],
     );
-    stdout.writeln(
-      'agent_loop: summarizing up to ${upTo.hex} at step $step, '
-      'model-request ${requestHash.hex}',
-    );
-    switch (await runToEnd(
+    await runToEnd(
       _askTheModel(requestHash),
       ProposesAtNextPlace.forTheModelCall(link, step: step),
-    )) {
-      case Done(value: FinishedModelOutput()):
-        stdout.writeln('agent_loop: summarized');
-      case Done(value: CutOffModelOutput() || ProposedToolCalls()):
-        stderr.writeln('agent_loop: summary did not finish, not used');
-      case Failed():
-        stderr.writeln('agent_loop: summary call failed');
-      case NeedsAction():
-        throw StateError('runToEnd returned an action still needed');
-    }
+    );
   }
 
-  // Logs how [what] ended.
-  void logEnd(String what, Outcome<Object> outcome) {
-    switch (outcome) {
-      case Ran():
-        stdout.writeln('agent_loop: $what ran');
-      case NothingRan():
-        stderr.writeln('agent_loop: $what refused');
-      case StoppedPartway():
-        stderr.writeln('agent_loop: $what stopped partway');
-    }
-  }
-
-  // Proposes [action], [tool]'s, at [place], and logs how it ended. What
-  // the model hears of the outcome is read from history.
+  // Proposes [action], a tool's, at [place]. What the model hears of the
+  // outcome is read from history.
   Future<void> runTool(
     ProposedForAnIntent place,
-    OneActionTool tool,
     ActionOfToolCall action,
   ) async {
     final ProposedForAnIntent(:step, :intent) = place;
     latestOwn = place;
-    stdout.writeln('agent_loop: running tool ${tool.name} at $place');
     final proposing = ProposesAtNextPlace.forIntent(
       link,
       step: step,
       intent: intent,
     );
-    final Outcome<Object> outcome = switch (action) {
-      FetchOfToolCall(:final action) => await proposing.carryOut(action),
-      WebRequestsOfToolCall(:final action) => await proposing.carryOut(action),
-      RunOfToolCall(:final action) => await proposing.carryOut(action),
-    };
-    logEnd('tool ${tool.name} at $place', outcome);
+    switch (action) {
+      case FetchOfToolCall(:final action):
+        await proposing.carryOut(action);
+      case WebRequestsOfToolCall(:final action):
+        await proposing.carryOut(action);
+      case RunOfToolCall(:final action):
+        await proposing.carryOut(action);
+    }
   }
 
   // Proposes [owed]'s card. A person's verdict on it arrives in history.
   Future<void> askForApproval(ApprovalCardOwed owed) async {
     final ApprovalCardOwed(:first, :card) = owed;
     latestOwn = ProposedForAnApprovalCard.of(first);
-    stdout.writeln('agent_loop: asking for approval of the action at $first');
-    logEnd(
-      'approval card for $first',
-      await ProposesAtNextPlace.forTheApprovalCard(
-        link,
-        first: first,
-      ).carryOut(card),
-    );
+    await ProposesAtNextPlace.forTheApprovalCard(
+      link,
+      first: first,
+    ).carryOut(card);
   }
 
   // Proposes [action] again at [place], now that its card was judged. What
@@ -371,14 +308,7 @@ Future<Never> _run(_Options options) async {
     Action<Object> action,
   ) async {
     latestOwn = place;
-    stdout.writeln('agent_loop: proposing again at $place');
-    logEnd(
-      'action proposed again at $place',
-      await ProposesAtNextPlace.afterVerdict(
-        link,
-        place: place,
-      ).carryOut(action),
-    );
+    await ProposesAtNextPlace.afterVerdict(link, place: place).carryOut(action);
   }
 
   // Does whatever the history owes now, if anything.
@@ -397,7 +327,6 @@ Future<Never> _run(_Options options) async {
         await sayBack(
           step,
           shownText(said.output),
-          'answer at step $step',
           turnAndStep: turnAndStep,
           usage: said.output.usage,
         );
@@ -405,11 +334,10 @@ Future<Never> _run(_Options options) async {
         await sayBack(
           step,
           'The model call failed: $why',
-          'failure notice',
           turnAndStep: turnAndStep,
         );
-      case ToolActionOwed(:final place, :final tool, :final action):
-        await runTool(place, tool, action);
+      case ToolActionOwed(:final place, :final action):
+        await runTool(place, action);
       case final ApprovalCardOwed owed:
         await askForApproval(owed);
       case LaterProposalOwed(:final place, :final action):
@@ -418,8 +346,7 @@ Future<Never> _run(_Options options) async {
         await sayBack(
           step,
           'I stopped after $maxModelCallsPerMessage model calls for this '
-              'message without an answer.',
-          'notice that its model calls are spent',
+          'message without an answer.',
         );
       case SummaryOwed(:final upTo, :final step):
         await summarize(upTo, step);

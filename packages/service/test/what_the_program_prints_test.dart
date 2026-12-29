@@ -1,7 +1,7 @@
-// Proves the program's own log names logbook entries and never quotes what
-// they hold: runs bin/agent_loop.dart against a real LogbookService, with text
-// from a person, the model, a tool and the chat platform in every entry, and
-// reads everything it printed until it exited.
+// Proves the program prints only what the logbook can't show, and never quotes
+// what an entry holds: runs bin/agent_loop.dart against a real LogbookService,
+// with text from a person, the model, a tool and the chat platform in every
+// entry, and compares every line it printed until it exited.
 import 'dart:async';
 import 'dart:convert' show LineSplitter, jsonEncode, utf8;
 import 'dart:io';
@@ -165,15 +165,14 @@ void main() {
     );
   }
 
-  // Runs the program as [_loopUser], as far as it can tell, and answers each model
-  // call, fetch and post it proposes with the next of [models], [fetches] and
-  // [posts], until it exits, or is stopped once it prints [last]: what it
-  // printed, and each outcome's entry.
-  Future<({String printed, int exitCode, List<ObjectId> outcomes})> run({
+  // Runs the program as [_loopUser], as far as it can tell, and answers each
+  // model call, fetch and post it proposes with the next of [models], [fetches]
+  // and [posts], then with an outcome that doesn't read, which ends it: the
+  // lines it printed, how it exited, and the proposals it made.
+  Future<({List<String> printed, int exitCode, List<ObjectId> proposals})> run({
     required List<Outcome<ModelOutput>> models,
     List<Outcome<WebResponse>> fetches = const [],
     List<Outcome<List<PostedMessage>>> posts = const [],
-    String? last,
   }) async {
     await startTrajectory();
     final id = File('${tmp.path}/bin/id')
@@ -194,18 +193,16 @@ void main() {
         'PATH': '${id.parent.path}:${Platform.environment['PATH']}',
       },
     );
-    final printed = StringBuffer();
+    final printed = <String>[];
     final read = [
       for (final out in [loop.stdout, loop.stderr])
-        out.transform(utf8.decoder).transform(const LineSplitter()).forEach((
-          line,
-        ) {
-          printed.writeln(line);
-          if (last != null && line.contains(last)) loop.kill();
-        }),
+        out
+            .transform(utf8.decoder)
+            .transform(const LineSplitter())
+            .forEach(printed.add),
     ];
 
-    final outcomes = <ObjectId>[];
+    final proposals = <ObjectId>[];
     final nextModel = models.iterator;
     final nextFetch = fetches.iterator;
     final nextPost = posts.iterator;
@@ -244,17 +241,16 @@ void main() {
               'the loop proposed an action this test gives no answer for',
             ),
           };
-          outcomes.add(
-            await writeOutcomeAsTheModelDriver(
-              writer,
-              uid,
-              entry.id,
-              utf8.encode(
-                jsonEncode(
-                  outcomeOfProposedActionToJson(
-                    EntryId.parse(entry.id.hex)!,
-                    result,
-                  ),
+          proposals.add(entry.id);
+          await writeOutcomeAsTheModelDriver(
+            writer,
+            uid,
+            entry.id,
+            utf8.encode(
+              jsonEncode(
+                outcomeOfProposedActionToJson(
+                  EntryId.parse(entry.id.hex)!,
+                  result,
                 ),
               ),
             ),
@@ -265,13 +261,25 @@ void main() {
       const Duration(seconds: 60),
       onTimeout: () {
         loop.kill(ProcessSignal.sigkill);
-        return fail('the loop did not exit; it printed:\n$printed');
+        return fail(
+          'the loop did not exit; it printed:\n${printed.join('\n')}',
+        );
       },
     );
     await Future.wait(read);
     await answering.cancel();
-    return (printed: '$printed', exitCode: exitCode, outcomes: outcomes);
+    return (printed: printed, exitCode: exitCode, proposals: proposals);
   }
+
+  // Every line of a run ended by an outcome of [last] that doesn't read. A
+  // line added to the program fails here, so adding one is a decision.
+  Matcher onlyStartAndEnd(ObjectId last) => unorderedEquals([
+    startsWith('agent_loop: ready loopUser=$_loopUser read='),
+    startsWith('agent_loop: assigned trajectory='),
+    'agent_loop: caught up at place none',
+    'agent_loop: exiting tempFail (75): OutcomeUnreadable: '
+        'the outcome for ${last.hex} does not read',
+  ]);
 
   final callsTheTool = Ran<ModelOutput>(
     ProposedToolCalls(
@@ -286,8 +294,7 @@ void main() {
     ),
   );
 
-  test('names the entry of every answer, refusal and failure, and quotes '
-      'none', () async {
+  test('answers, tool calls, refusals and failures print nothing', () async {
     final ran = await run(
       models: [
         callsTheTool,
@@ -304,24 +311,20 @@ void main() {
             ),
           ),
         ),
-        const NothingRan('$_marker summary refusal'),
       ],
       fetches: const [
         NothingRan('$_marker site refusal'),
         StoppedPartway(why: '$_marker site failure', done: null),
       ],
       posts: const [NothingRan('$_marker platform refusal')],
-      last: 'summary call failed',
     ).timeout(const Duration(seconds: 80));
 
-    expect(ran.printed, contains('model answered'));
-    expect(ran.printed, contains('answer at step 2 was not sent in full'));
-    expect(ran.printed, contains('summary call failed'));
-    expect(ran.printed, isNot(contains(_marker)));
-    expect(ran.outcomes, hasLength(7));
-    for (final outcome in ran.outcomes) {
-      expect(ran.printed, contains(outcome.hex));
-    }
+    // Three model calls, two fetches, a post, and the summary call whose
+    // outcome doesn't read.
+    expect(ran.proposals, hasLength(7));
+    expect(ran.printed, onlyStartAndEnd(ran.proposals.last));
+    expect(ran.printed.join(), isNot(contains(_marker)));
+    expect(ran.exitCode, LoopExit.tempFail.code);
   }, timeout: const Timeout(Duration(seconds: 90)));
 
   test('a write answered with something else is not quoted', () async {
@@ -352,16 +355,14 @@ void main() {
     );
   });
 
-  test('names the entry of a failed model call, and quotes neither it nor '
-      'the outcome that ends the program', () async {
+  test('a failed model call prints nothing', () async {
     final ran = await run(models: const [NothingRan('$_marker model failure')])
         .timeout(const Duration(seconds: 80));
 
-    expect(ran.printed, contains('model call failed'));
-    expect(ran.printed, contains(ran.outcomes.first.hex));
-    // The failure notice's outcome doesn't read, so the program stops there.
+    // The model call, and the failure notice whose outcome doesn't read.
+    expect(ran.proposals, hasLength(2));
+    expect(ran.printed, onlyStartAndEnd(ran.proposals.last));
+    expect(ran.printed.join(), isNot(contains(_marker)));
     expect(ran.exitCode, LoopExit.tempFail.code);
-    expect(ran.printed, contains('OutcomeUnreadable'));
-    expect(ran.printed, isNot(contains(_marker)));
   }, timeout: const Timeout(Duration(seconds: 90)));
 }
