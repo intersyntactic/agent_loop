@@ -17,7 +17,7 @@ import 'package:is_logbook_client/is_logbook_client.dart'
         ReadUnreadableEntry;
 
 import 'logbook_writer.dart';
-import 'proposes_at_next_place.dart' show OutcomeUnreadable;
+import 'proposes_at_next_place.dart' show EntryUnreadable, OutcomeUnreadable;
 import 'trajectory_chain.dart' show NoTrajectoryAssigned, NotALoopUser;
 
 /// One way the loop's process ends, and the exit code it ends with.
@@ -70,6 +70,28 @@ enum LoopExit {
     _ => software,
   };
 }
+
+/// What the program's log says of [error], a failure that ended it: the whole
+/// of one whose message only names entries, users and sockets. Any other goes
+/// as its type, since a message can quote the value it refuses, and that can
+/// be text from an entry.
+String withoutQuotedText(Object error) => switch (error) {
+  FeedEnded() ||
+  NoTrajectoryAssigned() ||
+  NotALoopUser() ||
+  LogbookWriteFailure() ||
+  OutcomeUnreadable() ||
+  EntryUnreadable() => '$error',
+  ReadFailure() => switch (error) {
+    // Quotes the line it couldn't read, which may be part of an entry.
+    ReadBroken() => 'ReadBroken',
+    ReadUnreachable() ||
+    ReadFailed() ||
+    ReadRefused() ||
+    ReadUnreadableEntry() => '$error',
+  },
+  _ => '${error.runtimeType}',
+};
 
 /// A logbook feed the loop follows ended: the logbook's read side, or
 /// trajectory_runner's feed in front of it, went away.

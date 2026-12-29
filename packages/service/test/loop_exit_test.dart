@@ -80,6 +80,41 @@ void main() {
     });
   }
 
+  group('the log says of the failure that ended the loop', () {
+    const text = 'what a person wrote';
+
+    test('only the type of one whose message may quote an entry', () {
+      for (final (error, said) in [
+        (const FormatException(text, text), 'FormatException'),
+        (const ReadBroken('not an entry frame: $text'), 'ReadBroken'),
+        (ArgumentError.value(text), 'ArgumentError'),
+      ]) {
+        expect(withoutQuotedText(error), said);
+      }
+    });
+
+    test('which outcome did not read, and not why', () {
+      final outcome = EntryId.parse('cd' * 32)!;
+      expect(
+        withoutQuotedText(
+          OutcomeUnreadable(outcome, const FormatException(text)),
+        ),
+        allOf(contains(outcome.hex), isNot(contains(text))),
+      );
+    });
+
+    test('the whole of one that only names entries, users or sockets', () {
+      for (final error in [
+        const FeedEnded('the history'),
+        const EntryUnreadable('admission ab does not read'),
+        const LogbookWriteRefused('not-owner'),
+        const ReadUnreachable('socket: gone'),
+      ]) {
+        expect(withoutQuotedText(error), '$error');
+      }
+    });
+  });
+
   test("each ending's code is its sysexits code", () {
     expect([for (final e in LoopExit.values) e.code], [64, 69, 70, 75, 78]);
   });
