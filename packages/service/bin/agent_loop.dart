@@ -41,6 +41,11 @@
 /// model's context window, the loop asks the model for a summary as a step
 /// of its own, once nothing else is owed, and later requests send the
 /// summary in place of what it covers (lib/src/history_compaction.dart).
+///
+/// What this program prints is kept outside the logbook, so it names entries
+/// and never quotes text a person, the model, a tool or a platform wrote: a
+/// refusal's or failure's reason can hold any of those, and is read in the
+/// result entry that [TrajectoryProposalLink] prints the id of.
 library;
 
 import 'dart:io';
@@ -121,7 +126,8 @@ Future<void> main(List<String> args) async {
   } on Object catch (error, trace) {
     final ending = LoopExit.forFailure(error);
     stderr.writeln(
-      'agent_loop: exiting ${ending.name} (${ending.code}): $error',
+      'agent_loop: exiting ${ending.name} (${ending.code}): '
+      '${withoutQuotedText(error)}',
     );
     if (ending == LoopExit.software) stderr.writeln(trace);
     // The logbook subscriptions would keep the process alive past main.
@@ -167,8 +173,8 @@ Future<Never> _run(_Options options) async {
   // Posts [text] back to whoever started the trajectory, as [step]'s post,
   // footered with [turnAndStep] and with [usage] when the model call
   // reported it. Whether it may go, and where, is the flight director's to
-  // decide, and its refusal is kept in the logbook; the loop also logs it,
-  // since there is no other way back.
+  // decide, and its refusal is kept in the logbook; the loop also logs that
+  // it did not go in full, since there is no other way back.
   Future<void> sayBack(
     int step,
     String text,
@@ -191,8 +197,9 @@ Future<Never> _run(_Options options) async {
     switch (sent) {
       case Done(:final value):
         stdout.writeln('agent_loop: $what sent, in $value message(s)');
-      case Failed(:final why):
-        stderr.writeln('agent_loop: $what refused: $why');
+      // Refused, or stopped partway with some of it posted: its result says.
+      case Failed():
+        stderr.writeln('agent_loop: $what was not sent in full');
       case NeedsAction():
         throw StateError('runToEnd returned an action still needed');
     }
@@ -239,9 +246,11 @@ Future<Never> _run(_Options options) async {
     // restarts in between still says it.
     switch (outcome) {
       case Done(:final value):
-        stdout.writeln('agent_loop: model answered: ${value.text}');
-      case Failed(:final why):
-        stdout.writeln('agent_loop: model call failed: $why');
+        stdout.writeln(
+          'agent_loop: model answered, ${value.text.length} characters',
+        );
+      case Failed():
+        stdout.writeln('agent_loop: model call failed');
       case NeedsAction():
         throw StateError('runToEnd returned an action still needed');
     }
@@ -299,8 +308,8 @@ Future<Never> _run(_Options options) async {
         stdout.writeln('agent_loop: summarized');
       case Done(value: CutOffModelOutput() || ProposedToolCalls()):
         stderr.writeln('agent_loop: summary did not finish, not used');
-      case Failed(:final why):
-        stderr.writeln('agent_loop: summary call failed: $why');
+      case Failed():
+        stderr.writeln('agent_loop: summary call failed');
       case NeedsAction():
         throw StateError('runToEnd returned an action still needed');
     }
@@ -311,10 +320,10 @@ Future<Never> _run(_Options options) async {
     switch (outcome) {
       case Ran():
         stdout.writeln('agent_loop: $what ran');
-      case NothingRan(:final why):
-        stderr.writeln('agent_loop: $what refused: $why');
-      case StoppedPartway(:final why):
-        stderr.writeln('agent_loop: $what stopped partway: $why');
+      case NothingRan():
+        stderr.writeln('agent_loop: $what refused');
+      case StoppedPartway():
+        stderr.writeln('agent_loop: $what stopped partway');
     }
   }
 

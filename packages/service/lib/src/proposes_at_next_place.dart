@@ -120,8 +120,8 @@ final class ProposesAtNextPlace implements CarriesOutActions {
       ReadableOutcome(proposed: final named) ||
       UnreadableOutcome(
         proposed: final named,
-      ) => throw FormatException('the outcome for $proposed names $named'),
-      null => throw FormatException('no outcome for $proposed'),
+      ) => throw EntryUnreadable('the outcome for $proposed names $named'),
+      null => throw EntryUnreadable('no outcome for $proposed'),
     };
   }
 }
@@ -140,6 +140,13 @@ Outcome<O> _decoded<O extends Object>(
   }
 }
 
+/// An entry the loop can't go on without doesn't read as it should. Its
+/// [message] names the entry and never quotes what a person, the model, a
+/// tool or a platform wrote in it, so the program's log can hold it.
+final class EntryUnreadable extends FormatException {
+  const EntryUnreadable(super.message);
+}
+
 /// The flight director's outcome for this loop's own proposal [proposed]
 /// names it but doesn't read as its action's. A replay reads that outcome
 /// as the action having ended (refused, failed, or a post that may not have
@@ -150,8 +157,8 @@ final class OutcomeUnreadable implements Exception {
   final EntryId proposed;
   final FormatException cause;
 
+  /// Leaves out [cause], which may quote the outcome.
   @override
   String toString() =>
-      'OutcomeUnreadable: the outcome for ${proposed.hex} does not read: '
-      '${cause.message}';
+      'OutcomeUnreadable: the outcome for ${proposed.hex} does not read';
 }

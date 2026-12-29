@@ -94,6 +94,7 @@ import 'approval.dart';
 import 'history_compaction.dart' show outputOverTheLine, requestWindow;
 import 'kind_the_loop_writes.dart';
 import 'outcome_body.dart';
+import 'proposes_at_next_place.dart' show EntryUnreadable;
 import 'tool_calls.dart';
 
 /// What [followTrajectoryHistory] hands on: each [TrajectoryEvent] in
@@ -515,7 +516,7 @@ Stream<TrajectoryFeedItem> followTrajectoryHistory(
       // as an unreadable admission does.
       final asked =
           HistorySummaryAsked.decode(entry.body) ??
-          (throw FormatException(
+          (throw EntryUnreadable(
             'summary marker ${entry.id.hex} does not read as a '
             '${HistorySummaryAsked.shapeName}',
           ));
@@ -527,7 +528,7 @@ Stream<TrajectoryFeedItem> followTrajectoryHistory(
       // Only admissions reach here, so this one is in a format the loop
       // can't read. A follower stops on one, as is_docking_station_api
       // says, rather than answer on a history missing it.
-      throw FormatException(
+      throw EntryUnreadable(
         'admission ${entry.id.hex} does not read as a docking station '
         'decision',
       );
@@ -600,7 +601,7 @@ TrajectoryStarted _startedWith(ObjectId hash, JsonObject makeup) {
       ),
     );
   } on FormatException catch (e) {
-    throw FormatException(
+    throw EntryUnreadable(
       'admission ${hash.hex} started the trajectory with a makeup that '
       'does not read: ${e.message}',
     );
