@@ -2,6 +2,11 @@
 
 ## 0.6.0
 
+- `RefusalNoticeAsked`, a new entry of kind `refusal-notice-asked`: the loop
+  asks for the conversation to be told that a post of its own was not sent,
+  or that a model call brought back no answer. It holds that proposal's entry
+  id and no words. The flight director answers it, in an outcome naming this
+  entry.
 - An action that waits on a person's yes has two more kinds of
   `PlaceInTrajectory`: `ProposedForAnApprovalCard`, its card, written
   `[step, intent, action, "approval-card"]`, and `ProposedAgainAfterVerdict`,

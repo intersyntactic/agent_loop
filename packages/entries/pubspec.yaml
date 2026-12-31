@@ -1,8 +1,9 @@
 name: is_agent_loop_entries
 description: >-
   The logbook entries agent_loop writes on its trajectory's chain: model
-  requests and their pieces, the summary it asked for, and the actions it
-  proposes, as types and their JSON.
+  requests and their pieces, the summary it asked for, the actions it
+  proposes, and the notices it asks for when one is refused, as types and
+  their JSON.
 version: 0.6.0
 repository: https://github.com/intersyntactic/agent_loop
 
