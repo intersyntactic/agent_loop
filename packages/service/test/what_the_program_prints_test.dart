@@ -10,7 +10,7 @@ import 'dart:typed_data';
 import 'package:is_action_vocabulary/is_action_vocabulary.dart'
     show AskTheModelAction, FetchAction, PostAction;
 import 'package:is_agent_loop_entries/is_agent_loop_entries.dart'
-    show ActionProposedByAgentLoop;
+    show ActionProposedByAgentLoop, RefusalNoticeAsked;
 import 'package:is_agent_loop_service/is_agent_loop_service.dart';
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
@@ -166,8 +166,17 @@ void main() {
   // Runs the program as [_loopUser], as far as it can tell, and answers each
   // model call, fetch and post it proposes with the next of [models], [fetches]
   // and [posts], then with an outcome that doesn't read, which ends it: the
-  // lines it printed, how it exited, and the proposals it made.
-  Future<({List<String> printed, int exitCode, List<ObjectId> proposals})> run({
+  // lines it printed, how it exited, the proposals it made,
+  // and those of them it asked a refusal notice for.
+  Future<
+    ({
+      List<String> printed,
+      int exitCode,
+      List<ObjectId> proposals,
+      List<ObjectId> notices,
+    })
+  >
+  run({
     required List<Outcome<ModelOutput>> models,
     List<Outcome<WebResponse>> fetches = const [],
     List<Outcome<List<PostedMessage>>> posts = const [],
@@ -266,7 +275,20 @@ void main() {
     );
     await Future.wait(read);
     await answering.cancel();
-    return (printed: printed, exitCode: exitCode, proposals: proposals);
+    final notices = <ObjectId>[];
+    await for (final item in reader.subscribe(
+      kinds: {Kind.parse(KindTheLoopWrites.refusalNoticeAsked.wireName)!},
+    )) {
+      if (item is! Entry) break;
+      final asked = RefusalNoticeAsked.decode(item.body)!;
+      notices.add(ObjectId.parse(asked.proposed.hex)!);
+    }
+    return (
+      printed: printed,
+      exitCode: exitCode,
+      proposals: proposals,
+      notices: notices,
+    );
   }
 
   // Every line of a run ended by an outcome of [last] that doesn't read. A
@@ -320,6 +342,8 @@ void main() {
     // Three model calls, two fetches, a post, and the summary call whose
     // outcome doesn't read.
     expect(ran.proposals, hasLength(7));
+    // The refused post, and neither refused fetch.
+    expect(ran.notices, [ran.proposals[5]]);
     expect(ran.printed, onlyStartAndEnd(ran.proposals.last));
     expect(ran.printed.join(), isNot(contains(_marker)));
     expect(ran.exitCode, LoopExit.tempFail.code);
@@ -359,6 +383,7 @@ void main() {
 
     // The model call, and the failure notice whose outcome doesn't read.
     expect(ran.proposals, hasLength(2));
+    expect(ran.notices, [ran.proposals.first]);
     expect(ran.printed, onlyStartAndEnd(ran.proposals.last));
     expect(ran.printed.join(), isNot(contains(_marker)));
     expect(ran.exitCode, LoopExit.tempFail.code);

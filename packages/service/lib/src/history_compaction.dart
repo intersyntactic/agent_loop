@@ -101,6 +101,8 @@ Iterable<TrajectoryEvent> _stepsEndedSince(
       PostEnded() ||
       SummaryByAgent() ||
       SummaryAsked() ||
+      NoticeAsked() ||
+      NoticeEnded() ||
       ShownMessageJudgedByUser() ||
       TrajectoryStarted() => false,
     },
@@ -119,6 +121,8 @@ bool _isSummaryCall(TrajectoryEvent event) => switch (event) {
   ActionProposed() ||
   ShownMessageJudgedByUser() ||
   ApprovalCardEnded() ||
+  NoticeAsked() ||
+  NoticeEnded() ||
   TrajectoryStarted() => false,
 };
 

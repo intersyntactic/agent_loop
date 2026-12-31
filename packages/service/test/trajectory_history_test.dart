@@ -25,7 +25,8 @@ import 'package:is_agent_loop_entries/is_agent_loop_entries.dart'
         ProposedAgainAfterVerdict,
         ProposedForAnApprovalCard,
         ProposedForTheModelCall,
-        ProposedForThePost;
+        ProposedForThePost,
+        RefusalNoticeAsked;
 import 'package:is_outcome_vocabulary/is_outcome_vocabulary.dart'
     show
         Outcome,
@@ -273,6 +274,78 @@ void main() {
           ),
         ),
       ),
+    );
+  });
+
+  test('a refusal notice comes back as asked for, then as ended by the '
+      'outcome that names it', () async {
+    final root = await rawWriter.write(
+      Kind.usersAssignedToTrajectory,
+      utf8.encode(
+        jsonEncode({
+          'trajectory': trajectoryUnderTest.hex,
+          'mission': ObjectId.of(Uint8List.fromList('m'.codeUnits)).hex,
+          'loopUser': uid,
+          'suit': '1002',
+        }),
+      ),
+    );
+    final chain = TrajectoryChain(
+      writer: LogbookWriter('${tmp.path}/logbook.sock'),
+      tip: (root as client.Written).entry,
+    );
+    final refused = EntryId.parse('c4' * 32)!;
+    final outcomes = <Outcome<List<PostedMessage>>>[
+      const Ran([]),
+      const NothingRan('no rule for notices here'),
+    ];
+    final asked = <ObjectId>[];
+    for (final outcome in outcomes) {
+      final notice = await chain.appendEntry(
+        KindTheLoopWrites.refusalNoticeAsked,
+        RefusalNoticeAsked(refused).encode(),
+      );
+      asked.add(notice);
+      await writeOutcomeAsTheModelDriver(
+        rawWriter,
+        uid,
+        notice,
+        utf8.encode(
+          jsonEncode(
+            outcomeOfProposedActionToJson(
+              EntryId.parse(notice.hex)!,
+              _aPost.outcomeToJson(outcome),
+            ),
+          ),
+        ),
+      );
+    }
+
+    final items = <TrajectoryFeedItem>[];
+    final sub = followTrajectoryHistory(
+      reader,
+      trajectory: trajectoryUnderTest,
+    ).listen(items.add);
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    await sub.cancel();
+
+    expect(
+      [
+        for (final item in items)
+          if (item case NoticeAsked(:final hash, :final proposed))
+            (hash, proposed.hex)
+          else if (item case NoticeEnded(asked: final of, :final posted))
+            (of, posted)
+          else
+            item.runtimeType,
+      ],
+      [
+        (asked[0], refused.hex),
+        (asked[0], true),
+        (asked[1], refused.hex),
+        (asked[1], false),
+        CaughtUpWithTrajectory,
+      ],
     );
   });
 
@@ -926,6 +999,8 @@ void main() {
             SaidByUser() ||
             ShownMessageJudgedByUser() ||
             ApprovalCardEnded() ||
+            NoticeAsked() ||
+            NoticeEnded() ||
             TrajectoryStarted() => '${e.runtimeType}',
           },
       ],
@@ -1207,6 +1282,8 @@ void main() {
             SaidByUser() ||
             ShownMessageJudgedByUser() ||
             ApprovalCardEnded() ||
+            NoticeAsked() ||
+            NoticeEnded() ||
             TrajectoryStarted() => '${e.runtimeType}',
           },
       ],
@@ -1347,6 +1424,8 @@ void main() {
             SaidByUser() ||
             ShownMessageJudgedByUser() ||
             ApprovalCardEnded() ||
+            NoticeAsked() ||
+            NoticeEnded() ||
             TrajectoryStarted() => '${e.runtimeType}',
           },
       ],

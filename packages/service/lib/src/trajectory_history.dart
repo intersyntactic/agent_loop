@@ -40,7 +40,8 @@ import 'package:is_agent_loop_entries/is_agent_loop_entries.dart'
         ProposedForAnApprovalCard,
         ProposedForAnIntent,
         ProposedForTheModelCall,
-        ProposedForThePost;
+        ProposedForThePost,
+        RefusalNoticeAsked;
 import 'package:is_docking_station_entries/is_docking_station_entries.dart'
     show
         DockingStationEntryKind,
@@ -54,6 +55,7 @@ import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart'
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show
         AddressInExternalSystem,
+        PostContent,
         PostedMessage,
         ServerAssignedMessageId,
         VerdictOnShownMessage;
@@ -95,6 +97,7 @@ import 'approval.dart';
 import 'history_compaction.dart' show outputOverTheLine, requestWindow;
 import 'kind_the_loop_writes.dart';
 import 'outcome_body.dart';
+import 'post.dart' show emptyPostNotice;
 import 'proposes_at_next_place.dart' show EntryUnreadable;
 import 'tool_calls.dart';
 
@@ -307,6 +310,29 @@ final class SummaryAsked extends TrajectoryEvent {
   final HistorySummaryAsked asked;
 }
 
+/// A [RefusalNoticeAsked] this loop wrote, read back off its own chain: it
+/// asked for the conversation to be told that [proposed] came to nothing.
+final class NoticeAsked extends TrajectoryEvent {
+  const NoticeAsked({required super.hash, required this.proposed});
+
+  final ObjectId proposed;
+}
+
+/// The outcome of the notice asked for by the entry [asked]. The notice is the
+/// flight director's words, so the model is never shown it as its own.
+final class NoticeEnded extends TrajectoryEvent {
+  const NoticeEnded({
+    required super.hash,
+    required this.asked,
+    required this.posted,
+  });
+
+  final ObjectId asked;
+
+  /// Whether it was posted in full, as far as its outcome says.
+  final bool posted;
+}
+
 /// What a proposal is for, as far as the loop tells them apart: a model
 /// call is either answering the conversation or summarizing it.
 enum ProposalPurpose {
@@ -350,11 +376,13 @@ final class TrajectoryStarted extends TrajectoryEvent {
 
 final _proposedKind = KindTheLoopWrites.actionProposed.kind;
 final _summaryAskedKind = KindTheLoopWrites.historySummaryAsked.kind;
+final _noticeAskedKind = KindTheLoopWrites.refusalNoticeAsked.kind;
 final _outcomeKind = Kind.outcomeOfProposedAction;
 
 /// The kinds [followTrajectoryHistory] subscribes to.
 final _historyKinds = {
   _summaryAskedKind,
+  _noticeAskedKind,
   DockingStationEntryKind.eventAdmittedToMission,
   _proposedKind,
   _outcomeKind,
@@ -403,6 +431,7 @@ Stream<TrajectoryFeedItem> followTrajectoryHistory(
   final toolActions = <EntryId, ActionOfToolCall>{};
   final posts = <EntryId, PostAction>{};
   final cards = <EntryId, PostApprovalCardAction>{};
+  final noticesAsked = <EntryId>{};
   // Each summary marker's step, to the last event it summarizes.
   final summariesAsked = <int, ObjectId>{};
   return reader.subscribe(kinds: _historyKinds).expand((item) {
@@ -486,6 +515,7 @@ Stream<TrajectoryFeedItem> followTrajectoryHistory(
         ];
       }
       if (_cardEndIn(entry, cards) case final ended?) return [ended];
+      if (_noticeEndIn(entry, noticesAsked) case final ended?) return [ended];
       return switch (_modelCallEndIn(entry.body, modelCalls)) {
         null => const [],
         (:final proposed, outcome: Ran(:final output), upTo: null) => [
@@ -511,6 +541,18 @@ Stream<TrajectoryFeedItem> followTrajectoryHistory(
           ),
         ],
       };
+    }
+    if (entry.kind == _noticeAskedKind) {
+      if (entry.trajectory != trajectory) return const [];
+      final asked = RefusalNoticeAsked.decode(entry.body);
+      if (asked == null) return const [];
+      noticesAsked.add(entry.entryId);
+      return [
+        NoticeAsked(
+          hash: entry.id,
+          proposed: ObjectId.parse(asked.proposed.hex)!,
+        ),
+      ];
     }
     if (entry.kind == _summaryAskedKind) {
       if (entry.trajectory != trajectory) return const [];
@@ -741,9 +783,33 @@ _postEndIn(List<int> body, Map<EntryId, PostAction> posts) {
   );
 }
 
+/// The end in [entry], an outcome's, of one of the notices [asked] for; null
+/// for an outcome of anything else. A notice is sent as a post is, so its
+/// outcome reads as a post's.
+NoticeEnded? _noticeEndIn(Entry entry, Set<EntryId> asked) {
+  final outcome = readOutcomeBody(_text(entry.body));
+  if (outcome == null || !asked.contains(outcome.proposed)) return null;
+  var posted = false;
+  if (outcome case ReadableOutcome(:final result)) {
+    try {
+      posted = _aPost.outcomeFromJson(result) is Ran;
+    } on FormatException {
+      // Not known to be posted.
+    }
+  }
+  return NoticeEnded(
+    hash: entry.id,
+    asked: ObjectId.parse(outcome.proposed.hex)!,
+    posted: posted,
+  );
+}
+
+/// Any post: every post's outcome reads alike.
+final _aPost = PostAction(PostContent(text: emptyPostNotice));
+
 /// What the next post opens with, from how the latest post in [history]
-/// got on: null when it arrived in full or there is none. A fixed sentence,
-/// never the flight director's reason, which goes only to the logbook.
+/// got on: null when it arrived in full or there is none, and when a notice
+/// already told the conversation that it wasn't sent. A fixed sentence, never the flight director's reason, which goes only to the logbook.
 String? noticeOfPreviousPost(List<TrajectoryEvent> history) {
   final end = _endOfNewestPost(history);
   return switch (end?.arrival) {
@@ -752,8 +818,25 @@ String? noticeOfPreviousPost(List<TrajectoryEvent> history) {
       '⚠️ My previous message is waiting for someone to approve it.',
     PostArrival.maybePartway =>
       '⚠️ My previous message may not have arrived in full.',
+    PostArrival.notSent when _toldByNotice(history, end!) => null,
     PostArrival.notSent => "⚠️ My previous message wasn't sent.",
   };
+}
+
+/// Whether a notice was posted about the step whose post [end] ended: about
+/// that post, or about the failed model call it was to tell of.
+bool _toldByNotice(List<TrajectoryEvent> history, PostEnded end) {
+  final step = _proposalOf(history, end.proposed)?.place.step;
+  if (step == null) return false;
+  final posted = {
+    for (final ended in history.whereType<NoticeEnded>())
+      if (ended.posted) ended.asked,
+  };
+  return history.whereType<NoticeAsked>().any(
+    (asked) =>
+        posted.contains(asked.hash) &&
+        _proposalOf(history, asked.proposed)?.place.step == step,
+  );
 }
 
 /// The latest end in [history] of the post first proposed last. An older
@@ -897,6 +980,8 @@ List<ModelInputItem> trajectoryInput(
         ToolActionEnded() ||
         SummaryAsked() ||
         ShownMessageJudgedByUser() ||
+        NoticeAsked() ||
+        NoticeEnded() ||
         TrajectoryStarted() => const [],
       },
   ];
@@ -1018,6 +1103,8 @@ Set<ObjectId> _toolResultsSentInAnEarlierTurn(List<TrajectoryEvent> history) {
           ActionProposed() ||
           ShownMessageJudgedByUser() ||
           ApprovalCardEnded() ||
+          NoticeAsked() ||
+          NoticeEnded() ||
           TrajectoryStarted():
         continue;
     }
@@ -1129,6 +1216,8 @@ bool mayEndTurnWithoutPosting(List<TrajectoryEvent> history) =>
           SummaryAsked() ||
           ShownMessageJudgedByUser() ||
           ApprovalCardEnded() ||
+          NoticeAsked() ||
+          NoticeEnded() ||
           TrajectoryStarted():
         continue;
     }
@@ -1202,6 +1291,8 @@ String shownText(ModelOutput output) => switch (output) {
         return (makeup: makeup, why: null);
       case SaidByUser() ||
           ApprovalCardEnded() ||
+          NoticeAsked() ||
+          NoticeEnded() ||
           ShownMessageJudgedByUser() ||
           SaidByAgent() ||
           ModelCallEndedUnanswered() ||
@@ -1242,6 +1333,8 @@ String shownText(ModelOutput output) => switch (output) {
           ActionProposed() ||
           ShownMessageJudgedByUser() ||
           ApprovalCardEnded() ||
+          NoticeAsked() ||
+          NoticeEnded() ||
           TrajectoryStarted():
         continue;
     }
@@ -1271,6 +1364,8 @@ SaidByUser? unansweredTurn(List<TrajectoryEvent> history) {
           ActionProposed() ||
           ShownMessageJudgedByUser() ||
           ApprovalCardEnded() ||
+          NoticeAsked() ||
+          NoticeEnded() ||
           TrajectoryStarted():
         continue;
     }
@@ -1279,11 +1374,14 @@ SaidByUser? unansweredTurn(List<TrajectoryEvent> history) {
 }
 
 /// The latest entry this loop wrote on its own chain that [history] holds:
-/// a proposal or a summary marker. A restarted loop's chain resumes after
+/// a proposal, a summary marker or a notice asked for. A restarted loop's chain resumes after
 /// it.
 ObjectId? lastOwnEntry(List<TrajectoryEvent> history) => [
   for (final event in history)
-    if (event is ActionProposed || event is SummaryAsked) event.hash,
+    if (event is ActionProposed ||
+        event is SummaryAsked ||
+        event is NoticeAsked)
+      event.hash,
 ].lastOrNull;
 
 /// Whether every model call and tool action this loop has proposed has ended in

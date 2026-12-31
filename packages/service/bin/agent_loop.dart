@@ -21,8 +21,9 @@
 /// writer. So the loop knows no external system and holds no account.
 ///
 /// When the model call is refused, the step's post says why, so its sender
-/// decides what to do. A refused post is said nowhere but in its outcome entry:
-/// the way back to the person is what failed.
+/// decides what to do. For each such call, and each post of which nothing was
+/// sent, the loop also asks the flight director to tell the conversation
+/// ([refusalNoticesOwed]).
 ///
 /// The model is offered the tools among those the trajectory was admitted
 /// with that the loop can run ([runnableTools]), inside the request
@@ -64,7 +65,8 @@ import 'package:is_agent_loop_entries/is_agent_loop_entries.dart'
         ProposedForAnApprovalCard,
         ProposedForAnIntent,
         ProposedForTheModelCall,
-        ProposedForThePost;
+        ProposedForThePost,
+        RefusalNoticeAsked;
 import 'package:is_tool_call_handler/is_tool_call_handler.dart'
     show Done, NeedsAction, Result;
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
@@ -311,8 +313,25 @@ Future<Never> _run(_Options options) async {
     await ProposesAtNextPlace.afterVerdict(link, place: place).carryOut(action);
   }
 
+  // The proposals this run has asked a refusal notice for: history shows one
+  // only once its entry is read back.
+  final noticesAsked = <ObjectId>{};
+
+  // Asks for a notice about each proposal that came to nothing. Nothing waits
+  // on what the flight director answers.
+  Future<void> askForRefusalNotices() async {
+    for (final proposed in refusalNoticesOwed(history)) {
+      if (!noticesAsked.add(proposed)) continue;
+      await chain.appendEntry(
+        KindTheLoopWrites.refusalNoticeAsked,
+        RefusalNoticeAsked(EntryId.parse(proposed.hex)!).encode(),
+      );
+    }
+  }
+
   // Does whatever the history owes now, if anything.
   Future<void> doOwed() async {
+    await askForRefusalNotices();
     switch (stepOwed(
       history,
       tools: tools(),

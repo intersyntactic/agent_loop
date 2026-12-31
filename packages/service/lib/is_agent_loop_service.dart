@@ -27,6 +27,7 @@ export 'src/loop_exit.dart';
 export 'src/proposes_at_next_place.dart';
 export 'src/outcome_body.dart';
 export 'src/post.dart';
+export 'src/refusal_notice.dart';
 export 'src/tool_calls.dart';
 export 'src/trajectory_chain.dart';
 export 'src/trajectory_history.dart';
