@@ -17,8 +17,9 @@ import 'package:is_tool_call_handler/is_tool_call_handler.dart'
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show
         PostedMessage,
-        PostedUnderWebAddress,
-        PostsUnderWebAddress,
+        PlatformName,
+        PinName,
+        PostEndpoint,
         PostContent,
         PostText,
         ServerAssignedMessageId,
@@ -28,16 +29,11 @@ import 'package:is_outcome_vocabulary/is_outcome_vocabulary.dart'
     show NothingRan, Ran, outcomeOfProposedActionToJson;
 import 'package:is_node_vocabulary/is_node_vocabulary.dart' show EntryId;
 import 'package:is_node_vocabulary/testing.dart' show fixtureEntryId;
-import 'package:is_web_address_vocabulary/is_web_address_vocabulary.dart'
-    show AddressPrefix, Origin, PathPrefix;
 import 'package:test/test.dart';
 
-final _endpoint = PostsUnderWebAddress(
-  AddressPrefix.of(
-    Origin.parse('https://smba.trafficmanager.net')!,
-    PathPrefix.parse('/amer/v3/conversations/c1/')!,
-  ),
-);
+final _endpoint = PostEndpoint.of(PlatformName.parse('teams')!, {
+  PinName.parse('conversation')!: 'c1',
+})!;
 
 /// Writes each proposal it is handed, and answers it with the next of
 /// [outcomes], given the proposal's id.
@@ -72,10 +68,7 @@ final class _FakeLink implements ProposesActionsThroughTheLogbook {
 
 Object? _posted(int count) => Ran<List<PostedMessage>>([
   for (var i = 0; i < count; i++)
-    PostedUnderWebAddress.answering(
-      _endpoint,
-      ServerAssignedMessageId.parse('m$i')!,
-    ),
+    PostedMessage.answering(_endpoint, ServerAssignedMessageId.parse('m$i')!),
 ]).toJson((ms) => [for (final m in ms) encodePostedMessage(m)]);
 
 void main() {

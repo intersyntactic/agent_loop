@@ -8,7 +8,8 @@ import 'package:is_agent_loop_entries/is_agent_loop_entries.dart'
         ActionProposedByAgentLoop,
         HistorySummaryAsked,
         ModelRequestFromPieces,
-        ModelRequestPiece;
+        ModelRequestPiece,
+        RefusalNoticeAsked;
 import 'package:is_logbook_vocabulary/is_logbook_vocabulary.dart'
     show SenderWritableKind;
 
@@ -18,7 +19,8 @@ enum KindTheLoopWrites {
   modelRequestPiece,
   modelRequest,
   actionProposed,
-  historySummaryAsked;
+  historySummaryAsked,
+  refusalNoticeAsked;
 
   /// The kind as the logbook writes it, from the entries package that
   /// defines it.
@@ -27,6 +29,7 @@ enum KindTheLoopWrites {
     modelRequest => ModelRequestFromPieces.kind,
     actionProposed => ActionProposedByAgentLoop.kind,
     historySummaryAsked => HistorySummaryAsked.kind,
+    refusalNoticeAsked => RefusalNoticeAsked.kind,
   };
 
   /// The kind as the logbook and its sender table spell it.

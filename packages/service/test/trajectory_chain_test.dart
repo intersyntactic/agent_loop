@@ -6,8 +6,7 @@ import 'dart:typed_data';
 
 import 'package:is_agent_loop_service/is_agent_loop_service.dart';
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
-import 'package:is_logbook/is_logbook.dart';
-import 'package:is_logbook/service.dart';
+import 'package:is_logbook_service/is_logbook_service.dart';
 import 'package:is_logbook_vocabulary/is_logbook_vocabulary.dart' show Kind;
 import 'package:is_trajectory_os_user_vocabulary/is_trajectory_os_user_vocabulary.dart'
     show LoopUser;
@@ -40,7 +39,7 @@ void main() {
   Future<void> startLogbook({String? oneUser}) async {
     tmp = Directory.systemTemp.createTempSync('agent_loop_trajectory_test_');
     service = await LogbookService.start(
-      Logbook.open(Directory('${tmp.path}/logbook')..createSync())!,
+      Directory('${tmp.path}/logbook')..createSync(),
       loopSenderTable(
         uid,
         standIns: ['users-assigned-to-trajectory'],

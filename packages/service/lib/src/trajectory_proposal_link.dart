@@ -13,7 +13,6 @@ library;
 
 import 'dart:async';
 import 'dart:convert' show utf8;
-import 'dart:io' show stdout;
 
 import 'package:is_action_vocabulary/is_action_vocabulary.dart' show Action;
 import 'package:is_agent_loop_entries/is_agent_loop_entries.dart'
@@ -44,10 +43,6 @@ final class TrajectoryProposalLink implements ProposesActionsThroughTheLogbook {
   }) {
     _subscription = returned.listen(
       (result) {
-        stdout.writeln(
-          'agent_loop: saw result ${result.resultEntry.hex} '
-          'for ${result.proposed.hex}',
-        );
         final waiting = _waiting.remove(result.proposed);
         if (waiting != null) {
           waiting.complete(result);
@@ -115,9 +110,6 @@ final class TrajectoryProposalLink implements ProposesActionsThroughTheLogbook {
     );
     final id = EntryId.parse(written.hex)!;
     _placeOf[id] = at;
-    stdout.writeln(
-      'agent_loop: proposal ${id.hex} appended, awaiting its result',
-    );
     return id;
   }
 

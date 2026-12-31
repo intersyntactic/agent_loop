@@ -19,6 +19,7 @@
 /// [offeredTools] the tools beside them.
 library;
 
+export 'src/approval.dart';
 export 'src/history_compaction.dart';
 export 'src/kind_the_loop_writes.dart';
 export 'src/logbook_writer.dart';
@@ -26,6 +27,7 @@ export 'src/loop_exit.dart';
 export 'src/proposes_at_next_place.dart';
 export 'src/outcome_body.dart';
 export 'src/post.dart';
+export 'src/refusal_notice.dart';
 export 'src/tool_calls.dart';
 export 'src/trajectory_chain.dart';
 export 'src/trajectory_history.dart';

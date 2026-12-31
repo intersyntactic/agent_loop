@@ -7,7 +7,10 @@ import 'package:checked_json/checked_json.dart' show JsonValue;
 import 'package:is_action_vocabulary/is_action_vocabulary.dart' show Action;
 import 'package:is_agent_loop_entries/is_agent_loop_entries.dart'
     show
+        FirstProposalOfAnAction,
         PlaceInTrajectory,
+        ProposedAgainAfterVerdict,
+        ProposedForAnApprovalCard,
         ProposedForAnIntent,
         ProposedForTheModelCall,
         ProposedForThePost;
@@ -38,12 +41,17 @@ abstract interface class ProposesActionsThroughTheLogbook {
 }
 
 /// Proposes each action through [ProposesActionsThroughTheLogbook] at the
-/// next place of one model call, one intent or one post, counting from 0.
+/// next place of one model call, one intent, one post, one approval card or
+/// one proposal after a verdict, counting from 0.
 ///
 /// A place depends only on what was proposed before it here, so a loop that
 /// restarts proposes the same actions at the same places.
 final class ProposesAtNextPlace implements CarriesOutActions {
   ProposesAtNextPlace._(this._link, this._placeOf);
+
+  /// One action, at [only].
+  ProposesAtNextPlace._only(this._link, PlaceInTrajectory only)
+    : _placeOf = ((n) => n == 0 ? only : null);
 
   /// Every action of [intent] in [step], numbered from 0.
   factory ProposesAtNextPlace.forIntent(
@@ -59,10 +67,19 @@ final class ProposesAtNextPlace implements CarriesOutActions {
   factory ProposesAtNextPlace.forTheModelCall(
     ProposesActionsThroughTheLogbook link, {
     required int step,
-  }) {
-    final only = ProposedForTheModelCall.at(step);
-    return ProposesAtNextPlace._(link, (n) => n == 0 ? only : null);
-  }
+  }) => ProposesAtNextPlace._only(link, ProposedForTheModelCall.at(step));
+
+  /// The approval card for the action first proposed at [first].
+  factory ProposesAtNextPlace.forTheApprovalCard(
+    ProposesActionsThroughTheLogbook link, {
+    required FirstProposalOfAnAction first,
+  }) => ProposesAtNextPlace._only(link, ProposedForAnApprovalCard.of(first));
+
+  /// The one action proposed again at [place].
+  factory ProposesAtNextPlace.afterVerdict(
+    ProposesActionsThroughTheLogbook link, {
+    required ProposedAgainAfterVerdict place,
+  }) => ProposesAtNextPlace._only(link, place);
 
   /// Every action of [step]'s post, numbered from 0.
   factory ProposesAtNextPlace.forThePost(
@@ -87,7 +104,7 @@ final class ProposesAtNextPlace implements CarriesOutActions {
     final place =
         _placeOf(_proposed++) ??
         (throw StateError(
-          'the model call carries one action, not '
+          'this place carries one action, not '
           '${action.actionCase.wire} as well',
         ));
     final proposed = await _link.writeProposal(action, at: place);

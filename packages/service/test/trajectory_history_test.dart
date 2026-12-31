@@ -11,22 +11,29 @@ import 'dart:typed_data';
 import 'package:is_agent_loop_service/is_agent_loop_service.dart';
 import 'package:is_action_vocabulary/is_action_vocabulary.dart'
     show
+        Action,
         AskTheModelAction,
         FetchAction,
         MakeWebRequestsAction,
         ModelRequestEntryId,
-        PostAction;
+        PostAction,
+        PostApprovalCardAction;
 import 'package:is_agent_loop_entries/is_agent_loop_entries.dart'
     show
         ActionProposedByAgentLoop,
         HistorySummaryAsked,
-        ProposedForTheModelCall;
+        ProposedAgainAfterVerdict,
+        ProposedForAnApprovalCard,
+        ProposedForTheModelCall,
+        ProposedForThePost,
+        RefusalNoticeAsked;
 import 'package:is_outcome_vocabulary/is_outcome_vocabulary.dart'
     show
         Outcome,
         NothingRan,
         Ran,
         StoppedPartway,
+        WhatWouldFixIt,
         outcomeOfProposedActionToJson;
 import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart'
     show
@@ -34,6 +41,7 @@ import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart'
         EventKey,
         MessageSaid,
         PersonChoseCallSettings,
+        ShownMessageJudged,
         WhetherForTheAgent,
         WhetherSaidByAPerson;
 import 'package:is_tool_call_handler/is_tool_call_handler.dart' show Result;
@@ -45,6 +53,7 @@ import 'package:is_web_request_vocabulary/is_web_request_vocabulary.dart'
         ContentType,
         ProposedRequest,
         TextRequestBody,
+        SiteReason,
         SuccessfulResponse,
         TextBody,
         UnsuccessfulResponse,
@@ -55,18 +64,25 @@ import 'package:is_model_vocabulary/is_model_vocabulary.dart'
     show CutOffModelOutput, FinishedModelOutput, ModelOutput;
 import 'package:is_account_vocabulary/is_account_vocabulary.dart' show Account;
 import 'package:is_web_address_vocabulary/is_web_address_vocabulary.dart'
-    show AddressPrefix, Origin, PathPrefix, WebPath;
+    show Origin, WebPath;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show
         AddressInExternalSystem,
+        ApprovalCardSecretSha256,
+        CardButton,
         ConversationKind,
         PostContent,
         PostText,
         PostedMessage,
-        PostsUnderWebAddress,
+        PlatformName,
+        PinName,
+        PostEndpoint,
         ReceivedText,
+        ServerAssignedMessageId,
         SourceMessageId,
-        UserSaid;
+        HeldOffVerdict,
+        UserSaid,
+        encodePostedMessage;
 import 'package:is_model_vocabulary/is_model_vocabulary.dart'
     show Effort, ModelAndAccount, ModelName, ToolFailed, ToolRan, ToolRefused;
 import 'package:checked_json/checked_json.dart' show JsonObject;
@@ -74,8 +90,7 @@ import 'package:is_docking_station_entries/is_docking_station_entries.dart';
 import 'package:is_flight_rules/is_flight_rules.dart'
     show ProgramsNetwork, TrajectoryMakeup;
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
-import 'package:is_logbook/is_logbook.dart';
-import 'package:is_logbook/service.dart';
+import 'package:is_logbook_service/is_logbook_service.dart';
 import 'package:is_logbook_vocabulary/is_logbook_vocabulary.dart' show Kind;
 import 'package:is_logbook_client/is_logbook_client.dart' show LogbookReader;
 import 'package:is_logbook_client/is_logbook_client.dart' as client;
@@ -109,7 +124,7 @@ void main() {
     tmp = Directory.systemTemp.createTempSync('agent_loop_history_test_');
     uid = Process.runSync('id', ['-u']).stdout.toString().trim();
     service = await LogbookService.start(
-      Logbook.open(Directory('${tmp.path}/logbook')..createSync())!,
+      Directory('${tmp.path}/logbook')..createSync(),
       loopSenderTable(
         uid,
         standIns: [
@@ -159,7 +174,7 @@ void main() {
     // The admission that admits the user's message, exactly as the
     // docking station would encode it.
     final admission = SaidOnTrajectory(
-      DeliveryItem.first(rawEventEntry),
+      rawEventEntry,
       by: DecidedBy.rules,
       translatedEvent: MessageSaid(
         addressInExternalSystem: AddressInExternalSystem.parse('teams:c1')!,
@@ -262,6 +277,89 @@ void main() {
     );
   });
 
+  test('a refusal notice comes back as asked for, then as ended by the '
+      'outcome that names it', () async {
+    final root = await rawWriter.write(
+      Kind.usersAssignedToTrajectory,
+      utf8.encode(
+        jsonEncode({
+          'trajectory': trajectoryUnderTest.hex,
+          'mission': ObjectId.of(Uint8List.fromList('m'.codeUnits)).hex,
+          'loopUser': uid,
+          'suit': '1002',
+        }),
+      ),
+    );
+    final chain = TrajectoryChain(
+      writer: LogbookWriter('${tmp.path}/logbook.sock'),
+      tip: (root as client.Written).entry,
+    );
+    final refused = EntryId.parse('c4' * 32)!;
+    final outcomes = <Outcome<List<PostedMessage>>>[
+      Ran([
+        PostedMessage.answering(
+          PostEndpoint.of(PlatformName.parse('teams')!, {
+            PinName.parse('conversation')!: 'c1',
+          })!,
+          ServerAssignedMessageId.parse('m-notice')!,
+        ),
+      ]),
+      // Posted as no message, so nobody saw one.
+      const Ran([]),
+      const NothingRan('no rule for notices here'),
+    ];
+    final asked = <ObjectId>[];
+    for (final outcome in outcomes) {
+      final notice = await chain.appendEntry(
+        KindTheLoopWrites.refusalNoticeAsked,
+        RefusalNoticeAsked(refused).encode(),
+      );
+      asked.add(notice);
+      await writeOutcomeAsTheModelDriver(
+        rawWriter,
+        uid,
+        notice,
+        utf8.encode(
+          jsonEncode(
+            outcomeOfProposedActionToJson(
+              EntryId.parse(notice.hex)!,
+              _aPost.outcomeToJson(outcome),
+            ),
+          ),
+        ),
+      );
+    }
+
+    final items = <TrajectoryFeedItem>[];
+    final sub = followTrajectoryHistory(
+      reader,
+      trajectory: trajectoryUnderTest,
+    ).listen(items.add);
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    await sub.cancel();
+
+    expect(
+      [
+        for (final item in items)
+          if (item case NoticeAsked(:final hash, :final proposed))
+            (hash, proposed.hex)
+          else if (item case NoticeEnded(asked: final of, :final posted))
+            (of, posted)
+          else
+            item.runtimeType,
+      ],
+      [
+        (asked[0], refused.hex),
+        (asked[0], true),
+        (asked[1], refused.hex),
+        (asked[1], false),
+        (asked[2], refused.hex),
+        (asked[2], false),
+        CaughtUpWithTrajectory,
+      ],
+    );
+  });
+
   test('keeps only its own trajectory\'s admissions, though the feed carries '
       'every trajectory\'s', () async {
     await rawWriter.write(
@@ -298,7 +396,7 @@ void main() {
       final event = (raw as client.Written).entry;
       final (kind, body) = encodeDecision(switch (on) {
         null => SaidStartsTrajectory(
-          DeliveryItem.first(event),
+          event,
           by: DecidedBy.rules,
           translatedEvent: said,
           mission: const StartsMission(),
@@ -306,7 +404,7 @@ void main() {
           trajectoryMakeup: JsonObject.of({'programsNetwork': 'nowhere'}),
         ),
         final trajectory => SaidOnTrajectory(
-          DeliveryItem.first(event),
+          event,
           by: DecidedBy.rules,
           translatedEvent: said,
           trajectory: trajectory,
@@ -337,14 +435,196 @@ void main() {
     );
   });
 
+  test("keeps a verdict on a message the agent posted, only its own "
+      "trajectory's, and shows the model nothing of it", () async {
+    var written = 0;
+    Future<ObjectId> judge(String message, {required TrajectoryId on}) async {
+      final n = written++;
+      final raw = await rawWriter.write(
+        Kind.parse('event')!,
+        Uint8List.fromList(utf8.encode('{"n":$n}')),
+      );
+      final (kind, body) = encodeDecision(
+        ShownMessageJudgedOnTrajectory(
+          (raw as client.Written).entry,
+          by: DecidedBy.rules,
+          translatedEvent: ShownMessageJudged(
+            addressInExternalSystem: AddressInExternalSystem.parse('teams:c1')!,
+            containingAddress: null,
+            addressedTo: null,
+            postEndpoint: null,
+            from: ActorId.parse('teams:u1')!,
+            key: EventKey.parse('k$n')!,
+            to: ServerAssignedMessageId.parse(message)!,
+            approvalCardSecretSha256: ApprovalCardSecretSha256.parse(
+              'c3' * 32,
+            )!,
+            button: CardButton.refuse,
+          ),
+          trajectory: on,
+        ),
+      );
+      return ((await rawWriter.write(kind, body)) as client.Written).entry;
+    }
+
+    await judge('card-1', on: TrajectoryId.parse('b2' * 32)!);
+    final mine = await judge('card-2', on: trajectoryUnderTest);
+
+    final items = <TrajectoryFeedItem>[];
+    final sub = followTrajectoryHistory(
+      reader,
+      trajectory: trajectoryUnderTest,
+    ).listen(items.add);
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    await sub.cancel();
+    final found = items.whereType<TrajectoryEvent>().toList();
+
+    expect(
+      found.single,
+      isA<ShownMessageJudgedByUser>()
+          .having((e) => e.hash, 'hash', mine)
+          .having((e) => e.from, 'from', ActorId.parse('teams:u1'))
+          .having((e) => e.to, 'to', ServerAssignedMessageId.parse('card-2'))
+          .having((e) => e.verdict, 'verdict', isA<HeldOffVerdict>()),
+    );
+    expect(_itemsOf(found), isEmpty);
+    expect(unansweredTurn(found), isNull);
+  });
+
+  final cardId = ServerAssignedMessageId.parse('m-card')!;
+  final postedCard = [
+    PostedMessage.answering(
+      PostEndpoint.of(PlatformName.parse('teams')!, {
+        PinName.parse('conversation')!: 'c1',
+      })!,
+      cardId,
+    ),
+  ];
+  for (final (how, cardOutcome, posted)
+      in <(String, Outcome<List<PostedMessage>>, Set<ServerAssignedMessageId>)>[
+        ('posted', Ran(postedCard), {cardId}),
+        (
+          'posted in part',
+          StoppedPartway(why: 'the second message failed', done: postedCard),
+          {},
+        ),
+      ]) {
+    test('an action that needs approval, its card $how and its later proposal '
+        'are read back from the logbook as the loop wrote them', () async {
+      final rootResult = await rawWriter.write(
+        Kind.usersAssignedToTrajectory,
+        Uint8List.fromList(
+          '{"trajectory":"${trajectoryUnderTest.hex}",'
+                  '"mission":"${ObjectId.of(Uint8List.fromList('m'.codeUnits)).hex}",'
+                  '"loopUser":"$uid","suit":"1002"}'
+              .codeUnits,
+        ),
+      );
+      final chain = TrajectoryChain(
+        writer: LogbookWriter('${tmp.path}/logbook.sock'),
+        tip: (rootResult as client.Written).entry,
+      );
+      final returned = StreamController<ReturnedResult>();
+      final link = TrajectoryProposalLink(
+        chain: chain,
+        returned: returned.stream,
+      );
+
+      // Proposes [action] through [proposing], and answers it with [outcome].
+      Future<EntryId> run<O extends Object>(
+        Action<O> action,
+        ProposesAtNextPlace proposing,
+        Outcome<O> outcome,
+        Object? Function(O output) outputToJson,
+      ) async {
+        final before = chain.tip;
+        final done = proposing.carryOut(action);
+        while (chain.tip == before) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+        final proposedEntry = chain.tip!;
+        final proposed = EntryId.parse(proposedEntry.hex)!;
+        final body = jsonEncode(
+          outcomeOfProposedActionToJson(proposed, outcome.toJson(outputToJson)),
+        );
+        final written = await writeOutcomeAsTheModelDriver(
+          rawWriter,
+          uid,
+          proposedEntry,
+          utf8.encode(body),
+        );
+        returned.add((
+          proposed: proposed,
+          resultEntry: EntryId.parse(written.hex)!,
+          body: body,
+        ));
+        await done;
+        return proposed;
+      }
+
+      final first = ProposedForThePost.at(0, 0);
+      final denied = await run(
+        _aPost,
+        ProposesAtNextPlace.forThePost(link, step: 0),
+        const NothingRan(
+          "needs a person's approval",
+          whatWouldFixIt: WhatWouldFixIt.getApproval,
+        ),
+        (_) => null,
+      );
+      await run(
+        PostApprovalCardAction(deniedProposal: denied, why: noReasonGiven),
+        ProposesAtNextPlace.forTheApprovalCard(link, first: first),
+        cardOutcome,
+        (messages) => [for (final m in messages) encodePostedMessage(m)],
+      );
+      await run(
+        _aPost,
+        ProposesAtNextPlace.afterVerdict(
+          link,
+          place: ProposedAgainAfterVerdict.at(first, 0),
+        ),
+        const NothingRan('the rules changed since the card was posted'),
+        (_) => null,
+      );
+
+      final items = <TrajectoryFeedItem>[];
+      final sub = followTrajectoryHistory(
+        reader,
+        trajectory: trajectoryUnderTest,
+      ).listen(items.add);
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      await sub.cancel();
+      final found = items.whereType<TrajectoryEvent>().toList();
+
+      expect(
+        [
+          for (final e in found.whereType<ActionProposed>())
+            (e.place, e.purpose),
+        ],
+        [
+          (first, ProposalPurpose.post),
+          (ProposedForAnApprovalCard.of(first), ProposalPurpose.approvalCard),
+          (ProposedAgainAfterVerdict.at(first, 0), ProposalPurpose.post),
+        ],
+      );
+      expect(
+        [
+          for (final e in found.whereType<PostEnded>())
+            e.needsApproval?.content,
+        ],
+        [_aPost.content, null],
+      );
+      expect(found.whereType<ApprovalCardEnded>().single.posted, posted);
+      expect(actionsSettled(found, latestOwn: lastPlace(found)), isTrue);
+    });
+  }
+
   group('the makeup a trajectory was admitted with', () {
     // Where every admitted message says posts go.
-    final endpoint = PostsUnderWebAddress(
-      AddressPrefix.of(
-        Origin.parse('https://smba.trafficmanager.net')!,
-        PathPrefix.parse('/amer/v3/conversations/c1/')!,
-      ),
-    );
+    final endpoint = PostEndpoint.of(PlatformName.parse('teams')!, {
+      PinName.parse('conversation')!: 'c1',
+    })!;
 
     // Writes an admission of each [text], starting a new trajectory and
     // mission under [rules] when they are given, then the loop user's
@@ -377,14 +657,14 @@ void main() {
         );
         final (kind, body) = encodeDecision(switch (rules) {
           null => SaidOnTrajectory(
-            DeliveryItem.first(event),
+            event,
             by: DecidedBy.rules,
             translatedEvent: said,
             trajectory: trajectory,
             startsTurn: true,
           ),
           final makeup => SaidStartsTrajectory(
-            DeliveryItem.first(event),
+            event,
             by: DecidedBy.rules,
             translatedEvent: said,
             mission: const StartsMission(),
@@ -502,10 +782,23 @@ void main() {
               .codeUnits,
         ),
       );
-      await rawWriter.write(
-        DockingStationEntryKind.eventAdmittedToMission,
-        Uint8List.fromList(utf8.encode('{"decisionFormat":1}')),
+      final event = await rawWriter.write(
+        Kind.parse('event')!,
+        Uint8List.fromList(utf8.encode('{}')),
       );
+      // Names its event and trajectory, all the logbook asks of one.
+      final admitted = await rawWriter.write(
+        DockingStationEntryKind.eventAdmittedToMission,
+        Uint8List.fromList(
+          utf8.encode(
+            jsonEncode({
+              'event': (event as client.Written).entry.hex,
+              'trajectory': trajectoryUnderTest.hex,
+            }),
+          ),
+        ),
+      );
+      expect(admitted, isA<client.Written>());
 
       await expectLater(
         followTrajectoryHistory(reader, trajectory: trajectoryUnderTest),
@@ -533,7 +826,7 @@ void main() {
       final asked = await rawEvent(0);
       final (saidKind, saidBody) = encodeDecision(
         SaidOnTrajectory(
-          DeliveryItem.first(asked),
+          asked,
           by: DecidedBy.rules,
           translatedEvent: MessageSaid(
             addressInExternalSystem: AddressInExternalSystem.parse('teams:c1')!,
@@ -560,7 +853,7 @@ void main() {
       final chose = await rawEvent(1);
       final (choiceKind, choiceBody) = encodeDecision(
         EventAboutEarlierMessageOnTrajectory(
-          DeliveryItem.first(chose),
+          chose,
           by: DecidedBy.rules,
           translatedEvent: PersonChoseCallSettings(
             addressInExternalSystem: AddressInExternalSystem.parse('teams:c1')!,
@@ -715,6 +1008,10 @@ void main() {
             ToolActionEnded() ||
             PostEnded() ||
             SaidByUser() ||
+            ShownMessageJudgedByUser() ||
+            ApprovalCardEnded() ||
+            NoticeAsked() ||
+            NoticeEnded() ||
             TrajectoryStarted() => '${e.runtimeType}',
           },
       ],
@@ -945,7 +1242,10 @@ void main() {
     await run(
       1,
       Ran(
-        UnsuccessfulResponse(unsuccessful(403), refusedBecause: 'accessDenied'),
+        UnsuccessfulResponse(
+          unsuccessful(403),
+          refusedBecause: SiteReason.parse('accessDenied'),
+        ),
       ),
     );
     await run(2, const NothingRan('no grant lets it out'));
@@ -991,6 +1291,10 @@ void main() {
             SummaryByAgent() ||
             SummaryAsked() ||
             SaidByUser() ||
+            ShownMessageJudgedByUser() ||
+            ApprovalCardEnded() ||
+            NoticeAsked() ||
+            NoticeEnded() ||
             TrajectoryStarted() => '${e.runtimeType}',
           },
       ],
@@ -1100,7 +1404,7 @@ void main() {
       Ran([
         UnsuccessfulResponse(
           unsuccessful(409),
-          refusedBecause: 'nameAlreadyExists',
+          refusedBecause: SiteReason.parse('nameAlreadyExists'),
         ),
       ]),
     );
@@ -1129,6 +1433,10 @@ void main() {
             SummaryByAgent() ||
             SummaryAsked() ||
             SaidByUser() ||
+            ShownMessageJudgedByUser() ||
+            ApprovalCardEnded() ||
+            NoticeAsked() ||
+            NoticeEnded() ||
             TrajectoryStarted() => '${e.runtimeType}',
           },
       ],

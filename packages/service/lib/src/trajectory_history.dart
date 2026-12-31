@@ -19,10 +19,13 @@ import 'dart:convert' show utf8;
 
 import 'package:is_action_vocabulary/is_action_vocabulary.dart'
     show
+        Action,
         AskTheModelAction,
+        ChangeClosedApprovalCardAction,
         FetchAction,
         MakeWebRequestsAction,
         PostAction,
+        PostApprovalCardAction,
         ReadAction,
         ReadBytesAction,
         RunAction,
@@ -32,20 +35,30 @@ import 'package:is_agent_loop_entries/is_agent_loop_entries.dart'
         ActionProposedByAgentLoop,
         HistorySummaryAsked,
         PlaceInTrajectory,
+        FirstProposalOfAnAction,
+        ProposedAgainAfterVerdict,
+        ProposedForAnApprovalCard,
         ProposedForAnIntent,
         ProposedForTheModelCall,
-        ProposedForThePost;
+        ProposedForThePost,
+        RefusalNoticeAsked;
 import 'package:is_docking_station_entries/is_docking_station_entries.dart'
     show
         DockingStationEntryKind,
         MessageSaidAdmitted,
         SaidOnTrajectory,
         SaidStartsTrajectory,
+        ShownMessageJudgedOnTrajectory,
         decodeDecision;
 import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart'
-    show MessageSaid, WhetherSaidByAPerson;
+    show MessageSaid, ShownMessageJudged, WhetherSaidByAPerson;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
-    show AddressInExternalSystem;
+    show
+        AddressInExternalSystem,
+        PostContent,
+        PostedMessage,
+        ServerAssignedMessageId,
+        VerdictOnShownMessage;
 import 'package:checked_json/checked_json.dart'
     show JsonObject, VouchedJsonValue;
 import 'package:is_flight_rules/is_flight_rules.dart' show TrajectoryMakeup;
@@ -80,9 +93,11 @@ import 'package:is_node_vocabulary/is_node_vocabulary.dart'
 import 'package:is_tool_definition_vocabulary/is_tool_definition_vocabulary.dart'
     show OneActionTool, ProposalCheck;
 
+import 'approval.dart';
 import 'history_compaction.dart' show outputOverTheLine, requestWindow;
 import 'kind_the_loop_writes.dart';
 import 'outcome_body.dart';
+import 'post.dart' show emptyPostNotice;
 import 'proposes_at_next_place.dart' show EntryUnreadable;
 import 'tool_calls.dart';
 
@@ -139,6 +154,30 @@ final class SaidByUser extends TrajectoryEvent {
   final AddressInExternalSystem address;
 }
 
+/// Someone's [verdict] on [to], a message the agent posted, such as a press
+/// of a card's button, read from its `event-admitted-to-mission` entry. It
+/// can reach the logbook before the outcome that records [to] as posted,
+/// since a person can press while the post's driver is still writing.
+///
+/// The model is shown nothing of it: whether [from] may approve anything is
+/// the flight director's to say, and this alone doesn't.
+final class ShownMessageJudgedByUser extends TrajectoryEvent {
+  const ShownMessageJudgedByUser({
+    required super.hash,
+    required this.from,
+    required this.to,
+    required this.verdict,
+  });
+
+  final ActorId from;
+
+  /// The id its platform's server gave the message, as the post's outcome
+  /// records it.
+  final ServerAssignedMessageId to;
+
+  final VerdictOnShownMessage verdict;
+}
+
 /// The model's output to a call this loop proposed, read from the flight
 /// director's outcome entry for it: [hash] is that outcome entry, which is what
 /// the model's later requests were built from, and [proposed] the call it
@@ -181,11 +220,15 @@ final class ToolActionEnded extends TrajectoryEvent {
     required this.proposed,
     required this.action,
     required this.result,
+    this.needsApproval = false,
   });
 
   final ObjectId proposed;
   final ActionOfToolCall action;
   final ToolResult result;
+
+  /// Whether nothing ran only because a person hasn't approved it.
+  final bool needsApproval;
 }
 
 /// The summary the model gave in a summary call, [proposed], which a
@@ -226,10 +269,38 @@ final class PostEnded extends TrajectoryEvent {
     required super.hash,
     required this.proposed,
     required this.arrival,
+    this.needsApproval,
   });
 
   final ObjectId proposed;
   final PostArrival arrival;
+
+  /// The post itself, to propose again, when nothing was posted only
+  /// because a person hasn't approved it; null otherwise.
+  final PostAction? needsApproval;
+}
+
+/// The flight director's outcome for an approval card this loop proposed,
+/// [proposed]: the messages it was [posted] as, or why it wasn't.
+final class ApprovalCardEnded extends TrajectoryEvent {
+  const ApprovalCardEnded.posted({
+    required super.hash,
+    required this.proposed,
+    required this.posted,
+  }) : notPostedBecause = null;
+
+  /// Not posted in full, because [why]. One that stopped partway may show in
+  /// the conversation, but the flight director counts no verdict on it.
+  const ApprovalCardEnded.notPosted({
+    required super.hash,
+    required this.proposed,
+    required String why,
+  }) : posted = const {},
+       notPostedBecause = why;
+
+  final ObjectId proposed;
+  final Set<ServerAssignedMessageId> posted;
+  final String? notPostedBecause;
 }
 
 /// A [HistorySummaryAsked] marker, read back off the loop's own chain.
@@ -239,6 +310,29 @@ final class SummaryAsked extends TrajectoryEvent {
   final HistorySummaryAsked asked;
 }
 
+/// A [RefusalNoticeAsked] this loop wrote, read back off its own chain: it
+/// asked for the conversation to be told that [proposed] came to nothing.
+final class NoticeAsked extends TrajectoryEvent {
+  const NoticeAsked({required super.hash, required this.proposed});
+
+  final ObjectId proposed;
+}
+
+/// The outcome of the notice asked for by the entry [asked]. The notice is the
+/// flight director's words, so the model is never shown it as its own.
+final class NoticeEnded extends TrajectoryEvent {
+  const NoticeEnded({
+    required super.hash,
+    required this.asked,
+    required this.posted,
+  });
+
+  final ObjectId asked;
+
+  /// Whether it was posted in full, as far as its outcome says.
+  final bool posted;
+}
+
 /// What a proposal is for, as far as the loop tells them apart: a model
 /// call is either answering the conversation or summarizing it.
 enum ProposalPurpose {
@@ -246,6 +340,7 @@ enum ProposalPurpose {
   askTheModelForASummary,
   toolAction,
   post,
+  approvalCard,
   other,
 }
 
@@ -281,11 +376,13 @@ final class TrajectoryStarted extends TrajectoryEvent {
 
 final _proposedKind = KindTheLoopWrites.actionProposed.kind;
 final _summaryAskedKind = KindTheLoopWrites.historySummaryAsked.kind;
+final _noticeAskedKind = KindTheLoopWrites.refusalNoticeAsked.kind;
 final _outcomeKind = Kind.outcomeOfProposedAction;
 
 /// The kinds [followTrajectoryHistory] subscribes to.
 final _historyKinds = {
   _summaryAskedKind,
+  _noticeAskedKind,
   DockingStationEntryKind.eventAdmittedToMission,
   _proposedKind,
   _outcomeKind,
@@ -301,14 +398,14 @@ final Set<Kind> kindsTheLoopReads = {
 };
 
 /// Every event on [trajectory], live, in logbook order: the loop's own
-/// summary markers and proposals, and every `MessageSaid` the docking
-/// station admitted to it. trajectory_runner's feed hands each loop only its
+/// summary markers and proposals, and every `MessageSaid` and
+/// `ShownMessageJudged` the docking station admitted to it. trajectory_runner's feed hands each loop only its
 /// own trajectory, but the logbook itself grants reads by kind, never by
 /// trajectory, so each entry is kept only when it is this one's: a
 /// proposal or marker when the service
 /// says its chain is [trajectory]'s, an admission when it names
 /// [trajectory] (or, starting one, is it). An admission whose reading is
-/// not something said (a join, a change) is skipped: this loop has nothing
+/// neither (a join, a change) is skipped: this loop has nothing
 /// to render for it yet.
 ///
 /// The relay's raw events are not subscribed to: what the loop needs of an
@@ -333,6 +430,8 @@ Stream<TrajectoryFeedItem> followTrajectoryHistory(
   final modelCalls = <EntryId, ({AskTheModelAction action, ObjectId? upTo})>{};
   final toolActions = <EntryId, ActionOfToolCall>{};
   final posts = <EntryId, PostAction>{};
+  final cards = <EntryId, PostApprovalCardAction>{};
+  final noticesAsked = <EntryId>{};
   // Each summary marker's step, to the last event it summarizes.
   final summariesAsked = <int, ObjectId>{};
   return reader.subscribe(kinds: _historyKinds).expand((item) {
@@ -374,6 +473,11 @@ Stream<TrajectoryFeedItem> followTrajectoryHistory(
           case final PostAction post:
             posts[id] = post;
             purpose = ProposalPurpose.post;
+          case final PostApprovalCardAction card:
+            cards[id] = card;
+            purpose = ProposalPurpose.approvalCard;
+          case ChangeClosedApprovalCardAction():
+            purpose = ProposalPurpose.other;
         }
         return [ActionProposed(hash: entry.id, place: place, purpose: purpose)];
       }
@@ -384,6 +488,7 @@ Stream<TrajectoryFeedItem> followTrajectoryHistory(
         :final proposed,
         :final action,
         :final result,
+        :final needsApproval,
       )) {
         return [
           ToolActionEnded(
@@ -391,17 +496,26 @@ Stream<TrajectoryFeedItem> followTrajectoryHistory(
             proposed: proposed,
             action: action,
             result: result,
+            needsApproval: needsApproval,
           ),
         ];
       }
       if (_postEndIn(entry.body, posts) case (
         :final proposed,
         :final arrival,
+        :final needsApproval,
       )) {
         return [
-          PostEnded(hash: entry.id, proposed: proposed, arrival: arrival),
+          PostEnded(
+            hash: entry.id,
+            proposed: proposed,
+            arrival: arrival,
+            needsApproval: needsApproval,
+          ),
         ];
       }
+      if (_cardEndIn(entry, cards) case final ended?) return [ended];
+      if (_noticeEndIn(entry, noticesAsked) case final ended?) return [ended];
       return switch (_modelCallEndIn(entry.body, modelCalls)) {
         null => const [],
         (:final proposed, outcome: Ran(:final output), upTo: null) => [
@@ -428,6 +542,18 @@ Stream<TrajectoryFeedItem> followTrajectoryHistory(
         ],
       };
     }
+    if (entry.kind == _noticeAskedKind) {
+      if (entry.trajectory != trajectory) return const [];
+      final asked = RefusalNoticeAsked.decode(entry.body);
+      if (asked == null) return const [];
+      noticesAsked.add(entry.entryId);
+      return [
+        NoticeAsked(
+          hash: entry.id,
+          proposed: ObjectId.parse(asked.proposed.hex)!,
+        ),
+      ];
+    }
     if (entry.kind == _summaryAskedKind) {
       if (entry.trajectory != trajectory) return const [];
       // Without its marker, a summary call's output would read as an
@@ -451,6 +577,24 @@ Stream<TrajectoryFeedItem> followTrajectoryHistory(
         'admission ${entry.id.hex} does not read as a docking station '
         'decision',
       );
+    }
+    if (decision case ShownMessageJudgedOnTrajectory(
+      trajectory: final on,
+      translatedEvent: ShownMessageJudged(
+        :final from,
+        :final to,
+        :final verdict,
+      ),
+    )) {
+      return [
+        if (on == trajectory)
+          ShownMessageJudgedByUser(
+            hash: entry.id,
+            from: from,
+            to: to,
+            verdict: verdict,
+          ),
+      ];
     }
     if (decision is! MessageSaidAdmitted) return const [];
     final onThisTrajectory = switch (decision) {
@@ -543,28 +687,66 @@ _modelCallEndIn(
 /// The end of one of [toolActions] in [body], an outcome entry's: the
 /// action it answers, and what the model hears about it. Null for an
 /// outcome of anything else.
-({ObjectId proposed, ActionOfToolCall action, ToolResult result})?
+({
+  ObjectId proposed,
+  ActionOfToolCall action,
+  ToolResult result,
+  bool needsApproval,
+})?
 _toolActionEndIn(List<int> body, Map<EntryId, ActionOfToolCall> toolActions) {
   final outcome = readOutcomeBody(_text(body));
   if (outcome == null) return null;
   final action = toolActions[outcome.proposed];
   if (action == null) return null;
+  final result = switch (outcome) {
+    ReadableOutcome(:final result) => result,
+    UnreadableOutcome() => null,
+  };
   return (
     proposed: ObjectId.parse(outcome.proposed.hex)!,
     action: action,
-    result: action.heardFrom(switch (outcome) {
-      ReadableOutcome(:final result) => result,
-      UnreadableOutcome() => null,
-    }),
+    result: action.heardFrom(result),
+    needsApproval: needsApproval(action.action, result),
   );
+}
+
+/// The end of one of [cards] that [entry], an outcome, records; null for an
+/// outcome of anything else.
+ApprovalCardEnded? _cardEndIn(
+  Entry entry,
+  Map<EntryId, PostApprovalCardAction> cards,
+) {
+  final outcome = readOutcomeBody(_text(entry.body));
+  if (outcome == null) return null;
+  final card = cards[outcome.proposed];
+  if (card == null) return null;
+  final proposed = ObjectId.parse(outcome.proposed.hex)!;
+  ApprovalCardEnded notPosted(String why) =>
+      ApprovalCardEnded.notPosted(hash: entry.id, proposed: proposed, why: why);
+  if (outcome case ReadableOutcome(:final result)) {
+    try {
+      return switch (card.outcomeFromJson(result)) {
+        Ran(output: [_, ...] && final List<PostedMessage> output) =>
+          ApprovalCardEnded.posted(
+            hash: entry.id,
+            proposed: proposed,
+            posted: {for (final message in output) message.id},
+          ),
+        Ran() => notPosted('it was posted as no message'),
+        NothingRan(:final why) => notPosted(why),
+        StoppedPartway(:final why) => notPosted('it stopped partway: $why'),
+      };
+    } on FormatException {
+      // Not posted as far as anyone can tell, as an unreadable result below.
+    }
+  }
+  return notPosted("its outcome couldn't be read");
 }
 
 /// The end of one of [posts] in [body], an outcome entry's: the post it
 /// answers, and how far it got. Null for an outcome of anything else.
-({ObjectId proposed, PostArrival arrival})? _postEndIn(
-  List<int> body,
-  Map<EntryId, PostAction> posts,
-) {
+({ObjectId proposed, PostArrival arrival, PostAction? needsApproval})?
+_postEndIn(List<int> body, Map<EntryId, PostAction> posts) {
   final outcome = readOutcomeBody(_text(body));
   if (outcome == null) return null;
   final post = posts[outcome.proposed];
@@ -577,6 +759,7 @@ _toolActionEndIn(List<int> body, Map<EntryId, ActionOfToolCall> toolActions) {
     return (
       proposed: ObjectId.parse(outcome.proposed.hex)!,
       arrival: PostArrival.maybePartway,
+      needsApproval: null,
     );
   }
   final PostArrival arrival;
@@ -590,21 +773,116 @@ _toolActionEndIn(List<int> body, Map<EntryId, ActionOfToolCall> toolActions) {
     return (
       proposed: ObjectId.parse(outcome.proposed.hex)!,
       arrival: PostArrival.maybePartway,
+      needsApproval: null,
     );
   }
-  return (proposed: ObjectId.parse(outcome.proposed.hex)!, arrival: arrival);
+  return (
+    proposed: ObjectId.parse(outcome.proposed.hex)!,
+    arrival: arrival,
+    needsApproval: needsApproval(post, result) ? post : null,
+  );
 }
 
+/// The end in [entry], an outcome's, of one of the notices [asked] for; null
+/// for an outcome of anything else. A notice is sent as a post is, so its
+/// outcome reads as a post's.
+NoticeEnded? _noticeEndIn(Entry entry, Set<EntryId> asked) {
+  final outcome = readOutcomeBody(_text(entry.body));
+  if (outcome == null || !asked.contains(outcome.proposed)) return null;
+  var posted = false;
+  if (outcome case ReadableOutcome(:final result)) {
+    try {
+      // One that ran but was posted as no message shows nothing.
+      posted = switch (_aPost.outcomeFromJson(result)) {
+        Ran(output: [_, ...]) => true,
+        Ran() || StoppedPartway() || NothingRan() => false,
+      };
+    } on FormatException {
+      // Not known to be posted.
+    }
+  }
+  return NoticeEnded(
+    hash: entry.id,
+    asked: ObjectId.parse(outcome.proposed.hex)!,
+    posted: posted,
+  );
+}
+
+/// Any post: every post's outcome reads alike.
+final _aPost = PostAction(PostContent(text: emptyPostNotice));
+
 /// What the next post opens with, from how the latest post in [history]
-/// got on: null when it arrived in full or there is none. A fixed sentence,
-/// never the flight director's reason, which goes only to the logbook.
-String? noticeOfPreviousPost(List<TrajectoryEvent> history) =>
-    switch (history.whereType<PostEnded>().lastOrNull?.arrival) {
-      null || PostArrival.inFull => null,
-      PostArrival.maybePartway =>
-        '⚠️ My previous message may not have arrived in full.',
-      PostArrival.notSent => "⚠️ My previous message wasn't sent.",
-    };
+/// got on: null when it arrived in full or there is none, and when a notice
+/// already told the conversation that it wasn't sent. A fixed sentence, never the flight director's reason, which goes only to the logbook.
+String? noticeOfPreviousPost(List<TrajectoryEvent> history) {
+  final end = _endOfNewestPost(history);
+  return switch (end?.arrival) {
+    null || PostArrival.inFull => null,
+    PostArrival.notSent when _waits(history, end!) =>
+      '⚠️ My previous message is waiting for someone to approve it.',
+    PostArrival.maybePartway =>
+      '⚠️ My previous message may not have arrived in full.',
+    PostArrival.notSent when _toldByNotice(history, end!) => null,
+    PostArrival.notSent => "⚠️ My previous message wasn't sent.",
+  };
+}
+
+/// Whether a notice was posted about the step whose post [end] ended: about
+/// that post, or about the failed model call it was to tell of.
+bool _toldByNotice(List<TrajectoryEvent> history, PostEnded end) {
+  final step = _proposalOf(history, end.proposed)?.place.step;
+  if (step == null) return false;
+  final posted = {
+    for (final ended in history.whereType<NoticeEnded>())
+      if (ended.posted) ended.asked,
+  };
+  return history.whereType<NoticeAsked>().any(
+    (asked) =>
+        posted.contains(asked.hash) &&
+        _proposalOf(history, asked.proposed)?.place.step == step,
+  );
+}
+
+/// The latest end in [history] of the post first proposed last. An older
+/// post tried again after a verdict can end after a newer one did.
+PostEnded? _endOfNewestPost(List<TrajectoryEvent> history) {
+  PostEnded? newest;
+  var newestStep = -1;
+  for (final end in history.whereType<PostEnded>()) {
+    final step = _proposalOf(history, end.proposed)?.place.step ?? newestStep;
+    if (step < newestStep) continue;
+    newest = end;
+    newestStep = step;
+  }
+  return newest;
+}
+
+/// Whether the post [end] ended still waits for a person's approval, its
+/// card posted.
+bool _waits(List<TrajectoryEvent> history, PostEnded end) {
+  if (end.needsApproval == null) return false;
+  final first = _proposalOf(history, end.proposed)?.place.first;
+  if (first == null) return false;
+  final cardEnd = ActionNeedingApproval.at(history, first)?.cardEnd;
+  return cardEnd != null && cardEnd.notPostedBecause == null;
+}
+
+/// The proposal in [history] written as [hash].
+ActionProposed? _proposalOf(List<TrajectoryEvent> history, ObjectId hash) =>
+    history
+        .whereType<ActionProposed>()
+        .where((e) => e.hash == hash)
+        .firstOrNull;
+
+extension on PlaceInTrajectory {
+  /// Where the action proposed here was first proposed; null for a model
+  /// call and an approval card, which are proposed once.
+  FirstProposalOfAnAction? get first => switch (this) {
+    final FirstProposalOfAnAction first ||
+    ProposedAgainAfterVerdict(:final first) => first,
+    ProposedForTheModelCall() || ProposedForAnApprovalCard() => null,
+  };
+}
 
 /// An entry's body as the text the flight director's readers take; a body that
 /// is not UTF-8 reads as text they then refuse, rather than throwing here.
@@ -647,10 +925,7 @@ List<ModelInputItem> trajectoryInput(
       return calls.length == 1 ? turnEndedWithoutPosting : endTurnNotAlone;
     }
     final result = _answerTo(history, step, index, call, tools);
-    final ended = switch (_toolActionAt(history, _callPlace(step, index))) {
-      final proposed? => _toolActionEnd(history, proposed),
-      null => null,
-    };
+    final ended = _callEnd(history, _callPlace(step, index));
     return ended != null && sentInAnEarlierTurn.contains(ended.hash)
         ? shortenedEarlierResult(
             result,
@@ -692,15 +967,117 @@ List<ModelInputItem> trajectoryInput(
         SummaryByAgent(:final output) => [
           UserSaid('$_summaryLead${output.text}'),
         ],
+        ToolActionEnded() when _endedAfterVerdict(history, event) != null => [
+          UserSaid(_toldAfterVerdict(history, event)),
+        ],
+        final ApprovalCardEnded end => [
+          if (_toldOfUnpostedCard(history, end) case final told?)
+            UserSaid(told),
+        ],
+        final PostEnded end => [
+          if (_toldOfPostTriedAgain(history, end) case final told?)
+            UserSaid(told),
+        ],
         ActionProposed() ||
         SaidByAgent() ||
         ModelCallEndedUnanswered() ||
         ToolActionEnded() ||
-        PostEnded() ||
         SummaryAsked() ||
+        ShownMessageJudgedByUser() ||
+        NoticeAsked() ||
+        NoticeEnded() ||
         TrajectoryStarted() => const [],
       },
   ];
+}
+
+/// Where [end]'s action was first proposed, when [end] settles a proposal
+/// made after a verdict on its approval card; null for any other end, and
+/// for one that still needs approval.
+FirstProposalOfAnAction? _endedAfterVerdict(
+  List<TrajectoryEvent> history,
+  ToolActionEnded end,
+) {
+  final place = _proposalOf(history, end.proposed)?.place;
+  return !end.needsApproval && place is ProposedAgainAfterVerdict
+      ? place.first
+      : null;
+}
+
+/// Tells the model, where it happened, that a call which waited for
+/// approval has [end]ed. The result itself goes only where the call is
+/// answered, since it can hold a site's or a program's text, which must
+/// never read as something a person said. It says nothing of the verdict,
+/// which may be forged or from someone who may not approve.
+String _toldAfterVerdict(List<TrajectoryEvent> history, ToolActionEnded end) {
+  final step = _endedAfterVerdict(history, end)!.step;
+  final how = switch (end.result) {
+    ToolRan() => 'it ran',
+    ToolFailed() => 'it failed, and may have partly run',
+    ToolRefused() => 'it was refused, and nothing ran',
+  };
+  return '[From the program that runs you, not from a person: the tool call '
+      'you made at step $step, which was waiting for approval, was tried '
+      'again: $how. Its result now stands where that call is answered.]';
+}
+
+/// Tells the model, where it happened, that the card for a post of the
+/// loop's own wasn't posted; null for a card that was, and for a tool call's,
+/// which the call's answer tells of. It gives no reason, since a reason can
+/// hold a platform's text, which must never read as something a person said.
+String? _toldOfUnpostedCard(
+  List<TrajectoryEvent> history,
+  ApprovalCardEnded end,
+) {
+  if (end.notPostedBecause == null) return null;
+  if (_proposalOf(history, end.proposed)?.place case ProposedForAnApprovalCard(
+    first: ProposedForThePost(:final step),
+  )) {
+    return _toldOfPost(
+      step,
+      "the card asking for it wasn't posted. The post wasn't sent, and nobody "
+      'will be asked to approve it',
+    );
+  }
+  return null;
+}
+
+/// Tells the model, where it happened, that a post tried again after a
+/// verdict didn't arrive in full; null for any other end of a post. Like
+/// [_toldOfUnpostedCard], it gives no reason.
+String? _toldOfPostTriedAgain(List<TrajectoryEvent> history, PostEnded end) {
+  final step = _postEndedAfterVerdict(history, end)?.step;
+  if (step == null) return null;
+  return switch (end.arrival) {
+    PostArrival.inFull => null,
+    PostArrival.maybePartway => _toldOfPost(
+      step,
+      'it was tried again after someone answered the card. It may not have '
+      'arrived in full',
+    ),
+    PostArrival.notSent => _toldOfPost(
+      step,
+      'it was tried again after someone answered the card. It was refused, '
+      "and wasn't sent",
+    ),
+  };
+}
+
+String _toldOfPost(int step, String how) =>
+    '[From the program that runs you, not from a person: the post for '
+    "step $step needed a person's approval, and $how.]";
+
+/// Where [end]'s post was first proposed, when [end] settles a proposal made
+/// after a verdict on its approval card; null for any other end, and for one
+/// that still needs approval.
+FirstProposalOfAnAction? _postEndedAfterVerdict(
+  List<TrajectoryEvent> history,
+  PostEnded end,
+) {
+  final place = _proposalOf(history, end.proposed)?.place;
+  return end.needsApproval == null && place is ProposedAgainAfterVerdict
+      ? place.first
+      : null;
 }
 
 /// Leads a summary's text, so the model reads it as its own earlier notes
@@ -728,6 +1105,10 @@ Set<ObjectId> _toolResultsSentInAnEarlierTurn(List<TrajectoryEvent> history) {
           SummaryByAgent() ||
           SummaryAsked() ||
           ActionProposed() ||
+          ShownMessageJudgedByUser() ||
+          ApprovalCardEnded() ||
+          NoticeAsked() ||
+          NoticeEnded() ||
           TrajectoryStarted():
         continue;
     }
@@ -791,7 +1172,12 @@ ToolResult _answerTo(
 ) => switch (_toolActionAt(history, _callPlace(step, index))) {
   // A call that was proposed is answered by what the log says it did, so a
   // tool dropped from the kit since never rewrites a call that ran.
-  final proposed? => _toolActionEnd(history, proposed)?.result ?? notRun,
+  _? => switch (_callEnd(history, _callPlace(step, index))) {
+    ToolActionEnded(needsApproval: true) => waitingForApproval(
+      ActionNeedingApproval.at(history, _callPlace(step, index))?.cardEnd,
+    ),
+    final ended => ended?.result ?? notRun,
+  },
   null => switch (toolCalled(call, tools)) {
     CallCannotRun(:final result) => result,
     CallRuns() => notRun,
@@ -800,9 +1186,10 @@ ToolResult _answerTo(
 
 /// Whether the loop's next model call on [history] offers
 /// [endTurnWithoutPosting]: only when the latest message that starts a
-/// turn, and every message since, was said by a bot. A message that may
-/// be a person's ([WhetherSaidByAPerson.notKnown]) counts as one, so an
-/// agent never goes quiet on a person.
+/// turn, and every message since, was said by a bot, and nothing was
+/// proposed again since after someone answered its approval card. A message
+/// that may be a person's ([WhetherSaidByAPerson.notKnown]) counts as one,
+/// so an agent never goes quiet on a person.
 bool mayEndTurnWithoutPosting(List<TrajectoryEvent> history) =>
     _endingTheTurnOffered(history).next;
 
@@ -822,6 +1209,8 @@ bool mayEndTurnWithoutPosting(List<TrajectoryEvent> history) =>
         if (byAPerson != WhetherSaidByAPerson.saidByABot) offered = false;
       case ActionProposed(asksTheModel: true, :final hash):
         if (offered) offeredAt.add(hash);
+      case ActionProposed(place: ProposedAgainAfterVerdict()):
+        offered = false;
       case ActionProposed() ||
           SaidByAgent() ||
           ModelCallEndedUnanswered() ||
@@ -829,6 +1218,10 @@ bool mayEndTurnWithoutPosting(List<TrajectoryEvent> history) =>
           PostEnded() ||
           SummaryByAgent() ||
           SummaryAsked() ||
+          ShownMessageJudgedByUser() ||
+          ApprovalCardEnded() ||
+          NoticeAsked() ||
+          NoticeEnded() ||
           TrajectoryStarted():
         continue;
     }
@@ -855,6 +1248,20 @@ ActionProposed? _toolActionAt(
     .whereType<ActionProposed>()
     .where((e) => e.place == place && e.purpose == ProposalPurpose.toolAction)
     .firstOrNull;
+
+/// The latest end in [history] of the tool action first proposed at
+/// [place]: of its last proposal after a verdict when one has ended, else of
+/// its first.
+ToolActionEnded? _callEnd(
+  List<TrajectoryEvent> history,
+  ProposedForAnIntent place,
+) => [
+  for (final event in history)
+    if (event case ActionProposed(place: final at)
+        when at == place ||
+            (at is ProposedAgainAfterVerdict && at.first == place))
+      ?_toolActionEnd(history, event),
+].lastOrNull;
 
 /// [proposed]'s end in [history], if it has ended.
 ToolActionEnded? _toolActionEnd(
@@ -887,6 +1294,10 @@ String shownText(ModelOutput output) => switch (output) {
       case TrajectoryStarted(:final makeup):
         return (makeup: makeup, why: null);
       case SaidByUser() ||
+          ApprovalCardEnded() ||
+          NoticeAsked() ||
+          NoticeEnded() ||
+          ShownMessageJudgedByUser() ||
           SaidByAgent() ||
           ModelCallEndedUnanswered() ||
           ToolActionEnded() ||
@@ -924,6 +1335,10 @@ String shownText(ModelOutput output) => switch (output) {
           SummaryByAgent() ||
           SummaryAsked() ||
           ActionProposed() ||
+          ShownMessageJudgedByUser() ||
+          ApprovalCardEnded() ||
+          NoticeAsked() ||
+          NoticeEnded() ||
           TrajectoryStarted():
         continue;
     }
@@ -951,6 +1366,10 @@ SaidByUser? unansweredTurn(List<TrajectoryEvent> history) {
           SummaryByAgent() ||
           SummaryAsked() ||
           ActionProposed() ||
+          ShownMessageJudgedByUser() ||
+          ApprovalCardEnded() ||
+          NoticeAsked() ||
+          NoticeEnded() ||
           TrajectoryStarted():
         continue;
     }
@@ -959,11 +1378,14 @@ SaidByUser? unansweredTurn(List<TrajectoryEvent> history) {
 }
 
 /// The latest entry this loop wrote on its own chain that [history] holds:
-/// a proposal or a summary marker. A restarted loop's chain resumes after
+/// a proposal, a summary marker or a notice asked for. A restarted loop's chain resumes after
 /// it.
 ObjectId? lastOwnEntry(List<TrajectoryEvent> history) => [
   for (final event in history)
-    if (event is ActionProposed || event is SummaryAsked) event.hash,
+    if (event is ActionProposed ||
+        event is SummaryAsked ||
+        event is NoticeAsked)
+      event.hash,
 ].lastOrNull;
 
 /// Whether every model call and tool action this loop has proposed has ended in
@@ -981,7 +1403,8 @@ bool actionsSettled(
         purpose: ProposalPurpose.askTheModel ||
             ProposalPurpose.askTheModelForASummary ||
             ProposalPurpose.toolAction ||
-            ProposalPurpose.post,
+            ProposalPurpose.post ||
+            ProposalPurpose.approvalCard,
       ))
         event,
   ];
@@ -992,7 +1415,8 @@ bool actionsSettled(
               SummaryByAgent(:final proposed) ||
               ModelCallEndedUnanswered(:final proposed) ||
               ToolActionEnded(:final proposed) ||
-              PostEnded(:final proposed))
+              PostEnded(:final proposed) ||
+              ApprovalCardEnded(:final proposed))
         proposed,
   };
   return (latestOwn == null ||
@@ -1014,6 +1438,13 @@ const maxModelCallsPerMessage = 8;
 /// is owed a model call, and so are the calls' results, until the message
 /// has caused [maxModelCallsPerMessage] calls.
 ///
+/// Before any of these comes an approval card, or a proposal after a verdict
+/// on one ([approvalStepOwed]). A tool action that ended after a verdict is
+/// owed a model call as a message is, so the model hears how it ended. A
+/// post is owed none, whether its card wasn't posted or it was refused after
+/// a verdict: the answer would be another post needing another card, so
+/// someone who refused one would be asked again without end.
+///
 /// With a [compactMargin], a summary is owed too: first one whose
 /// [SummaryAsked] marker was written but whose call never went out, at the
 /// marker's step; otherwise, when nothing else is owed, one up to a final
@@ -1027,6 +1458,7 @@ StepOwed? stepOwed(
   int? compactMargin,
 }) {
   if (!actionsSettled(history, latestOwn: latestOwn)) return null;
+  if (approvalStepOwed(history) case final owed?) return owed;
   if (compactMargin == null) return _conversationStepOwed(history, tools);
   if (_summaryNeverProposed(history) case final asked?) {
     return SummaryOwed(upTo: asked.upTo, step: asked.step);
@@ -1115,11 +1547,23 @@ StepOwed? _conversationStepOwed(
   if (unansweredTurn(history) case final message?) {
     return ModelCallOwed(after: message.hash);
   }
+  if (_untoldAfterVerdict(history) case final end?) {
+    return ModelCallOwed(after: end.hash);
+  }
   if (call == null || said == null || calls == null) return null;
   if (endedWithoutPosting) return null;
   if (spent) return ModelCallsSpent(step: call.place.step);
   return ModelCallOwed(after: said.hash);
 }
+
+/// The latest tool action in [history] that ended after a verdict on its
+/// approval card with no model call proposed since: the model hasn't heard.
+ToolActionEnded? _untoldAfterVerdict(List<TrajectoryEvent> history) => history
+    .reversed
+    .takeWhile((e) => !(e is ActionProposed && e.asksTheModel))
+    .whereType<ToolActionEnded>()
+    .where((e) => _endedAfterVerdict(history, e) != null)
+    .firstOrNull;
 
 /// Whether this loop has proposed [step]'s post in [history].
 bool _postProposedAt(List<TrajectoryEvent> history, int step) => history
@@ -1127,11 +1571,16 @@ bool _postProposedAt(List<TrajectoryEvent> history, int step) => history
     .any((e) => e.place is ProposedForThePost && e.place.step == step);
 
 /// How many model calls this loop has proposed since the latest message
-/// that starts a turn.
+/// that starts a turn, or the latest proposal after a verdict, which is
+/// someone's doing too.
 int _modelCallsSinceMessage(List<TrajectoryEvent> history) {
   var calls = 0;
   for (final event in history.reversed) {
-    if (event case SaidByUser(startsTurn: true)) break;
+    if (event
+        case SaidByUser(startsTurn: true) ||
+            ActionProposed(place: ProposedAgainAfterVerdict())) {
+      break;
+    }
     if (event case ActionProposed(asksTheModel: true)) calls++;
   }
   return calls;
@@ -1162,6 +1611,24 @@ final class ToolActionOwed extends StepOwed {
   final ProposedForAnIntent place;
   final OneActionTool tool;
   final ActionOfToolCall action;
+}
+
+/// Propose [card], the approval card for the action first proposed at
+/// [first], which needs a person's approval.
+final class ApprovalCardOwed extends StepOwed {
+  const ApprovalCardOwed({required this.first, required this.card});
+
+  final FirstProposalOfAnAction first;
+  final PostApprovalCardAction card;
+}
+
+/// Propose [action] again, at [place], exactly as it was first proposed:
+/// someone judged its approval card.
+final class LaterProposalOwed extends StepOwed {
+  const LaterProposalOwed({required this.place, required this.action});
+
+  final ProposedAgainAfterVerdict place;
+  final Action<Object> action;
 }
 
 /// Post [said], the model's final or cut-off answer at [step], as [step]'s

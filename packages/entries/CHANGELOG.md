@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.6.0
+
+- `RefusalNoticeAsked`, a new entry of kind `refusal-notice-asked`: the loop
+  asks for the conversation to be told that a post of its own was not sent,
+  or that a model call brought back no answer. It holds that proposal's entry
+  id and no words. The flight director answers it, in an outcome naming this
+  entry.
+- An action that waits on a person's yes has two more kinds of
+  `PlaceInTrajectory`: `ProposedForAnApprovalCard`, its card, written
+  `[step, intent, action, "approval-card"]`, and `ProposedAgainAfterVerdict`,
+  each later proposal, written `[step, intent, action, "again", time]`. For
+  a post, `intent` is `"post"`. Both hold the place the action was first
+  proposed at, a new sealed `FirstProposalOfAnAction` that
+  `ProposedForAnIntent` and `ProposedForThePost` extend, so a model call has
+  neither. An exhaustive switch over `PlaceInTrajectory` needs the new cases.
+- On `is_action_vocabulary` ^0.6.0, whose `PostApprovalCardAction` a loop
+  may propose, `is_outcome_vocabulary` ^0.6.0 and `is_logbook_vocabulary`
+  ^0.12.0. The actions `ActionProposedByAgentLoop.read` reads are those of
+  `is_program_request_vocabulary` ^0.9.0, `is_web_request_vocabulary` ^0.15.0
+  and `is_file_request_vocabulary` ^0.10.0.
+
 ## 0.5.0
 
 - On the r4.1 docx-on-files vocabularies: `is_action_vocabulary` ^0.4.1,
