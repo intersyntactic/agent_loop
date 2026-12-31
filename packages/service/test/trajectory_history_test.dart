@@ -52,6 +52,7 @@ import 'package:is_web_request_vocabulary/is_web_request_vocabulary.dart'
         ContentType,
         ProposedRequest,
         TextRequestBody,
+        SiteReason,
         SuccessfulResponse,
         TextBody,
         UnsuccessfulResponse,
@@ -122,9 +123,7 @@ void main() {
     tmp = Directory.systemTemp.createTempSync('agent_loop_history_test_');
     uid = Process.runSync('id', ['-u']).stdout.toString().trim();
     service = await LogbookService.start(
-      LogbookService.openRecord(
-        Directory('${tmp.path}/logbook')..createSync(),
-      )!,
+      Directory('${tmp.path}/logbook')..createSync(),
       loopSenderTable(
         uid,
         standIns: [
@@ -699,10 +698,23 @@ void main() {
               .codeUnits,
         ),
       );
-      await rawWriter.write(
-        DockingStationEntryKind.eventAdmittedToMission,
-        Uint8List.fromList(utf8.encode('{"decisionFormat":1}')),
+      final event = await rawWriter.write(
+        Kind.parse('event')!,
+        Uint8List.fromList(utf8.encode('{}')),
       );
+      // Names its event and trajectory, all the logbook asks of one.
+      final admitted = await rawWriter.write(
+        DockingStationEntryKind.eventAdmittedToMission,
+        Uint8List.fromList(
+          utf8.encode(
+            jsonEncode({
+              'event': (event as client.Written).entry.hex,
+              'trajectory': trajectoryUnderTest.hex,
+            }),
+          ),
+        ),
+      );
+      expect(admitted, isA<client.Written>());
 
       await expectLater(
         followTrajectoryHistory(reader, trajectory: trajectoryUnderTest),
@@ -1144,7 +1156,10 @@ void main() {
     await run(
       1,
       Ran(
-        UnsuccessfulResponse(unsuccessful(403), refusedBecause: 'accessDenied'),
+        UnsuccessfulResponse(
+          unsuccessful(403),
+          refusedBecause: SiteReason.parse('accessDenied'),
+        ),
       ),
     );
     await run(2, const NothingRan('no grant lets it out'));
@@ -1301,7 +1316,7 @@ void main() {
       Ran([
         UnsuccessfulResponse(
           unsuccessful(409),
-          refusedBecause: 'nameAlreadyExists',
+          refusedBecause: SiteReason.parse('nameAlreadyExists'),
         ),
       ]),
     );

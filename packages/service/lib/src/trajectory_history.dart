@@ -21,6 +21,7 @@ import 'package:is_action_vocabulary/is_action_vocabulary.dart'
     show
         Action,
         AskTheModelAction,
+        ChangeClosedApprovalCardAction,
         FetchAction,
         MakeWebRequestsAction,
         PostAction,
@@ -446,6 +447,8 @@ Stream<TrajectoryFeedItem> followTrajectoryHistory(
           case final PostApprovalCardAction card:
             cards[id] = card;
             purpose = ProposalPurpose.approvalCard;
+          case ChangeClosedApprovalCardAction():
+            purpose = ProposalPurpose.other;
         }
         return [ActionProposed(hash: entry.id, place: place, purpose: purpose)];
       }

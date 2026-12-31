@@ -80,9 +80,7 @@ void main() {
     tmp = Directory.systemTemp.createTempSync('agent_loop_log_test_');
     uid = Process.runSync('id', ['-u']).stdout.toString().trim();
     service = await LogbookService.start(
-      LogbookService.openRecord(
-        Directory('${tmp.path}/logbook')..createSync(),
-      )!,
+      Directory('${tmp.path}/logbook')..createSync(),
       loopSenderTable(
         uid,
         standIns: [

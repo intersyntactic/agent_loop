@@ -50,6 +50,7 @@ import 'package:is_action_vocabulary/is_action_vocabulary.dart'
         FetchAction,
         MakeWebRequestsAction,
         AskTheModelAction,
+        ChangeClosedApprovalCardAction,
         NotAnAction,
         PostAction,
         PostApprovalCardAction,
@@ -109,6 +110,7 @@ sealed class ActionOfToolCall {
     ActionCase.write ||
     ActionCase.post ||
     ActionCase.postApprovalCard ||
+    ActionCase.changeClosedApprovalCard ||
     ActionCase.askTheModel => false,
   };
 
@@ -122,6 +124,7 @@ sealed class ActionOfToolCall {
     WriteAction() ||
     PostAction() ||
     PostApprovalCardAction() ||
+    ChangeClosedApprovalCardAction() ||
     AskTheModelAction() => null,
   };
 

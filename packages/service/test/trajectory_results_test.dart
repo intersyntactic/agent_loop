@@ -28,9 +28,7 @@ void main() {
   setUp(() async {
     tmp = Directory.systemTemp.createTempSync('agent_loop_results_test_');
     service = await LogbookService.start(
-      LogbookService.openRecord(
-        Directory('${tmp.path}/logbook')..createSync(),
-      )!,
+      Directory('${tmp.path}/logbook')..createSync(),
       loopSenderTable(
         uid,
         standIns: [

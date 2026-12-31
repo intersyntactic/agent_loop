@@ -45,6 +45,7 @@ final _each = <Action<Object>>[
     deniedProposal: fixtureEntryId('the denied proposal'),
     why: PostText.parse('the customer asked for it')!,
   ),
+  ChangeClosedApprovalCardAction(cardProposal: fixtureEntryId('the card')),
 ];
 
 void main() {

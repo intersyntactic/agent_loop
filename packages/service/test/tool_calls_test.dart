@@ -22,12 +22,14 @@ import 'package:is_web_request_vocabulary/is_web_request_vocabulary.dart'
         NoHop,
         RedirectNotFollowed,
         RedirectNotFollowedResponse,
+        SiteReason,
         SuccessfulResponse,
         TextBody,
         UnsuccessfulResponse,
         WebResponse,
         WhyHopRefused,
         WhyNoHop;
+import 'package:is_media_type/is_media_type.dart' show MediaType;
 import 'package:is_model_vocabulary/is_model_vocabulary.dart'
     show CalledToolName, ToolCall, ToolCallId, ToolInput;
 import 'package:is_web_address_vocabulary/is_web_address_vocabulary.dart'
@@ -45,7 +47,6 @@ import 'package:is_program_request_vocabulary/is_program_request_vocabulary.dart
         BuiltFileSaved,
         Exited,
         Killed,
-        MediaType,
         ProgramName,
         ProgramRefused,
         ProgramRelease,
@@ -414,7 +415,7 @@ void main() {
     final noBody = SuccessfulResponse(successful(201));
     final taken = UnsuccessfulResponse(
       unsuccessful(409),
-      refusedBecause: 'nameAlreadyExists',
+      refusedBecause: SiteReason.parse('nameAlreadyExists'),
     );
 
     test("a change that succeeded is heard as the site's kept answer", () {
@@ -744,7 +745,7 @@ void main() {
         Ran(
           UnsuccessfulResponse(
             unsuccessful(403),
-            refusedBecause: 'accessDenied',
+            refusedBecause: SiteReason.parse('accessDenied'),
           ),
         ),
         isA<ToolFailed>().having(
