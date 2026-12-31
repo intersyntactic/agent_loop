@@ -296,6 +296,15 @@ void main() {
     );
     final refused = EntryId.parse('c4' * 32)!;
     final outcomes = <Outcome<List<PostedMessage>>>[
+      Ran([
+        PostedMessage.answering(
+          PostEndpoint.of(PlatformName.parse('teams')!, {
+            PinName.parse('conversation')!: 'c1',
+          })!,
+          ServerAssignedMessageId.parse('m-notice')!,
+        ),
+      ]),
+      // Posted as no message, so nobody saw one.
       const Ran([]),
       const NothingRan('no rule for notices here'),
     ];
@@ -344,6 +353,8 @@ void main() {
         (asked[0], true),
         (asked[1], refused.hex),
         (asked[1], false),
+        (asked[2], refused.hex),
+        (asked[2], false),
         CaughtUpWithTrajectory,
       ],
     );

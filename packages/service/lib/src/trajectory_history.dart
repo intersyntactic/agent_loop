@@ -792,7 +792,11 @@ NoticeEnded? _noticeEndIn(Entry entry, Set<EntryId> asked) {
   var posted = false;
   if (outcome case ReadableOutcome(:final result)) {
     try {
-      posted = _aPost.outcomeFromJson(result) is Ran;
+      // One that ran but was posted as no message shows nothing.
+      posted = switch (_aPost.outcomeFromJson(result)) {
+        Ran(output: [_, ...]) => true,
+        Ran() || StoppedPartway() || NothingRan() => false,
+      };
     } on FormatException {
       // Not known to be posted.
     }
